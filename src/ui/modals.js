@@ -8,12 +8,15 @@ import {
 } from '../data.js';
 import {
   ctx, clamp, formatTime, defaultState, priceWithMods, workPayBonus, studyGainBonus,
-  unlockAch, gainXP, addHeart, serializeState, applyLoadedState, encodeSaveCode,
+  unlockAch, gainXP, addHeart, advanceFarmDay, serializeState, applyLoadedState, encodeSaveCode,
   decodeSaveCode, saveToSlot, loadFromSlot, getSlotMeta, saveGame, resetPlayerAccessories
 } from '../state.js';
 import { mountShopVignette } from './vignettes.js';
+import { attachFarmAndShopsUI } from './farm_ui.js';
 
 export function attachModalsAndInteractions(ui) {
+  attachFarmAndShopsUI(ui);
+
   // Smooth Scene Fade Transitions
   ui.flashFade = (cb) => {
     const fd = document.getElementById('scene-fade');
@@ -25,7 +28,7 @@ export function attachModalsAndInteractions(ui) {
   ui.enterInterior = (mode, sx, sz, msg) => {
     ui.flashFade(() => {
       const g = ctx.game;
-      g.savedTownPos = { x: g.player.x, z: g.player.z };
+      if (g.sceneMode === 'town') g.savedTownPos = { x: g.player.x, z: g.player.z };
       g.sceneMode = mode;
       g.player.x = sx; g.player.z = sz; g.player.y = 0; g.player.yaw = Math.PI;
       if (mode === 'mall') unlockAch('mall_rat');
@@ -68,6 +71,25 @@ export function attachModalsAndInteractions(ui) {
         const sb = document.createElement('button'); sb.className = 'px-btn blue'; sb.textContent = 'STOCK +1'; sb.disabled = !hasCrate;
         sb.addEventListener('click', () => { g.inventory.wholesale--; g.business.stock = (g.business.stock || 0) + 1; ctx.AudioSys.sfxBuy(); saveGame(); ui.closeModal(); ui.openMyBusinessMenu(); });
         sr.appendChild(sb); list.appendChild(sr);
+
+        const farmIds = Object.keys(g.inventory).filter(k => (g.inventory[k] || 0) > 0 && ITEMS[k] && ITEMS[k].type === 'produce');
+        const totalFarmQty = farmIds.reduce((s, k) => s + (g.inventory[k] || 0), 0);
+        const fr = document.createElement('div'); fr.className = 'item-row'; fr.style.borderColor = '#4ade80';
+        fr.innerHTML = `<div class="item-info"><div class="item-name">🌾 Supply Fresh Backyard Farm Produce (${totalFarmQty} in bag)</div><div class="item-desc">Trade 2 farm crops/eggs for +2 Stock Crates + instant ₱140 Farm-to-Table Bonus!</div></div>`;
+        const fb = document.createElement('button'); fb.className = 'px-btn green'; fb.textContent = 'SUPPLY 2'; fb.disabled = totalFarmQty < 2;
+        fb.addEventListener('click', () => {
+          let need = 2;
+          for (const fk of farmIds) {
+            const take = Math.min(need, g.inventory[fk] || 0);
+            g.inventory[fk] -= take; need -= take;
+            if (need <= 0) break;
+          }
+          g.business.stock = (g.business.stock || 0) + 2;
+          g.money += 140;
+          ctx.AudioSys.sfxGood(); ui.addToast('🌾 Farm-to-Table Restock! +2 Crates & +₱140!', 'gold');
+          saveGame(); ui.closeModal(); ui.openMyBusinessMenu();
+        });
+        fr.appendChild(fb); list.appendChild(fr);
       }
       if (lv > 0 && g.business.pendingProfit > 0) {
         const r = document.createElement('div'); r.className = 'item-row';
@@ -192,17 +214,25 @@ export function attachModalsAndInteractions(ui) {
 
       if (tab === 'home') {
         const apps = [
-          ['gcash', 'ph-gcash', '💙', 'G-Cash'],
-          ['deliver', 'ph-del', '🛵', 'LalaBilis'],
-          ['tracker', 'ph-trk', '📊', 'Pera & Tuition'],
-          ['gc', 'ph-gc', '💬', 'Brgy GC'],
-          ['music', 'ph-mus', '🎵', 'OPM Music'],
-          ['ach', 'ph-ach', '🏆', `Medalya (${achCount})`]
+          ['gcash',   'ph-gcash', '💙', 'G-Cash'],
+          ['deliver', 'ph-del',   '🛵', 'LalaBilis'],
+          ['tracker', 'ph-trk',   '📊', 'Pera & Tuition'],
+          ['almanac', 'ph-alm',   '📖', 'Almanac'],
+          ['farm',    'ph-farm',  '🌾', 'Bukid Status'],
+          ['gc',      'ph-gc',    '💬', 'Brgy GC'],
+          ['music',   'ph-mus',   '🎵', 'OPM Music'],
+          ['ach',     'ph-ach',   '🏆', `Medalya (${achCount})`]
         ];
         pv.innerHTML = `<div class="phone-app-grid">${apps.map(([id, eid, ico, lbl]) =>
           `<button class="phone-app-tile" id="${eid}" data-app="${id}"><span class="phone-app-ico">${ico}</span><span class="phone-app-lbl">${lbl}</span></button>`
         ).join('')}</div>`;
-        pv.querySelectorAll('.phone-app-tile').forEach(btn => btn.addEventListener('click', () => { ctx.AudioSys.sfxClick(); ui.openSmartphone(btn.dataset.app); }));
+        pv.querySelectorAll('.phone-app-tile').forEach(btn => btn.addEventListener('click', () => {
+          ctx.AudioSys.sfxClick();
+          const a = btn.dataset.app;
+          if (a === 'almanac') { ui.closeModal(); ui.openAlmanacModal(); }
+          else if (a === 'farm') { ui.closeModal(); ui.openFarmPlotsModal(); }
+          else ui.openSmartphone(a);
+        }));
         return;
       }
 
@@ -330,6 +360,22 @@ export function attachModalsAndInteractions(ui) {
         saveGame(); ui.closeModal();
       });
       tR.appendChild(tB); list.appendChild(tR);
+
+      const produceIds = Object.keys(g.inventory).filter(k => (g.inventory[k] || 0) > 0 && ITEMS[k] && (ITEMS[k].type === 'produce' || ['salted_egg', 'atchara_jar', 'calamansi_bottle', 'bananacue_pack', 'ube_halaya'].includes(k)));
+      if (produceIds.length) {
+        const totVal = produceIds.reduce((s, k) => s + Math.round(ITEMS[k].price * 1.15) * g.inventory[k], 0);
+        const fR = document.createElement('div'); fR.className = 'item-row'; fR.style.borderColor = '#4ade80';
+        fR.innerHTML = `<div class="item-info"><div class="item-name">🌾 Sell All Backyard Farm Harvest (+15% Palengke Rate)</div><div class="item-desc">Instant cash payout for all crops, eggs, milk &amp; artisan goods in your bag!</div></div>`;
+        const fB = document.createElement('button'); fB.className = 'px-btn green'; fB.textContent = `SELL +₱${totVal.toLocaleString()}`;
+        fB.addEventListener('click', () => {
+          produceIds.forEach(k => { g.inventory[k] = 0; });
+          g.money += totVal; ctx.AudioSys.sfxGood();
+          ui.addToast(`🌾 Sold Backyard Farm Harvest at Palengke for +₱${totVal.toLocaleString()}!`, 'gold');
+          saveGame(); ui.closeModal(); ui.openPalengkeMenu();
+        });
+        fR.appendChild(fB); list.appendChild(fR);
+      }
+
       if (isNight) {
         const pR = document.createElement('div'); pR.className = 'item-row'; pR.style.borderColor = '#f06595';
         pR.innerHTML = `<div class="item-info"><div class="item-name">🎲 Night Perya Color Game (Bet ₱50)</div><div class="item-desc">Win ₱150 (35%) or lose ₱50 (-1 Karma)</div></div>`;
@@ -430,15 +476,15 @@ export function attachModalsAndInteractions(ui) {
     const fare = baseFare + (g.market.fareAdd || 0);
     ui.openModal(`🚌 ${label} — Destinasyon (₱${fare})`, (body) => {
       const stops = [
-        { name: '🏠 Bahay ni Nanay & Panaderia',    x: -64,  z: -16.2 },
-        { name: '🚆 LRT-2 Maligaya Station',         x: 0,    z: -16.5 },
-        { name: '🧺 Palengke & Night Market',        x: -64,  z: 2.0 },
-        { name: '🧋 Your Business Lot & Plaza',      x: 19.2, z: 2.5 },
-        { name: '🏬 MALIGAYA SUPERMALL',             x: 67,   z: 1.5 },
-        { name: '🏀 Fiesta Court & Simbahan',        x: -20,  z: 31.0 },
-        { name: '🎓 Pamantasan & Perya Carnival',    x: 64,   z: 31.0 },
-        { name: '🚿 Mang Ramon Car Wash',            x: -78,  z: 31.0 },
-        { name: '🐾 South Looban (Pet Shop & Labada)', x: 0,  z: 66.0 }
+        { name: '🏠 Bahay ni Nanay & Backyard Farm Gate', x: -64,  z: -16.2 },
+        { name: '🚆 LRT-2 Maligaya Station',              x: 0,    z: -16.5 },
+        { name: '🧺 Palengke & Sampaguita Corner',        x: -64,  z: 2.0 },
+        { name: '🧋 Your Business Lot & Plaza',           x: 19.2, z: 2.5 },
+        { name: '🏬 MALIGAYA SUPERMALL',                  x: 67,   z: 1.5 },
+        { name: '🏀 Fiesta Court & Simbahan',             x: -20,  z: 31.0 },
+        { name: '🎓 Pamantasan, Buko & Bait Hut',         x: 34,   z: 31.0 },
+        { name: '🌾 Agri-Market (Agrivet, Nursery, Hardware)', x: -58, z: 66.0 },
+        { name: '🏛️ Nature Museum, Furniture & Kakanin',  x: 58,   z: 66.0 }
       ];
       body.innerHTML = `<div class="item-list" id="js"></div>`;
       stops.forEach(st => {
@@ -548,6 +594,8 @@ export function attachModalsAndInteractions(ui) {
         resetPlayerAccessories();
         ctx.world.syncSceneMode(); ctx.world.syncRideMesh(); ctx.world.syncBahayRenoMeshes();
         ctx.world.syncTownUpgrades(); ctx.world.applyPlayerOutfit(); ctx.world.spawnDailyCollectibles();
+        if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+        if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
         ui.closeModal(); ui.updateHUD();
       });
     }, false);
@@ -604,6 +652,14 @@ export function attachModalsAndInteractions(ui) {
     g.dailyIncome = 0; g.dailyExpense = 0; g.dailyStudyStart = g.study; g.dailyKarmaStart = g.karma;
     g.dailyQuests = { sipa: false, carwash: false, halohalo: false, claimed: {} };
     if (g.garden.planted) g.garden.ready = true;
+    const farmPayout = advanceFarmDay(g.weather);
+    summaryInfo.bizEarned = (summaryInfo.bizEarned || 0) + farmPayout;
+    if (farmPayout > 0) {
+      ui.showMessengerPopup('🌾', 'Palengke Shipping Crate', `Fresh farm shipment sold overnight for +₱${farmPayout.toLocaleString()}! Check your Backyard Farm!`);
+    }
+    if (g.day % 7 === 0) {
+      ui.showMessengerPopup('🏆', 'Kapitan Tiago', 'Happy Sunday! Bukas ang BAGSAKAN Farmers Market Contest sa Plaza Maligaya — isali ang ani o baboy mo!');
+    }
     g.player.y = 0;
     ctx.world.spawnDailyCollectibles();
     ctx.AudioSys.sfxRooster();
@@ -628,10 +684,10 @@ export function attachModalsAndInteractions(ui) {
   ui.openBagMenu = () => {
     const g = ctx.game;
     ui.openModal('🎒 Bayong / Pantry', (body) => {
-      const gList = Object.keys(g.gear).filter(k => g.gear[k]).map(k => `${ITEMS[k].icon} ${ITEMS[k].name}`);
+      const gList = Object.keys(g.gear).filter(k => g.gear[k] && ITEMS[k]).map(k => `${ITEMS[k].icon} ${ITEMS[k].name}`);
       body.innerHTML = `<div style="margin-bottom:8px;padding:8px;background:rgba(255,255,255,0.05);border-radius:6px;"><strong>Gear:</strong> ${gList.length ? gList.join(' · ') : 'None'} · <strong>Kalakal:</strong> ${g.kalakal}</div><div class="item-list" id="bg-l"></div>`;
       const ks = Object.keys(g.inventory).filter(k => g.inventory[k] > 0 && ITEMS[k]);
-      if (!ks.length) { body.querySelector('#bg-l').innerHTML = '<div class="item-row"><div class="item-info">Empty! Visit Panaderia, Sari-Sari, or Palengke.</div></div>'; return; }
+      if (!ks.length) { body.querySelector('#bg-l').innerHTML = '<div class="item-row"><div class="item-info">Empty! Visit Panaderia, Sari-Sari, Nursery, or Palengke.</div></div>'; return; }
       ks.forEach(id => {
         const it = ITEMS[id], r = document.createElement('div'); r.className = 'item-row';
         r.innerHTML = `<div class="item-info"><div class="item-name">${it.icon} ${it.name} (x${g.inventory[id]})</div><div class="item-desc">${it.desc}</div></div>`;
@@ -655,9 +711,12 @@ export function attachModalsAndInteractions(ui) {
     const g = ctx.game;
     ui.openModal('📜 Story, Career & Town Progress', (body) => {
       const car = g.career ? CAREERS.find(c => c.id === g.career) : null;
+      const planted = g.farm ? g.farm.plots.filter(p => p.crop).length : 0;
+      const animCnt = g.farm ? g.farm.animals.length : 0;
       body.innerHTML = `<div class="item-list">
         <div class="item-row"><div class="item-info"><div class="item-name">🧾 Bills Paid: ₱${g.billsPaid.toLocaleString()} / ₱${g.billsTarget.toLocaleString()}</div></div></div>
         <div class="item-row"><div class="item-info"><div class="item-name">📚 Study Readiness: ${Math.round(g.study)}% / 100%</div></div></div>
+        <div class="item-row"><div class="item-info"><div class="item-name">🌾 Backyard Farm: ${planted} Crops Planted · ${animCnt} Animals</div></div></div>
         <div class="item-row"><div class="item-info"><div class="item-name">🎓 Career Path: ${car ? car.name : 'Pass Finals or Visit Prof. Santos!'}</div></div></div>
         <div class="item-row"><div class="item-info"><div class="item-name">🧋 Business Level: Lv ${g.business.level}/3 · 🏆 Trophies: ${Object.keys(g.achievements).length}/${ACHIEVEMENTS.length}</div></div></div>
         <div class="item-row"><div class="item-info"><div class="item-name">🐾 Companions: ${g.petAdopted ? '🐕 Bantay' + (g.bantayUpgraded ? ' (Super-Sniffer)' : '') : 'No dog yet'} · ${g.catAdopted ? '🐈 Muning' : 'No cat yet'}</div></div></div>
@@ -673,6 +732,36 @@ export function attachModalsAndInteractions(ui) {
     const t = nt.type;
 
     if (t === 'vehicle') { ui.openVehicleTransport(nt.name, nt.fare); return; }
+
+    if (t === 'farmspot') {
+      const id = nt.obj.id;
+      if (id === 'farm_exit') ui.exitInterior();
+      else if (id === 'farm_plots') ui.openFarmPlotsModal();
+      else if (id === 'farm_orchard') ui.openFarmOrchardModal();
+      else if (id === 'farm_coop') ui.openLivestockModal('coop');
+      else if (id === 'farm_pigpen') ui.openLivestockModal('pigpen');
+      else if (id === 'farm_pond') ui.openLivestockModal('pond');
+      else if (id === 'farm_pasture') ui.openLivestockModal('pasture');
+      else if (id === 'farm_artisan') ui.openArtisanModal();
+      else if (id === 'farm_shipping') ui.openShippingAndDecorModal();
+      else if (id === 'farm_well') {
+        g.energy = clamp(g.energy + 18, 0, 100);
+        g.mood = clamp(g.mood + 10, 0, 100);
+        ctx.AudioSys.sfxGood();
+        ui.addPopup3D(g.player.x, 2.8, g.player.z, '💧 Preskong Posong Tubig! +18 Lakas', '#38bdf8');
+        ui.addToast('💧 Refreshed at the Backyard Posong Tubig Well! (+18 Lakas, +10 Saya)', 'gold');
+        saveGame(); ui.updateHUD();
+      }
+      return;
+    }
+
+    if (t === 'museumspot') {
+      const id = nt.obj.id;
+      if (id === 'exit_museum') ui.exitInterior();
+      else if (id === 'museum_curator') ui.openMuseumCuratorModal();
+      else if (id === 'museum_aqua' || id === 'museum_bugs' || id === 'museum_crops') ui.openMuseumCuratorModal();
+      return;
+    }
 
     if (t === 'churchspot') {
       const id = nt.obj.id;
@@ -691,8 +780,10 @@ export function attachModalsAndInteractions(ui) {
       else if (id === 'church_padre') ui.openModal('👨‍🦳 Padre Tomas — Parish Office & Simbang Gabi', (b) => {
         b.innerHTML = `<div class="item-list">
           <div class="item-row"><div class="item-info"><div class="item-name">🥞 Buy Simbang Gabi Bibingka (₱40)</div><div class="item-desc">+48 Gutom, +28 Saya!</div></div><button class="px-btn primary" id="ch-b" ${g.money < 40 ? 'disabled' : ''}>₱40</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎁 Give Gift to Padre Tomas</div><div class="item-desc">Share Sampaguita, Kakanin or Farm Harvest (+Karma!)</div></div><button class="px-btn green" id="ch-g">GIFT</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">🎄 Toggle Ber-Months Festive Mode</div><div class="item-desc">${g.berMonths ? 'Active!' : 'Activate Simbang Gabi chimes &amp; glowing parols!'}</div></div><button class="px-btn purple" id="ch-f">${g.berMonths ? 'ON' : 'ACTIVATE'}</button></div></div>`;
         b.querySelector('#ch-b').addEventListener('click', () => { g.money -= 40; g.hunger = clamp(g.hunger + 48, 0, 100); g.mood = clamp(g.mood + 28, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🥞 Sarap ng mainit na Bibingka!', 'gold'); saveGame(); ui.closeModal(); });
+        b.querySelector('#ch-g').addEventListener('click', () => ui.openGiftModal('alingnena', 'Padre Tomas'));
         b.querySelector('#ch-f').addEventListener('click', () => { g.berMonths = !g.berMonths; ctx.AudioSys.sfxBell(); ui.addToast(g.berMonths ? '🎄 Maligayang Pasko! Ber-Months ON!' : 'Ber-Months OFF', 'gold'); saveGame(); ui.closeModal(); });
       });
       return;
@@ -701,8 +792,9 @@ export function attachModalsAndInteractions(ui) {
     if (t === 'bahayspot') {
       const id = nt.obj.id;
       if (id === 'exit_home') ui.exitInterior();
+      else if (id === 'farm_door') ui.enterInterior('farm', 0, 19.5, '🌾 Welcome to your Big Backyard Farm (Bukid ni Jun-Jun)!');
       else if (id === 'bed') ui.openModal('🛏️ Matulog — End Day?', (b) => {
-        b.innerHTML = `<div class="item-row"><div class="item-info"><div class="item-name">🌙 Sleep until 6:30 AM Tomorrow</div><div class="item-desc">Restores 100% Lakas, rolls new Market &amp; Weather, and collects Business Profits!</div></div><button class="px-btn green" id="bed-s">SLEEP</button></div>`;
+        b.innerHTML = `<div class="item-row"><div class="item-info"><div class="item-name">🌙 Sleep until 6:30 AM Tomorrow</div><div class="item-desc">Restores 100% Lakas, grows watered Farm Crops &amp; Livestock, pays Shipping Crate &amp; Business Profits!</div></div><button class="px-btn green" id="bed-s">SLEEP</button></div>`;
         b.querySelector('#bed-s').addEventListener('click', () => { ui.closeModal(); ui.sleepToNextDay(false); });
       });
       else if (id === 'stove') ui.openHomeKitchen();
@@ -713,11 +805,13 @@ export function attachModalsAndInteractions(ui) {
           <div class="item-row"><div class="item-info"><div class="item-name">🛋️ 3D Home Renovations (Bed / AC / PC / TV / 2nd Floor)</div></div><button class="px-btn primary" id="nh-r">RENOVATE</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">💸 Pay Bills (Left: ₱${rem.toLocaleString()})</div></div><button class="px-btn green" id="nh-p" ${g.money <= 0 || rem <= 0 ? 'disabled' : ''}>PAY ₱${Math.min(g.money, rem).toLocaleString()}</button></div>
           ${hasMed ? `<div class="item-row" style="border-color:#38d9a9;"><div class="item-info"><div class="item-name">🩺 Give Biogesic to Nanay Rosa</div><div class="item-desc">+3 Karma · +2 Hearts · +20 Saya!</div></div><button class="px-btn blue" id="nh-med">GIVE</button></div>` : ''}
+          <div class="item-row"><div class="item-info"><div class="item-name">🎁 Give Gift to Nanay Rosa (Flowers / Kakanin / Harvest)</div></div><button class="px-btn purple" id="nh-gift">GIFT ❤️</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">🙏 Mano Po (+1 Heart · +10 Saya)</div></div><button class="px-btn" id="nh-m">MANO PO</button></div></div>`;
         body.querySelector('#nh-r').addEventListener('click', () => ui.openHomeRenovations());
         body.querySelector('#nh-p').addEventListener('click', () => { const a = Math.min(g.money, rem); g.money -= a; g.billsPaid += a; ctx.AudioSys.sfxGood(); ui.addToast(`🧾 Paid ₱${a.toLocaleString()} toward Tuition/Meralco!`, 'gold'); saveGame(); ui.closeModal(); });
         const medBtn = body.querySelector('#nh-med');
         if (medBtn) medBtn.addEventListener('click', () => { g.inventory.biogesic--; g.flags.nanayCured = true; g.karma += 3; g.hearts.nanay = Math.min(5, g.hearts.nanay + 2); g.mood = clamp(g.mood + 20, 0, 100); ctx.AudioSys.sfxGood(); ui.addToast('🩺 Nanay Rosa feels much better! +3 Karma!', 'gold'); saveGame(); ui.closeModal(); });
+        body.querySelector('#nh-gift').addEventListener('click', () => ui.openGiftModal('nanay', 'Nanay Rosa'));
         body.querySelector('#nh-m').addEventListener('click', () => { addHeart('nanay', 'Nanay Rosa'); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxGood(); saveGame(); ui.closeModal(); });
       });
       else if (id === 'desk') ui.openModal('📖 Study Desk' + (g.homeReno.pc ? ' & Gaming PC!' : ''), (body) => {
@@ -742,8 +836,11 @@ export function attachModalsAndInteractions(ui) {
         const pe = body.querySelector('#pr-e'); if (pe) pe.addEventListener('click', () => { if (g.flags.examTaken || g.mode === 'sandbox') ui.openCareerSelector(); else mg.startQuizMinigame(true); });
       });
       else if (id === 'bea_in') ui.openModal('👩🏻‍🎓 Ate Bea — Study Buddy', (b) => {
-        b.innerHTML = `<div class="item-row"><div class="item-info"><div class="item-name">📚 Study Together with Ate Bea (FREE · 1 hr)</div><div class="item-desc">+15% Aral · +10 Saya · +1 Ate Bea Heart!</div></div><button class="px-btn green" id="bea-go">STUDY</button></div>`;
+        b.innerHTML = `<div class="item-list">
+          <div class="item-row"><div class="item-info"><div class="item-name">📚 Study Together with Ate Bea (FREE · 1 hr)</div><div class="item-desc">+15% Aral · +10 Saya · +1 Ate Bea Heart!</div></div><button class="px-btn green" id="bea-go">STUDY</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎁 Give Gift to Ate Bea (Flowers / Kakanin)</div></div><button class="px-btn purple" id="bea-gift">GIFT ❤️</button></div></div>`;
         b.querySelector('#bea-go').addEventListener('click', () => { addHeart('bea', 'Ate Bea'); g.study = clamp(g.study + 15, 0, 100); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxGood(); ui.addToast('👩🏻‍🎓 Studied with Ate Bea! +15% Aral!', 'gold'); ui.closeModal(); ui.advanceTime(60); saveGame(); });
+        b.querySelector('#bea-gift').addEventListener('click', () => ui.openGiftModal('bea', 'Ate Bea'));
       });
       else if (id === 'library_in') ui.openModal('📚 Aircon Campus Library', (b) => {
         const gain = studyGainBonus(16);
@@ -776,6 +873,15 @@ export function attachModalsAndInteractions(ui) {
       else if (id === 'bahay') ui.enterInterior('bahay', 0, 7.5, '🏠 Welcome home to Bahay ni Nanay!');
       else if (id === 'pamantasan') ui.enterInterior('campus', 0, 9.5, '🎓 Welcome to Pamantasan Classroom & Library!');
       else if (id === 'church') ui.enterInterior('church', 0, 12.5, '⛪ Welcome inside Simbahan ng San Isidro!');
+      else if (id === 'museum') ui.enterInterior('museum', 0, 12.2, '🏛️ Welcome to Maligaya Nature Museum & Collector Hall!');
+      else if (id === 'agrivet') ui.openAgrivetShop();
+      else if (id === 'nursery') ui.openNurseryShop();
+      else if (id === 'hardware') ui.openHardwareShop();
+      else if (id === 'kakanin') ui.openKakaninShop();
+      else if (id === 'buko') ui.openBukoShop();
+      else if (id === 'furniture') ui.openFurnitureShop();
+      else if (id === 'flowers') ui.openFlowerShop();
+      else if (id === 'baitshop') ui.openBaitShop();
       else if (id === 'lrt') {
         unlockAch('lrt_rider'); ctx.AudioSys.sfxLRT();
         ui.openModal('🚆 LRT-2 MALIGAYA & PROVINCIAL BUS TERMINAL', (b) => {
@@ -853,12 +959,14 @@ export function attachModalsAndInteractions(ui) {
           <div class="item-row"><div class="item-info"><div class="item-name">🔥 Work Grill Master Shift (Earn ₱160–₱260)</div><div class="item-desc">Flip skewers on time! · -22 Lakas</div></div><button class="px-btn primary" id="ih-w" ${!g.creativeMode && g.energy < 22 ? 'disabled' : ''}>WORK</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">🍢 Buy Fresh Isaw &amp; Pork BBQ Skewers (₱30)</div><div class="item-desc">With spicy suka! · +26 Gutom, +15 Saya</div></div><button class="px-btn green" id="ih-b1" ${g.money < 30 ? 'disabled' : ''}>₱30</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">🟠 Buy Kwek-Kwek (Orange Quail Eggs · ₱25)</div><div class="item-desc">Crispy street classic! · +22 Gutom, +12 Saya</div></div><button class="px-btn green" id="ih-b2" ${g.money < 25 ? 'disabled' : ''}>₱25</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">🍡 Buy Fishball &amp; Kikiam Cup (₱20)</div><div class="item-desc">Sweet-spicy manong sauce · +16 Gutom, +10 Saya</div></div><button class="px-btn blue" id="ih-b3" ${g.money < 20 ? 'disabled' : ''}>₱20</button></div></div>`;
+          <div class="item-row"><div class="item-info"><div class="item-name">🍡 Buy Fishball &amp; Kikiam Cup (₱20)</div><div class="item-desc">Sweet-spicy manong sauce · +16 Gutom, +10 Saya</div></div><button class="px-btn blue" id="ih-b3" ${g.money < 20 ? 'disabled' : ''}>₱20</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎁 Give Gift to Kuya Boy (Flowers / Kakanin / Harvest)</div></div><button class="px-btn purple" id="ih-gift">GIFT ❤️</button></div></div>`;
         mountShopVignette(b, 'ihaw');
         b.querySelector('#ih-w').addEventListener('click', () => { ui.closeModal(); mg.startIhawMinigame(); });
         b.querySelector('#ih-b1').addEventListener('click', () => { g.money -= 30; g.hunger = clamp(g.hunger + 26, 0, 100); g.mood = clamp(g.mood + 15, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🍢 Sarap ng Isaw & BBQ! +26 Gutom, +15 Saya!', 'gold'); saveGame(); ui.closeModal(); });
         b.querySelector('#ih-b2').addEventListener('click', () => { g.money -= 25; g.hunger = clamp(g.hunger + 22, 0, 100); g.mood = clamp(g.mood + 12, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🟠 Crispy Kwek-Kwek! +22 Gutom, +12 Saya!', 'gold'); saveGame(); ui.closeModal(); });
         b.querySelector('#ih-b3').addEventListener('click', () => { g.money -= 20; g.hunger = clamp(g.hunger + 16, 0, 100); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🍡 Fishball & Kikiam! +16 Gutom, +10 Saya!', 'gold'); saveGame(); ui.closeModal(); });
+        b.querySelector('#ih-gift').addEventListener('click', () => ui.openGiftModal('kuyaboy', 'Kuya Boy'));
       });
       else if (id === 'karinderya') ui.openModal('🍛 Aling Bebang Karinderya', (b) => {
         b.innerHTML = `<div class="item-list">
@@ -945,7 +1053,12 @@ export function attachModalsAndInteractions(ui) {
         });
         openSanglaan();
       }
-    } else if (t === 'bulletin') mg.openBulletinBoard();
+    } else if (t === 'farm_gate') ui.enterInterior('farm', 0, 19.5, '🌾 Welcome to your Big Backyard Farm (Bukid ni Jun-Jun)!');
+    else if (t === 'balut_cart') ui.openBalutCartShop();
+    else if (t === 'bagsakan') ui.openBagsakanFestival();
+    else if (t === 'creek_fish') mg.startFishingMinigame();
+    else if (t === 'bug_catch') mg.startBugCatchMinigame(nt.zone || 'plaza');
+    else if (t === 'bulletin') mg.openBulletinBoard();
     else if (t === 'hoop') mg.startBasketballLiga();
     else if (t === 'taho') {
       // PROPER MODAL — never silently deducts ₱20 on [F]!
@@ -996,8 +1109,9 @@ export function attachModalsAndInteractions(ui) {
         const slp = b.querySelector('#cbd-slp'); if (slp) slp.addEventListener('click', () => { ui.closeModal(); ui.sleepToNextDay(false); });
         const rnt = b.querySelector('#cbd-rent'); if (rnt) rnt.addEventListener('click', () => { g.money -= 1800; g.condoOwned = true; ctx.AudioSys.sfxGood(); ui.addToast('🏙️ Rented Makati Studio Condo! You can now sleep in CBD!', 'gold'); saveGame(); ui.closeModal(); });
       });
-      else if (id === 'cbd_kyle') ui.showDialogue('Conyo Kyle', 'Campus Rival', '🕶️', "Bro, you think you can beat me for Dean's List and SK? Let's settle this in a Quiz Duel for ₱350!", [
+      else if (id === 'cbd_kyle') ui.showDialogue('Conyo Kyle', 'Campus Rival', '🕶️', "Bro, you think you can beat me for Dean's List and SK? Let's settle this in a Quiz Duel for ₱350 — or peace offering?", [
         { label: 'Accept Duel! (Win ₱350)', style: 'primary', action: () => { if (g.study >= 50) { g.money += 350; g.karma += 3; ctx.AudioSys.sfxGood(); ui.addToast('🏆 Beat Conyo Kyle! Won ₱350 & Campus Respect!', 'gold'); saveGame(); } else { ctx.AudioSys.sfxBad(); ui.addToast('😅 Need 50%+ Aral to beat Kyle! Study more first!', 'warn'); } } },
+        { label: '🎁 Give Gift to Kyle', style: 'green', action: () => ui.openGiftModal('kuyaboy', 'Conyo Kyle') },
         { label: 'Not now, Kyle', style: '' }
       ]);
     } else if (t === 'baguiospot') {
@@ -1013,9 +1127,9 @@ export function attachModalsAndInteractions(ui) {
         b.querySelector('#bg-uk').addEventListener('click', () => { g.money -= 180; g.ownedOutfits.hoodie = true; g.outfit = 'hoodie'; ctx.world.applyPlayerOutfit(); g.mood = 100; ctx.AudioSys.sfxBuy(); ui.addToast('🧥 Found a Rare Baguio Jacket! Equipped!', 'gold'); saveGame(); ui.closeModal(); });
       });
     } else if (t === 'marites') {
-      ui.showDialogue('Aling Marites', 'Chismis & Tips', '🗣️', 'Press [V] for First-Person POV! At subukan mong magluto nang LIBRE sa Bahay gamit ang raw ingredients mula sa Palengke!', [{ label: 'Salamat Tita! 😄', style: 'primary' }]);
+      ui.showDialogue('Aling Marites', 'Chismis & Tips', '🗣️', 'Nakita mo na ba ang malaking Backyard Bukid sa likod ng Bahay #14 at ang mga bagong tindahan sa Deep South Agri-Market? May Fishing din sa Maligaya Creek!', [{ label: 'Salamat Tita! 😄', style: 'primary' }]);
     } else if (t === 'tanod') {
-      ui.showDialogue('Kuya Ben (Tanod)', 'Plaza Security', '👮🏽', 'Bukas ang Fiesta 3-Point Liga sa Court at LRT Skytrain sa North! Ingat kapag may Typhoon Signal #2!', [{ label: 'Copy po! 🫡', style: 'primary' }]);
+      ui.showDialogue('Kuya Ben (Tanod)', 'Plaza Security', '👮🏽', 'Bukas ang Fiesta 3-Point Liga sa Court, Nature Museum sa South, at Sunday Bagsakan sa Plaza tuwing Linggo! Ingat kapag may Typhoon Signal #2!', [{ label: 'Copy po! 🫡', style: 'primary' }]);
     }
   };
 }

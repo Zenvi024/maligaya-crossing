@@ -2,9 +2,12 @@
 // ALL 13 MINI-GAMES & BARANGAY SIDE-QUEST BULLETIN BOARD (LEAK-FREE TIMERS!)
 // =========================================================================
 
-import { QUIZ_BANK, TYPING_WORDS, KARINDERYA_DISHES } from '../data.js';
 import {
-  ctx, clamp, workPayBonus, studyGainBonus, unlockAch, gainXP, addHeart, saveGame
+  QUIZ_BANK, TYPING_WORDS, KARINDERYA_DISHES,
+  FISH_SPECIES, BUG_SPECIES, FARM_REQUEST_POOL, ITEMS
+} from '../data.js';
+import {
+  ctx, clamp, workPayBonus, studyGainBonus, unlockAch, gainXP, addHeart, recordAlmanac, saveGame
 } from '../state.js';
 import { registerModalInterval, registerModalTimeout } from '../ui/vignettes.js';
 
@@ -362,6 +365,42 @@ export function createMinigames() {
         });
         r.appendChild(b); body.querySelector('#bb-l').appendChild(r);
       });
+
+      // Neighbor Farm & Creek Requests (Stardew Bulletin Board!)
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'margin:12px 0 6px;font-size:17px;color:#86efac;font-weight:bold;';
+      hdr.textContent = '🌾 NEIGHBOR FARM & CREEK REQUESTS (Fresh Produce Orders!)';
+      body.appendChild(hdr);
+      const reqList = document.createElement('div'); reqList.className = 'item-list';
+      const todayReqs = [
+        FARM_REQUEST_POOL[(g.day - 1) % FARM_REQUEST_POOL.length],
+        FARM_REQUEST_POOL[(g.day + 1) % FARM_REQUEST_POOL.length],
+        FARM_REQUEST_POOL[(g.day + 3) % FARM_REQUEST_POOL.length]
+      ];
+      todayReqs.forEach(rq => {
+        const done = !!(g.farmRequestsDone && g.farmRequestsDone[rq.id]);
+        const have = g.inventory[rq.reqId] || 0;
+        const itm = ITEMS[rq.reqId];
+        const r = document.createElement('div'); r.className = 'item-row';
+        r.innerHTML = `<div class="item-info"><div class="item-name">${rq.avatar} ${rq.npc} — ${itm ? itm.icon + ' ' + itm.name : rq.reqId} ×${rq.qty}</div>
+          <div class="item-desc">"${rq.text}" (Have: ${have}/${rq.qty} · Reward: ₱${rq.reward} + ❤️ + 2 Karma)</div></div>`;
+        const b = document.createElement('button');
+        b.className = 'px-btn ' + (done ? '' : 'green');
+        b.textContent = done ? 'DELIVERED ✓' : `DELIVER (+₱${rq.reward})`;
+        b.disabled = done || have < rq.qty;
+        b.addEventListener('click', () => {
+          g.inventory[rq.reqId] -= rq.qty;
+          if (!g.farmRequestsDone) g.farmRequestsDone = {};
+          g.farmRequestsDone[rq.id] = true;
+          g.money += rq.reward; g.karma += 2; gainXP(35);
+          addHeart(rq.heart, rq.npc, 1);
+          ctx.AudioSys.sfxGood();
+          ctx.ui.addToast(`🌾 Delivered to ${rq.npc}! +₱${rq.reward} & +1 Heart!`, 'gold');
+          saveGame(); mg.openBulletinBoard();
+        });
+        r.appendChild(b); reqList.appendChild(r);
+      });
+      body.appendChild(reqList);
     });
   };
 
@@ -625,6 +664,115 @@ export function createMinigames() {
       }
     }
     rQ();
+  };
+
+  // 15. Maligaya Creek Fishing Mini-Game (Animal Crossing × Stardew Valley!)
+  mg.startFishingMinigame = () => {
+    const g = ctx.game;
+    if (!g.gear.fishing_rod && !g.creativeMode) {
+      ctx.ui.addToast('🎣 Buy a Bamboo Pamingwit (Fishing Rod) at Tatay Mario Bait Hut by the Creek!', 'warn');
+      return;
+    }
+    const useBait = (g.inventory.fish_bait || 0) > 0;
+    let pos = 10, dir = 1, sweetStart = 36, sweetW = useBait ? 30 : 24;
+    ctx.ui.openModal('🎣 MALIGAYA CREEK FISHING — Reel In Your Catch!', (body) => {
+      body.innerHTML = `<p style="margin-top:0;">${useBait ? '🪱 <strong>Earthworm Bait Active!</strong> Higher odds for Silver Bangus &amp; Golden Koi!' : 'Cast your line into Maligaya Creek! Tip: Buy Bait at Tatay Mario for Legendary Fish!'}</p>
+        <div class="mg-order-box">
+          <div style="font-size:20px;color:#38bdf8;margin-bottom:8px;">🌊 Bobber dipped! Press <strong>[SPACE]</strong> or tap when the hook hits the GREEN sweet spot!</div>
+          <div class="grill-bar-wrap"><div class="grill-sweet" style="left:${sweetStart}%;width:${sweetW}%;"></div><div class="grill-cursor" id="fs-cur"></div></div>
+        </div>
+        <div style="text-align:center;"><button class="px-btn blue" id="fs-reel">🎣 REEL IN! [SPACE]</button></div>`;
+      const cur = body.querySelector('#fs-cur');
+      const timerId = registerModalInterval(() => {
+        pos += dir * 3.8;
+        if (pos >= 96) { pos = 96; dir = -1; }
+        if (pos <= 0) { pos = 0; dir = 1; }
+        cur.style.left = pos + '%';
+      }, 22);
+
+      body.querySelector('#fs-reel').addEventListener('click', () => {
+        clearInterval(timerId);
+        if (useBait) g.inventory.fish_bait = Math.max(0, (g.inventory.fish_bait || 0) - 1);
+        const hit = pos >= sweetStart - 2 && pos <= sweetStart + sweetW + 2;
+        ctx.ui.closeModal();
+        g.energy = clamp(g.energy - 8, 0, 100);
+        if (!hit) {
+          ctx.AudioSys.sfxBad();
+          ctx.ui.addToast('💦 The fish slipped off the hook! Try again!', 'warn');
+          ctx.ui.advanceTime(20);
+          return;
+        }
+        // Weighted rarity roll (Earthworm bait shifts rare weights up!)
+        const weights = FISH_SPECIES.map(f => useBait && f.price >= 120 ? f.weight * 2.6 : f.weight);
+        const total = weights.reduce((a, b) => a + b, 0);
+        let r = Math.random() * total, caught = FISH_SPECIES[0];
+        for (let i = 0; i < FISH_SPECIES.length; i++) {
+          r -= weights[i];
+          if (r <= 0) { caught = FISH_SPECIES[i]; break; }
+        }
+        const itemId = 'fish_' + caught.id;
+        g.inventory[itemId] = (g.inventory[itemId] || 0) + 1;
+        recordAlmanac('fish', caught.id);
+        unlockAch('master_angler');
+        gainXP(24); g.mood = clamp(g.mood + 10, 0, 100);
+        ctx.AudioSys.sfxGood();
+        ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `${caught.icon} Caught ${caught.name}!`, '#38bdf8');
+        ctx.ui.addToast(`🎣 Caught ${caught.icon} ${caught.name} (${caught.rarity}, worth ₱${caught.price})! Donate to Museum or Sell!`, 'gold');
+        ctx.ui.advanceTime(25); saveGame();
+      });
+    }, false);
+  };
+
+  // 16. Bug Catching Net Mini-Game (Paruparo, Tutubi, Alitaptap, Salagubang!)
+  mg.startBugCatchMinigame = (zoneKind = 'plaza') => {
+    const g = ctx.game;
+    if (!g.gear.bug_net && !g.creativeMode) {
+      ctx.ui.addToast('🥅 Buy a Lambat Bug Catching Net at Tatay Mario Bait Hut or Aling Rosa Nursery!', 'warn');
+      return;
+    }
+    const hr = g.timeMin / 60;
+    const isNight = hr >= 18 || hr < 5.5;
+    let pool = BUG_SPECIES.filter(b => b.time === 'any' || (isNight ? b.time === 'night' : b.time === 'day'));
+    if (zoneKind === 'creek') pool = isNight ? [BUG_SPECIES[3], BUG_SPECIES[4]] : [BUG_SPECIES[2], BUG_SPECIES[0]];
+    if (!pool.length) pool = [BUG_SPECIES[0]];
+    const target = pool[Math.floor(Math.random() * pool.length)];
+
+    let pos = 0, dir = 1;
+    ctx.ui.openModal(`🥅 LAMBAT BUG CATCHING — ${target.icon} ${target.name}!`, (body) => {
+      body.innerHTML = `<div class="mg-order-box">
+          <div style="font-size:20px;color:#4ade80;margin-bottom:8px;">A wild <strong>${target.icon} ${target.name}</strong> is fluttering nearby! Swipe in the GREEN zone!</div>
+          <div class="grill-bar-wrap"><div class="grill-sweet" style="left:36%;width:28%;"></div><div class="grill-cursor" id="bg-cur"></div></div>
+        </div>
+        <div style="text-align:center;"><button class="px-btn green" id="bg-hit">🥅 SWIPE NET! [SPACE]</button></div>`;
+      const cur = body.querySelector('#bg-cur');
+      const timerId = registerModalInterval(() => {
+        pos += dir * 4.0;
+        if (pos >= 96) { pos = 96; dir = -1; }
+        if (pos <= 0) { pos = 0; dir = 1; }
+        cur.style.left = pos + '%';
+      }, 22);
+
+      body.querySelector('#bg-hit').addEventListener('click', () => {
+        clearInterval(timerId);
+        const ok = pos >= 34 && pos <= 66;
+        ctx.ui.closeModal();
+        g.energy = clamp(g.energy - 5, 0, 100);
+        if (!ok) {
+          ctx.AudioSys.sfxBad();
+          ctx.ui.addToast(`💨 ${target.icon} ${target.name} fluttered away!`, 'warn');
+          return;
+        }
+        const itemId = 'bug_' + target.id;
+        g.inventory[itemId] = (g.inventory[itemId] || 0) + 1;
+        recordAlmanac('bugs', target.id);
+        unlockAch('bug_hunter');
+        gainXP(20); g.mood = clamp(g.mood + 10, 0, 100);
+        ctx.AudioSys.sfxGood();
+        ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `${target.icon} Caught ${target.name}!`, '#4ade80');
+        ctx.ui.addToast(`🥅 Caught ${target.icon} ${target.name} (worth ₱${target.price})! Donate to Maligaya Nature Museum!`, 'gold');
+        ctx.ui.advanceTime(15); saveGame();
+      });
+    }, false);
   };
 
   return mg;

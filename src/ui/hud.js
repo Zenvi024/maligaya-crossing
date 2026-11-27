@@ -5,10 +5,11 @@
 import {
   TOWN_MIN_X, TOWN_MAX_X, TOWN_MIN_Z, TOWN_MAX_Z,
   DAYS, CAREERS, OUTFITS, LOCATIONS, MALL_STALLS, BAHAY_SPOTS,
-  CAMPUS_SPOTS, CHURCH_SPOTS, CBD_SPOTS, BAGUIO_SPOTS, QUALITY_PRESETS
+  CAMPUS_SPOTS, CHURCH_SPOTS, CBD_SPOTS, BAGUIO_SPOTS, FARM_SPOTS, MUSEUM_SPOTS,
+  CROPS, FRUIT_TREES, YARD_DECOR_ITEMS, QUALITY_PRESETS
 } from '../data.js';
 import {
-  ctx, defaultState, formatTime, saveGame, saveGfxPrefs, resetPlayerAccessories
+  ctx, defaultState, formatTime, saveGame, saveGfxPrefs, resetPlayerAccessories, recordAlmanac
 } from '../state.js';
 import { bumpModalSession, cleanupModalResources } from './vignettes.js';
 
@@ -128,7 +129,7 @@ export function createHudSystem(clearAllKeys) {
         ctx.world.renderer.shadowMap.enabled = !!gs.shadows;
       }
       if (ctx.world.scene && ctx.world.scene.fog) {
-        const isTown = ctx.game && ctx.game.sceneMode === 'town';
+        const isTown = ctx.game && (ctx.game.sceneMode === 'town' || ctx.game.sceneMode === 'farm');
         ctx.world.scene.fog.near = gs.fog ? (isTown ? 58 : 45) : 999;
         ctx.world.scene.fog.far = gs.fog ? (isTown ? 175 : 135) : 1000;
       }
@@ -201,9 +202,12 @@ export function createHudSystem(clearAllKeys) {
       campus: '🎓 Campus',
       church: '⛪ Simbahan',
       cbd: '🏙️ Makati CBD',
-      baguio: '🌲 Baguio 16°C'
+      baguio: '🌲 Baguio 16°C',
+      museum: '🏛️ Nature Museum'
     };
-    if (g.sceneMode !== 'town') wEl.textContent = sceneWeatherMap[g.sceneMode] || '🏠 Indoors';
+    if (g.sceneMode === 'farm') {
+      wEl.textContent = g.weather === 'typhoon' ? '🌀 Farm Storm!' : (g.weather === 'rain' ? '🌧️ Farm Rain' : '🌾 Bukid Breeze');
+    } else if (g.sceneMode !== 'town') wEl.textContent = sceneWeatherMap[g.sceneMode] || '🏠 Indoors';
     else if (g.weather === 'typhoon') wEl.textContent = '🌀 TYPHOON #2!';
     else if (g.weather === 'rain') wEl.textContent = '🌧️ Maulan';
     else if (g.weather === 'brownout') wEl.textContent = '🕯️ Brownout!';
@@ -227,7 +231,9 @@ export function createHudSystem(clearAllKeys) {
       campus: '🎓 Inside Pamantasan Classroom',
       church: '⛪ Inside Simbahan ng San Isidro',
       cbd: '🏙️ Makati / Cubao CBD (LRT-2)',
-      baguio: '🌲 Baguio City · Burnham Park'
+      baguio: '🌲 Baguio City · Burnham Park',
+      farm: '🌾 Bukid ni Jun-Jun (Backyard Farm)',
+      museum: '🏛️ Maligaya Nature Museum & Collector Hall'
     };
     let locName = locMap[g.sceneMode] || '📍 Maligaya Crossing · Barangay Town';
     if (g.sceneMode === 'town') {
@@ -240,7 +246,7 @@ export function createHudSystem(clearAllKeys) {
     }
     document.getElementById('loc-name').textContent = locName;
     document.getElementById('quest-active').textContent = g.mode === 'sandbox'
-      ? '🌴 Sandbox: Own Business, Renovate Home, 1st-Person [V], LRT!'
+      ? '🌴 Sandbox: Backyard Farm, 10 Cozy Shops, Fishing, Museum & LRT!'
       : `🎯 Goal (Day 7): Bayaran ₱${rem.toLocaleString()} pa · Aral ${s}%/100%`;
   };
 
@@ -262,25 +268,35 @@ export function createHudSystem(clearAllKeys) {
     if (!mmCtx) return;
     const g = ctx.game;
     const w = mmCanvas.width, h = mmCanvas.height;
-    mmCtx.fillStyle = g.sceneMode === 'town' ? (g.weather === 'typhoon' ? '#132a46' : '#182235') : '#1e293b';
+    mmCtx.fillStyle = g.sceneMode === 'farm' ? '#14532d' : (g.sceneMode === 'town' ? (g.weather === 'typhoon' ? '#132a46' : '#182235') : '#1e293b');
     mmCtx.fillRect(0, 0, w, h);
 
     if (g.sceneMode !== 'town') {
-      const lim = (g.sceneMode === 'cbd' || g.sceneMode === 'baguio') ? 26
+      const lim = g.sceneMode === 'farm' ? 30
+        : ((g.sceneMode === 'cbd' || g.sceneMode === 'baguio') ? 26
         : (g.sceneMode === 'mall' ? 20
-        : (g.sceneMode === 'church' ? 17
-        : (g.sceneMode === 'campus' ? 14 : 11)));
+        : ((g.sceneMode === 'church' || g.sceneMode === 'museum') ? 17
+        : (g.sceneMode === 'campus' ? 14 : 11))));
       const toX = (wx) => ((wx + lim) / (lim * 2)) * (w - 20) + 10;
       const toY = (wz) => ((wz + lim) / (lim * 2)) * (h - 20) + 10;
-      mmCtx.strokeStyle = '#ffd166'; mmCtx.lineWidth = 2; mmCtx.strokeRect(10, 10, w - 20, h - 20);
+      mmCtx.strokeStyle = g.sceneMode === 'farm' ? '#86efac' : '#ffd166';
+      mmCtx.lineWidth = 2; mmCtx.strokeRect(10, 10, w - 20, h - 20);
+      if (g.sceneMode === 'farm') {
+        mmCtx.fillStyle = '#78350f';
+        mmCtx.fillRect(toX(-9), toY(-9.5), toX(9) - toX(-9), toY(8.5) - toY(-9.5));
+        mmCtx.fillStyle = '#0284c7';
+        mmCtx.beginPath(); mmCtx.arc(toX(19), toY(-14), 8, 0, Math.PI * 2); mmCtx.fill();
+      }
       const pts = g.sceneMode === 'mall' ? MALL_STALLS
         : (g.sceneMode === 'bahay' ? BAHAY_SPOTS
         : (g.sceneMode === 'campus' ? CAMPUS_SPOTS
         : (g.sceneMode === 'church' ? CHURCH_SPOTS
-        : (g.sceneMode === 'cbd' ? CBD_SPOTS : BAGUIO_SPOTS))));
-      pts.forEach(pt => { mmCtx.fillStyle = '#38d9a9'; mmCtx.fillRect(toX(pt.x) - 3, toY(pt.z) - 3, 6, 6); });
+        : (g.sceneMode === 'farm' ? FARM_SPOTS
+        : (g.sceneMode === 'museum' ? MUSEUM_SPOTS
+        : (g.sceneMode === 'cbd' ? CBD_SPOTS : BAGUIO_SPOTS))))));
+      pts.forEach(pt => { mmCtx.fillStyle = pt.id && pt.id.includes('exit') ? '#38bdf8' : '#38d9a9'; mmCtx.fillRect(toX(pt.x) - 3, toY(pt.z) - 3, 6, 6); });
       drawMinimapPlayer(toX(g.player.x), toY(g.player.z));
-      document.getElementById('mm-zone').textContent = g.sceneMode.toUpperCase();
+      document.getElementById('mm-zone').textContent = g.sceneMode === 'farm' ? 'BACKYARD BUKID' : g.sceneMode.toUpperCase();
       return;
     }
 
@@ -315,6 +331,10 @@ export function createHudSystem(clearAllKeys) {
       mmCtx.fillRect(bx, by, Math.max(5, toX(loc.x + loc.w / 2) - bx), Math.max(5, toY(loc.z + loc.d / 2) - by));
     });
 
+    // Backyard Farm Gate marker beside Bahay #14
+    mmCtx.fillStyle = '#4ade80';
+    mmCtx.fillRect(toX(-73.8) - 3, toY(-21.5) - 3, 6, 6);
+
     if (ctx.world) {
       mmCtx.fillStyle = '#f87171';
       ctx.world.jeepMeshes.forEach(j => { const x = toX(j.mesh.position.x); if (x > 4 && x < w - 4) mmCtx.fillRect(x - 2, toY(j.mesh.position.z) - 1, 4, 3); });
@@ -337,25 +357,27 @@ export function createHudSystem(clearAllKeys) {
     }
     drawMinimapPlayer(toX(g.player.x), toY(g.player.z));
     document.getElementById('mm-zone').textContent = g.player.z < -4
-      ? 'NORTH & LRT'
-      : (g.player.z < 21 ? 'PLAZA & MALL' : (g.player.z < 52 ? 'SOUTH CAMPUS' : 'SOUTH LOOBAN'));
+      ? 'NORTH & BUKID'
+      : (g.player.z < 21 ? 'PLAZA & MALL' : (g.player.z < 52 ? 'CREEK & CAMPUS' : 'AGRI STRIP'));
   };
 
   ui.openFullMap = (filter = 'all', region = 'town') => {
     const g = ctx.game;
     const catOf = (id) => {
+      if (['agrivet', 'nursery', 'hardware', 'furniture', 'flowers', 'baitshop', 'museum'].includes(id)) return 'farm';
       if (['ihaw', 'karinderya', 'comshop', 'mybiz', 'bilyaran', 'carwash', 'labada'].includes(id)) return 'jobs';
-      if (['panaderia', 'sarisari', 'palengke', 'karinderya', 'ihaw', 'halohalo'].includes(id)) return 'food';
+      if (['panaderia', 'sarisari', 'palengke', 'karinderya', 'ihaw', 'halohalo', 'kakanin', 'buko'].includes(id)) return 'food';
       if (['pamantasan', 'bahay', 'comshop'].includes(id)) return 'study';
       if (['lrt', 'mall'].includes(id)) return 'transit';
       return 'shops';
     };
-    ui.openModal('🗺️ MALIGAYA CROSSING & INTERCITY GPS MAP', (body) => {
-      const filters = [['all', '🌐 All'], ['jobs', '💼 Jobs'], ['food', '🍛 Food'], ['study', '📚 Study'], ['shops', '🛍️ Shops'], ['transit', '🚆 Transit']];
+    ui.openModal('🗺️ MALIGAYA CROSSING, BUKID & INTERCITY GPS MAP', (body) => {
+      const filters = [['all', '🌐 All'], ['farm', '🌾 Farm & Cozy'], ['jobs', '💼 Jobs'], ['food', '🍛 Food'], ['study', '📚 Study'], ['shops', '🛍️ Shops'], ['transit', '🚆 Transit']];
       body.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-        <button class="px-btn ${region === 'town' ? 'primary' : ''}" id="fm-r-town">🏘️ Maligaya Crossing</button>
+        <button class="px-btn ${region === 'town' ? 'primary' : ''}" id="fm-r-town">🏘️ Town</button>
+        <button class="px-btn ${region === 'farm' ? 'primary' : ''}" id="fm-r-farm">🌾 Backyard Farm</button>
         <button class="px-btn ${region === 'cbd' ? 'primary' : ''}" id="fm-r-cbd">🏙️ Makati CBD</button>
-        <button class="px-btn ${region === 'baguio' ? 'primary' : ''}" id="fm-r-baguio">🌲 Baguio City</button>
+        <button class="px-btn ${region === 'baguio' ? 'primary' : ''}" id="fm-r-baguio">🌲 Baguio</button>
         <button class="px-btn green" id="fm-ride-btn" style="margin-left:auto;">🚌 Fast Travel (₱13)</button>
       </div>
       ${region === 'town' ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;" id="fm-filters"></div>` : ''}
@@ -365,6 +387,7 @@ export function createHudSystem(clearAllKeys) {
         ${ctx.gpsPin ? `<button class="px-btn" id="fm-clear-pin">✕ Clear GPS (${ctx.gpsPin.name})</button>` : ''}
       </div>`;
       body.querySelector('#fm-r-town').addEventListener('click', () => ui.openFullMap(filter, 'town'));
+      body.querySelector('#fm-r-farm').addEventListener('click', () => ui.openFullMap(filter, 'farm'));
       body.querySelector('#fm-r-cbd').addEventListener('click', () => ui.openFullMap(filter, 'cbd'));
       body.querySelector('#fm-r-baguio').addEventListener('click', () => ui.openFullMap(filter, 'baguio'));
       body.querySelector('#fm-ride-btn').addEventListener('click', () => { ui.closeModal(); ui.openVehicleTransport('Jeepney', 13); });
@@ -386,7 +409,7 @@ export function createHudSystem(clearAllKeys) {
       const mctx = cv.getContext('2d');
       const W = cv.width, H = cv.height;
       const hitBoxes = [];
-      mctx.fillStyle = region === 'baguio' ? '#14532d' : (region === 'cbd' ? '#1e293b' : '#182235');
+      mctx.fillStyle = (region === 'baguio' || region === 'farm') ? '#14532d' : (region === 'cbd' ? '#1e293b' : '#182235');
       mctx.fillRect(0, 0, W, H);
 
       if (region === 'town') {
@@ -414,18 +437,25 @@ export function createHudSystem(clearAllKeys) {
         mctx.fillRect(toX(-12), toY(2), toX(12) - toX(-12), toY(18) - toY(2));
         mctx.fillStyle = '#ffd166'; mctx.font = 'bold 11px monospace'; mctx.fillText('PLAZA MALIGAYA', toX(-11), toY(11));
 
+        // Backyard Farm Bamboo Gate marker right beside Bahay #14
+        const fx = toX(-73.8), fy = toY(-21.5);
+        mctx.fillStyle = '#4ade80'; mctx.fillRect(fx - 7, fy - 7, 14, 14);
+        mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.strokeRect(fx - 7, fy - 7, 14, 14);
+        mctx.fillStyle = '#86efac'; mctx.font = 'bold 11px VT323, monospace'; mctx.fillText('BUKID GATE', fx - 22, fy - 9);
+        hitBoxes.push({ x: fx - 9, y: fy - 9, w: 18, h: 18, loc: { name: '🌾 Backyard Farm Gate (Bukid)', x: -73.8, z: -18.5, d: 2, face: 'south' } });
+
         LOCATIONS.forEach(loc => {
           const match = filter === 'all' || catOf(loc.id) === filter;
           const x1 = toX(loc.x - loc.w / 2), y1 = toY(loc.z - loc.d / 2);
-          const bw = Math.max(16, toX(loc.x + loc.w / 2) - x1), bh = Math.max(14, toY(loc.z + loc.d / 2) - y1);
+          const bw = Math.max(14, toX(loc.x + loc.w / 2) - x1), bh = Math.max(12, toY(loc.z + loc.d / 2) - y1);
           mctx.globalAlpha = match ? 1 : 0.22;
           mctx.fillStyle = loc.mapColor; mctx.fillRect(x1, y1, bw, bh);
           mctx.strokeStyle = (ctx.gpsPin && ctx.gpsPin.name === loc.name) ? '#38bdf8' : '#0f172a';
           mctx.lineWidth = (ctx.gpsPin && ctx.gpsPin.name === loc.name) ? 3 : 1.5;
           mctx.strokeRect(x1, y1, bw, bh);
           if (match) {
-            mctx.fillStyle = '#fff'; mctx.font = 'bold 11px VT323, monospace';
-            mctx.fillText(loc.sign.slice(0, 14), x1 - 4, y1 - 3);
+            mctx.fillStyle = '#fff'; mctx.font = 'bold 10px VT323, monospace';
+            mctx.fillText(loc.sign.slice(0, 12), x1 - 4, y1 - 2);
             hitBoxes.push({ x: x1 - 4, y: y1 - 4, w: bw + 8, h: bh + 8, loc });
           }
           mctx.globalAlpha = 1;
@@ -445,6 +475,20 @@ export function createHudSystem(clearAllKeys) {
           mctx.strokeStyle = '#38bdf8'; mctx.lineWidth = 3;
           mctx.beginPath(); mctx.arc(toX(ctx.gpsPin.x), toY(ctx.gpsPin.z), 12, 0, Math.PI * 2); mctx.stroke();
         }
+      } else if (region === 'farm') {
+        const toX = (wx) => ((wx + 32) / 64) * (W - 80) + 40;
+        const toY = (wz) => ((wz + 26) / 52) * (H - 60) + 30;
+        mctx.fillStyle = '#78350f'; mctx.fillRect(toX(-9), toY(-9.5), toX(9) - toX(-9), toY(8.5) - toY(-9.5));
+        mctx.fillStyle = '#0284c7'; mctx.beginPath(); mctx.arc(toX(19), toY(-14), 24, 0, Math.PI * 2); mctx.fill();
+        FARM_SPOTS.forEach(pt => {
+          const px = toX(pt.x), py = toY(pt.z);
+          mctx.fillStyle = pt.id === 'farm_exit' ? '#38bdf8' : '#ffd166';
+          mctx.fillRect(px - 8, py - 8, 16, 16);
+          mctx.fillStyle = '#fff'; mctx.font = 'bold 12px VT323, monospace';
+          mctx.fillText(pt.label.slice(0, 22), px - 36, py - 11);
+        });
+        mctx.fillStyle = '#86efac'; mctx.font = 'bold 14px VT323, monospace';
+        mctx.fillText('🌾 Enter via the Bamboo Farm Gate beside Bahay #14 or through Bahay Back Door!', 18, H - 14);
       } else {
         const pts = region === 'cbd' ? CBD_SPOTS : BAGUIO_SPOTS;
         const toX = (wx) => ((wx + 26) / 52) * (W - 80) + 40;
@@ -518,6 +562,9 @@ export function createHudSystem(clearAllKeys) {
             <button class="px-btn blue" id="cr-study">📚 Study 100%</button>
             <button class="px-btn purple" id="cr-sp">⭐ +10 Skill Pts</button>
             <button class="px-btn primary" id="cr-unlock">🚲 All Rides &amp; Outfits</button>
+            <button class="px-btn green" id="cr-farm-max">🏡 Max Farm &amp; Animals</button>
+            <button class="px-btn blue" id="cr-farm-grow">🌾 Instant Grow Farm</button>
+            <button class="px-btn purple" id="cr-sunday">🏆 Sunday Bagsakan</button>
             <button class="px-btn" id="cr-dawn">🌅 Dawn</button>
             <button class="px-btn" id="cr-noon">☀️ Noon</button>
             <button class="px-btn" id="cr-sunset">🌇 Sunset</button>
@@ -560,7 +607,42 @@ export function createHudSystem(clearAllKeys) {
           g.rides.bmx = true; g.rides.ebike = true;
           Object.keys(OUTFITS).forEach(k => g.ownedOutfits[k] = true);
           Object.keys(g.gear).forEach(k => g.gear[k] = true);
-          ctx.world.syncRideMesh(); ctx.AudioSys.sfxGood(); ui.addToast('🚲 Unlocked BMX, E-Bike, all Outfits & Gear!', 'gold');
+          ctx.world.syncRideMesh(); ctx.AudioSys.sfxGood(); ui.addToast('🚲 Unlocked BMX, E-Bike, Fishing Rod, Bug Net, Outfits & Gear!', 'gold');
+        });
+        body.querySelector('#cr-farm-max').addEventListener('click', () => {
+          const f = g.farm;
+          f.upgrades = { coop: true, pigpen: true, pond: true, pasture: true, expandedPlots: true, sprinklers: true, greenhouse: true, waterCanLv: 3 };
+          YARD_DECOR_ITEMS.forEach(yd => { f.yardDecor[yd.id] = true; });
+          const treeKeys = Object.keys(FRUIT_TREES);
+          f.trees.forEach((tr, i) => { tr.type = treeKeys[i % treeKeys.length]; tr.age = 5; tr.hasFruit = true; recordAlmanac('trees', tr.type); });
+          const ensureAnimal = (type, name) => {
+            if (!f.animals.some(a => a.type === type)) {
+              f.animals.push({ id: f.nextAnimalId++, type, name, age: 4, fed: true, petted: true, ready: true, hearts: 4 });
+              recordAlmanac('animals', type);
+            }
+          };
+          ensureAnimal('manok', 'Tilaok'); ensureAnimal('baboy', 'Biik'); ensureAnimal('itik', 'Kwak');
+          ensureAnimal('kambing', 'Meee'); ensureAnimal('kalabaw', 'Kaloy');
+          const cropKeys = Object.keys(CROPS);
+          f.plots.forEach((pl, i) => {
+            if (!pl.crop) { pl.crop = cropKeys[i % cropKeys.length]; pl.age = CROPS[pl.crop].growDays; pl.watered = true; pl.star = i % 3 === 0; }
+          });
+          if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+          saveGame(); ctx.AudioSys.sfxGood(); ui.addToast('🏡 Maxed Backyard Farm, all Structures, Animals, Orchard & 3D Yard Decor!', 'gold');
+        });
+        body.querySelector('#cr-farm-grow').addEventListener('click', () => {
+          const f = g.farm;
+          f.plots.forEach(pl => { if (pl.crop && CROPS[pl.crop]) { pl.age = CROPS[pl.crop].growDays; pl.watered = true; pl.star = true; } });
+          f.trees.forEach(tr => { if (tr.type && FRUIT_TREES[tr.type]) { tr.age = FRUIT_TREES[tr.type].growDays; tr.hasFruit = true; } });
+          f.animals.forEach(a => { a.age = Math.max(a.age, 4); a.ready = true; a.fed = true; });
+          if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+          saveGame(); ctx.AudioSys.sfxGood(); ui.addToast('🌾 Instantly ripened all Farm Crops, Orchard Trees & Livestock!', 'gold');
+        });
+        body.querySelector('#cr-sunday').addEventListener('click', () => {
+          g.day = Math.ceil(Math.max(1, g.day) / 7) * 7;
+          g.weather = 'sunny'; g.timeMin = 10 * 60;
+          saveGame(); ui.updateHUD(); ctx.AudioSys.sfxGood();
+          ui.addToast(`🏆 Jumped to Sunday Day ${g.day}! Bagsakan Harvest Contest is LIVE in Plaza Maligaya!`, 'gold');
         });
         body.querySelector('#cr-dawn').addEventListener('click', () => { g.timeMin = 6.5 * 60; ctx.AudioSys.sfxClick(); ui.updateHUD(); });
         body.querySelector('#cr-noon').addEventListener('click', () => { g.timeMin = 12 * 60; ctx.AudioSys.sfxClick(); ui.updateHUD(); });
@@ -584,6 +666,8 @@ export function createHudSystem(clearAllKeys) {
         ctx.world.particles.clearAll();
         ctx.world.syncSceneMode(); ctx.world.syncRideMesh(); ctx.world.syncBahayRenoMeshes();
         ctx.world.syncTownUpgrades(); ctx.world.applyPlayerOutfit(); ctx.world.spawnDailyCollectibles();
+        if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+        if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
         ui.closeModal(); ui.updateHUD(); ctx.AudioSys.sfxGood();
         ui.addToast('🔄 Fresh Day 1 started! Kaya natin to, Jun-Jun!', 'gold');
       });

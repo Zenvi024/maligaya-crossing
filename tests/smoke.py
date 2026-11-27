@@ -185,7 +185,7 @@ def run_tests():
         page.keyboard.press("Escape")
         print("   ✓ G GFX Panel + Quality Presets + Audio Mixers verified")
 
-        # Test Esc (Game Menu + Creative Mode)
+        # Test Esc (Game Menu + Creative Mode + Max Farm Toolkit)
         page.keyboard.press("Escape")
         time.sleep(0.2)
         assert page.locator("#gm-creative").is_visible(), "Game Menu failed to open on Esc"
@@ -193,12 +193,18 @@ def run_tests():
         time.sleep(0.2)
         assert page.evaluate("() => window.__MALIGAYA__.getState().creativeMode === true"), "Creative mode toggle failed"
         page.click("#cr-cash")
-        time.sleep(0.15)
+        page.click("#cr-farm-max")
+        time.sleep(0.2)
+        farm_maxed = page.evaluate("""() => {
+            const f = window.__MALIGAYA__.getState().farm;
+            return !!(f && f.upgrades.pigpen && f.upgrades.pond && f.upgrades.pasture && f.upgrades.greenhouse && f.animals.length >= 5);
+        }""")
+        assert farm_maxed, "Creative Max Farm toolkit failed!"
         page.keyboard.press("Escape")
-        print("   ✓ Esc Game Menu + Creative Mode verified")
+        print("   ✓ Esc Game Menu + Creative Mode + Max Farm Toolkit verified")
 
-        # Test Complete Save/Load Parity (v7 fields!)
-        save_parity = page.evaluate("""() => {
+        # Test Complete v8 Save/Load Parity (including Farm + Almanac + Museum!)
+        page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             const acc = window.__MALIGAYA__.getAcc();
             const gfx = window.__MALIGAYA__.getGfx();
@@ -210,9 +216,17 @@ def run_tests():
             g.homeReno.secondFloor = true;
             g.dailyIncome = 1234;
             g.dailyExpense = 567;
+            g.almanac.fish.golden_koi = true;
+            g.almanac.bugs.paruparo = true;
+            g.almanac.donated.fish_tilapia = true;
+            g.almanac.donated.fish_golden_koi = true;
+            g.almanac.donated.bug_paruparo = true;
+            g.almanac.donated.bug_alitaptap = true;
+            g.almanac.donated.crop_kamatis = true;
+            g.almanac.donated.crop_ube = true;
+            g.farm.yardDecor.nipa_kubo = true;
             acc.shades = true; acc.buri = true;
             gfx.preset = 'sunset'; gfx.quality = 'high'; gfx.fov = 56;
-            return true;
         }""")
         page.keyboard.press("F5")
         time.sleep(0.2)
@@ -225,12 +239,14 @@ def run_tests():
         assert len(exported_code) > 50, "Base64 Save Code export empty!"
         page.keyboard.press("Escape")
 
-        # Mutate state back to false, then Load Slot 1 and verify EVERY field restored!
+        # Mutate state back to false, then Load Slot 1 and verify EVERY v8 field restored!
         page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             g.creativeMode = false; g.bikeTuned = false; g.bantayUpgraded = false;
             g.catAdopted = false; g.homeReno.secondFloor = false; g.dailyQuests = { sipa: false, carwash: false, halohalo: false, claimed: {} };
             g.dailyIncome = 0; g.dailyExpense = 0;
+            g.farm.upgrades.greenhouse = false; g.farm.yardDecor.nipa_kubo = false;
+            g.almanac.donated = {};
             window.__MALIGAYA__.getAcc().shades = false;
             window.__MALIGAYA__.getGfx().preset = 'vibrant';
         }""")
@@ -252,6 +268,9 @@ def run_tests():
                 secondFloor: g.homeReno.secondFloor,
                 dailyIncome: g.dailyIncome,
                 dailyExpense: g.dailyExpense,
+                farmGreenhouse: !!(g.farm && g.farm.upgrades && g.farm.upgrades.greenhouse),
+                farmDecor: !!(g.farm && g.farm.yardDecor && g.farm.yardDecor.nipa_kubo),
+                museumKoi: !!(g.almanac && g.almanac.donated && g.almanac.donated.fish_golden_koi),
                 shades: acc.shades,
                 buri: acc.buri,
                 preset: gfx.preset,
@@ -263,16 +282,17 @@ def run_tests():
             restored["creativeMode"], restored["bikeTuned"], restored["bantayUpgraded"],
             restored["catAdopted"], restored["sipaDone"], restored["sipaClaimed"],
             restored["secondFloor"], restored["dailyIncome"] == 1234, restored["dailyExpense"] == 567,
+            restored["farmGreenhouse"], restored["farmDecor"], restored["museumKoi"],
             restored["shades"], restored["buri"], restored["preset"] == "sunset",
             restored["quality"] == "high", restored["fov"] == 56
         ]), f"Save/Load parity mismatch: {restored}"
-        print("   ✓ Complete v7 Save/Load parity (localStorage slot + Base64 export) 100% verified!")
+        print("   ✓ Complete v8 Save/Load parity (Farm + Museum + localStorage + Base64) 100% verified!")
 
         # Restore crisp vibrant preset for visual QA screenshots
         page.evaluate("() => { window.__MALIGAYA__.getGfx().preset = 'vibrant'; window.__MALIGAYA__.getGfx().fov = 50; }")
 
         # ------------------------------------------------------------------
-        # VISUAL QA SCREENSHOTS OF KEY LANDMARKS & ALL 6 EXTRA SCENES
+        # VISUAL QA SCREENSHOTS OF KEY LANDMARKS & ALL 8 EXTRA SCENES
         # ------------------------------------------------------------------
         # Hide HUD briefly (Zen mode) for clean architectural inspection of landmarks!
         page.keyboard.press("KeyH")
@@ -295,13 +315,38 @@ def run_tests():
         page.evaluate("() => window.__MALIGAYA__.setCamera(-20, 10, 19, -20, 6.5, 41)")
         page.screenshot(path=os.path.join(SHOT_DIR, "05_simbahan_exterior.png"))
 
-        # D. Barangay Perya (Ferris Wheel behind building) & Car Wash District
+        # D. Barangay Perya & Car Wash District
         page.evaluate("() => window.__MALIGAYA__.setCamera(62, 11, 20, 78, 5, 40)")
         page.screenshot(path=os.path.join(SHOT_DIR, "06_perya_district.png"))
         page.evaluate("() => window.__MALIGAYA__.setCamera(-64, 9, 20, -78, 3.5, 38)")
         page.screenshot(path=os.path.join(SHOT_DIR, "07_carwash_district.png"))
 
-        # E. Walkable Interiors (Bahay, Mall, Campus, Church) + Camera Wall-Avoidance check
+        # E. NEW v20 Visual Overhaul Landmarks!
+        # 1) Bahay #14 Lush Yard + Bamboo Farm Gate + Mirrored Yard Decor
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(10.5 * 60); window.__MALIGAYA__.setCamera(-68, 9.5, -3, -68, 2.5, -24); }")
+        time.sleep(0.3)
+        page.screenshot(path=os.path.join(SHOT_DIR, "18_residential_gardens.png"))
+        print("   ✓ Captured Bahay #14 Lush Gardens & Backyard Farm Gate")
+
+        # 2) Maligaya Creek Fairy-Light Bridges, Stone Lanterns, Buko & Bait Hut
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(17.5 * 60); window.__MALIGAYA__.setCamera(6, 10.5, 66, 8, 2.5, 46); }")
+        time.sleep(0.3)
+        page.screenshot(path=os.path.join(SHOT_DIR, "19_creek_lanterns.png"))
+        print("   ✓ Captured Maligaya Creek Fairy Bridges, Lanterns, Buko & Bait Hut")
+
+        # 3) Deep South Agri-Market Strip (Agrivet, Nursery, Hardware, Kakanin, Muebles, Museum) & Night Lamps!
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(19.5 * 60); window.__MALIGAYA__.teleport(-54, 62); window.__MALIGAYA__.setCamera(-42, 12, 52, -52, 3.2, 76); }")
+        time.sleep(0.5)
+        page.screenshot(path=os.path.join(SHOT_DIR, "17_agri_strip_lamps.png"))
+        print("   ✓ Captured Deep South Agri-Market Strip & Dynamic Dusk/Night Lamps")
+
+        # 4) Sunday Bagsakan Booth, Dusk Balut Kariton & TODA Terminal Shed!
+        page.evaluate("() => { const g = window.__MALIGAYA__.getState(); g.day = 7; window.__MALIGAYA__.setTimeMin(17.5 * 60); window.__MALIGAYA__.teleport(0, 18.5); window.__MALIGAYA__.setCamera(2, 10, 32, 0, 2.5, 16); }")
+        time.sleep(0.4)
+        page.screenshot(path=os.path.join(SHOT_DIR, "20_plaza_bagsakan_toda.png"))
+        print("   ✓ Captured Sunday Bagsakan, Dusk Balut Kariton & TODA Terminal")
+
+        # F. Walkable Interiors + NEW Big Backyard Farm + NEW Nature Museum!
         for mode, sx, sz, shot in [
             ("church", 0, 12.5, "08_simbahan_interior.png"),
             ("bahay",  0, 7.5,  "09_bahay_interior.png"),
@@ -309,16 +354,24 @@ def run_tests():
             ("campus", 0, 9.5,  "11_campus_interior.png"),
             ("cbd",    0, 16.0, "12_makati_cbd.png"),
             ("baguio", 0, 14.0, "13_baguio_burnham.png"),
+            ("museum", 0, 12.2, "16_nature_museum.png"),
         ]:
             page.evaluate(f"() => window.__MALIGAYA__.enterScene('{mode}', {sx}, {sz})")
             time.sleep(0.45)
-            # Orbit camera inside interior to verify smooth wall-avoidance
             page.keyboard.down("KeyQ")
             time.sleep(0.35)
             page.keyboard.up("KeyQ")
             time.sleep(0.2)
             page.screenshot(path=os.path.join(SHOT_DIR, shot))
             print(f"   ✓ Entered & captured {mode}")
+
+        # G. Big Backyard Farm (Hero Panoramic Overview at Sunny Morning!)
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(10 * 60); window.__MALIGAYA__.enterScene('farm', 0, 18.0); }")
+        time.sleep(0.5)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(0, 22, 34, 0, 1.5, -2)")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "15_backyard_farm.png"))
+        print("   ✓ Entered & captured Big Backyard Farm (36 Plots, Orchard, Livestock, Greenhouse & Decor)")
 
         # Restore HUD & test Responsive 1440x900 + Mobile 390x844
         page.keyboard.press("KeyH")

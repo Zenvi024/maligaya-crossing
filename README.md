@@ -28,26 +28,21 @@
 
 ---
 
-## 2. Highlights of the v19 Polish & Indie Release
+## 2. Highlights of the v20 "Bukid & Grand Visual Overhaul" Expansion
 
-- **Cozy Illustrated Rebrand**: Rebranded to **Maligaya Crossing - Philippines Simulator** with a custom wooden-plaque sunset logo (`assets/maligaya-crossing-logo.webp` / `.png`) and matching favicon on a clean, unobstructed golden-hour drone title screen.
-- **Clean Modular Architecture + Dual Build**: Split the 5,200-line monolith into maintainable ES modules under [`src/`](./src/) bundled via `esbuild` into both a fast GitHub Pages web app ([`index.html`](./index.html) + [`dist/`](./dist/)) and a self-contained [`google-sites-embed.html`](./google-sites-embed.html).
-- **GPU Instancing & Zero-Allocation Particle Pools**:
-  - Batched repeated static geometry (36 residential/horizon houses, 62 trees/palms, curbs, bollards, road studs, Meralco poles/wires, Sierra Madre peaks, Manila skyline, church pews, classroom desks/chairs/books, Baguio pines/lanterns/lily pads) via [`InstancedBatcher`](./src/vfx/instancing.js).
-  - Replaced all 10 per-frame particle mesh allocations (`exhaustPuffs`, `steamPuffs`, `tireDust`, `waterSplashes`, `fallingLeaves`, `windDebris`, `fireworkParticles`, `shootingStars`, `rainRipples`, `wetFootprints`) with 3 fixed-size instanced pools in [`ParticlePools`](./src/vfx/pools.js).
-  - Added **Low / Medium / High** Graphics Quality Presets inside `⚙️ GFX`.
-- **Spatial & 3D Visual QA Fixes**:
-  - Relocated 6 creek-submerged trees to the banks of Maligaya Creek and cleared the palm blocking the LRT-2 staircase entrance.
-  - Trimmed `westAve` and `eastAve` cleanly to Main Blvd so residential blocks and LRT piers never overlap asphalt; split road curbs cleanly around all 3 cross-avenues.
-  - Shifted `mybiz` clear of Plaza bollards, moved the Perya Ferris Wheel cleanly behind the Perya tent, aligned Simbahan's signboard clear of Baroque pilasters, framed the LRT-2 station sign between Meralco poles, clamped all signboard text to prevent clipping, added colliders for Tanod Outpost / Waiting Shed / Overpass Piers / Arch Columns / LRT Stairs / Bleachers, hid the 1st-floor Bahay gable roof on 2nd-story expansion, and replaced the floating blue Church exit wall with an illuminated oak threshold.
-  - Added smooth **ray-vs-AABB interior camera wall-avoidance** across Bahay, Supermall, Campus, and Simbahan.
-- **UI/UX, Audio & Save/Load Completeness**:
-  - Dynamic non-overlapping HUD layout (`--hud-bottom`, `--mm-w`, `--mm-h`) verified at `1440×900`, `1280×720`, and `390×844` mobile.
-  - Expanded animated 2D pixel-art shop vignettes to **14 shops** (adding *Halo-Halo*, *Car Wash*, *Pet Shop*, and *Labada*) with leak-proof modal lifecycle timers.
-  - Complete **v7 Save/Load parity** (`localStorage` + Unicode-safe Base64 Save Codes) preserving Creative Mode, bike tuning, Bantay/Muning companions, Daily Quests, 2nd-floor Bahay renovation, wearable 3D accessories, daily ledger, graphics/audio preferences, and camera state.
-  - Zero silent cash deductions: every `[F]` spend now opens a clear confirmation modal.
-  - Master Web Audio `DynamicsCompressorNode` limiter, `sfxVol` applied across fireworks/thunder/rain, and clean suspend/resume on tab hide.
-  - Automated Playwright E2E + visual regression suite ([`tests/smoke.py`](./tests/smoke.py)).
+- **Grand Barangay Visual Overhaul**:
+  - **Full-Town Streetlamp Network**: Warm GPU-instanced streetlamps lining every boulevard, side avenue, and creek bank (Main flanks, South Blvd, Deep South Agri Strip, West/East/Cross Avenues, Creek stone lantern bollards & fairy-light bridge arches), powered by **dynamic nearest-4 point lights** following the player at dusk/night!
+  - **Lush Residential Yards & Gardens**: Every residential house now features fenced front/side yards, green lawns, stepping stones, blooming garden beds, side trees, and cozy *papag* benches — plus **30+ extra Acacia, Golden-Mango & Coconut Palm trees**, zebra crosswalks at all 9 intersections, wildflowers, creek reeds, a **TODA Tricycle Terminal Shed**, a **Patintero chalk grid**, sweeping/watering living neighbors, free-range *looban* hens, and creek dragonflies.
+- **Big Walkable 3D Backyard Farm (*Likod-Bahay Bukid*)**:
+  - Accessible right behind **Bahay ni Nanay #14** via the visible **Bamboo Farm Gate** outside OR directly through **Bahay's Back Door**!
+  - **36 Dynamic 3D Crop Plots** (18 starter + 18 expandable) growing 10 Pinoy *Bahay Kubo* crops (*Pechay, Kamatis, Talong, Sitaw, Okra, Sili Labuyo, Kalabasa, Ampalaya, Mais, Ube*) with 4 growth stages, wet soil darkening, fertilizer star quality, spinning **Brass Auto-Sprinklers**, and a **Typhoon-Proof Bamboo Shade Greenhouse**.
+  - **5 Permanent Tropical Orchard Fruit Trees** (*Calamansi, Mangga, Saging, Papaya, Buko*).
+  - **Animated 3D Backyard Livestock**: Roaming **Native Chickens (*Manok / Sisiw*)**, **Pink Piglets (*Biik → Prize Hog*)**, swimming **Itik Ducks**, **Dairy Goats (*Kambing*)**, and a **Mini Kalabaw** (+25% overnight shipping bonus!) across upgradeable Coop, Pigpen, Duck Pond & Grazing Pasture zones.
+  - **Homestead Crafting & Decor**: Refreshing *Posong Tubig* well, **Artisan *Gawaan* Shed** (*Atchara, Itlog na Maalat, Calamansi Cooler, Banana Cue, Ube Halaya, Compost*), **Palengke Shipping Crate**, and **8 placeable 3D Yard Decor sets** synced across both the Backyard Farm and Bahay front yard!
+- **10 New Cozy Shops & Landmarks (34 Grounded Town Buildings + 24 Animated 2D Vignettes)**:
+  - **Mang Ernesto's Agrivet & Poultry Supply** · **Aling Rosa's Binhi & Plant Nursery** · **Kuya Danny's Hardware & Panday** · **Lola Caring's Kakanin & Kapehan** · **Kuya Elmer's Buko & Fruit Stand** · **Muebles ni Mang Cesar (3D Yard Decor)** · **Sampaguita & Bulaklak Corner** · **Tatay Mario's Pamingwit & Bait Hut** · **Glowing Dusk Balut, Penoy & Chicharon Kariton** · **Walkable 3D Maligaya Nature Museum & Collector's Hall** (live Aquarium, Butterfly Terrarium & Prize Harvest Pedestals with Curator Ate Clara!).
+- **Animal Crossing × Stardew Cozy Gameplay Loops**:
+  - **Maligaya Creek Fishing** mini-game (6 species incl. Legendary Golden Koi), **Bug Catching Net (*Lambat*)** mini-game (5 species), **Sunday Barangay *Bagsakan* Harvest Festival** in Plaza Maligaya, **Neighbor Farm Produce Requests** on the Bulletin Board, **NPC Gifting** (Sampaguita, Bouquets, Kakanin, Harvests), Smartphone **📖 Almanac** & **🌾 Bukid Status** apps, **Creative Mode Farm Toolkit**, and full **v8 Save/Load parity**.
 
 ---
 
@@ -62,9 +57,9 @@ maligaya-crossing/
 ├── scripts/
 │   └── build.mjs               # esbuild bundler + single-file embed generator
 ├── src/
-│   ├── main.js                 # Game loop, controls, interior camera avoidance & bootstrap
-│   ├── data.js                 # Static locations, NPCs, items, recipes, presets & bounds
-│   ├── state.js                # Shared state & v7 Save/Load + Base64 Save Codes
+│   ├── main.js                 # Game loop, controls, dynamic nearest-4 lights, farm/museum anims
+│   ├── data.js                 # 34 locations, crops, trees, livestock, fish, bugs, decor & recipes
+│   ├── state.js                # Shared state, daily farm growth & v8 Save/Load + Base64 Codes
 │   ├── audio.js                # Web Audio API synth BGM + SFX + limiter
 │   ├── styles.css              # Cozy UI, title screen & responsive non-overlapping HUD
 │   ├── vfx/
@@ -72,16 +67,18 @@ maligaya-crossing/
 │   │   └── pools.js            # Zero-allocation pooled instanced particle emitters
 │   ├── world/
 │   │   ├── textures.js         # Cached procedural NearestFilter CanvasTextures
-│   │   ├── town.js             # 2x Barangay Maligaya 3D open world (25 locations)
-│   │   └── interiors.js        # Supermall, Bahay, Campus, Simbahan, Makati CBD & Baguio
+│   │   ├── town.js             # 2x Barangay Maligaya 3D open world (34 locations + full lamps/yards)
+│   │   ├── farm.js             # Big Walkable 3D Backyard Farm (36 plots, orchard, livestock, decor)
+│   │   └── interiors.js        # Supermall, Bahay, Campus, Simbahan, Nature Museum, Makati CBD & Baguio
 │   ├── minigames/
-│   │   └── index.js            # 13+ interactive mini-games & Bulletin Board
+│   │   └── index.js            # 15+ mini-games (Fishing, Bug Net, Sipa, Ihaw, Videoke, Liga, etc.)
 │   └── ui/
-│       ├── hud.js              # HUD, minimap, full-screen GPS map, GFX & Game Menu
+│       ├── hud.js              # HUD, minimap, GPS map (w/ Farm tab), GFX & Creative Toolkit
 │       ├── modals.js           # Smartphone OS, shops, renovations, transit & interactions
-│       └── vignettes.js        # 14 animated 2D pixel-art shop vignettes + timer lifecycle
+│       ├── farm_ui.js          # Backyard Farm, 10 new shops, Museum Curator, Almanac, Gifts & Bagsakan
+│       └── vignettes.js        # 24 animated 2D pixel-art shop vignettes + timer lifecycle
 └── tests/
-    └── smoke.py                # Automated Playwright E2E + layout + Save/Load verification
+    └── smoke.py                # Automated Playwright E2E + visual QA + v8 Save/Load verification
 ```
 
 ---
@@ -110,18 +107,18 @@ npm run test:smoke
 | :--- | :--- |
 | `W / A / S / D` or Arrow Keys | Move / Ride (camera-relative) |
 | `Q / E` or Mouse Drag | Rotate 360° camera orbit |
-| `F` or `Enter` | Interact / Enter building / Hail passing Jeepney or Tricycle |
+| `F` or `Enter` | Interact / Enter Building or Backyard Farm / Fish / Swing Bug Net / Hail Rides |
 | `Space` | Jump / Mini-game action button |
 | `Tab` | Open GTA-style Radial Quick-Wheel |
-| `M` | Open Full-Screen Metro & Intercity GPS Map |
+| `M` | Open Full-Screen Metro, Backyard Farm & Intercity GPS Map |
 | `H` | Toggle Zen / Minimal Screenshot HUD |
-| `Esc` | Open Pause / Game Menu (Restart & Creative Mode) |
-| `P` / `K` / `I` / `J` | Smartphone OS / Skills & Hearts / Bag / Story Progress |
+| `Esc` | Open Pause / Game Menu (Restart & Creative Farm Toolkit) |
+| `P` / `K` / `I` / `J` | Smartphone OS (Almanac & Bukid) / Skills & Hearts / Bag / Story Progress |
 | `R` | Mount / Dismount BMX or E-Bike |
 | `V` / `C` | Toggle First-Person POV / Cycle 4 Camera Modes |
 | `O` | Open 3D Photo Mode (Live Sun Slider, Filters, 21:9 Bars, PNG Snap) |
 | `G` | Open Graphics, Quality Presets, Audio Mixer, UI Scale & Fireworks Panel |
-| `F5` / `?` | Save Manager / Controls Cheat-Sheet |
+| `F5` / `?` | Save Manager (v8 Parity) / Controls Cheat-Sheet |
 
 ---
 
@@ -135,7 +132,7 @@ npm run test:smoke
 
 ---
 
-## 7. Complete Milestone History (v1–v19)
+## 7. Complete Milestone History (v1–v20)
 
 1. **v1** — 2D side-scrolling prototype (`baon_at_pangarap.html`).
 2. **v2** — Full Three.js r128 3D voxel engine with procedural pixel textures.
@@ -156,3 +153,4 @@ npm run test:smoke
 17. **v17** — Mabuhay Masterpiece Overhaul: Maligaya Creek, Pedestrian Overpass, Welcome Arches, Manila skyline.
 18. **v18** — 3x FPS pass, LRT-2 switchback staircase, Perya, Car Wash, Halo-Halo, Labada, Pet Shop (Muning), Bulletin Board, 2nd-story Bahay.
 19. **v19 — Maligaya Crossing Release**: Rebrand + cozy custom logo, ES module refactor + `esbuild` + Google Sites single-file build, GPU instancing + zero-allocation particle pools, spatial/camera/UI audit fixes, complete v7 Save/Load parity, and automated Playwright E2E verification.
+20. **v20 — Bukid & Grand Barangay Overhaul**: Full-town streetlamps + dynamic nearest-4 point lights, lush residential gardens & 30+ extra trees, big walkable 3D Backyard Farm (36 plots, 5 fruit orchard trees, 5 animated livestock species, Artisan Shed, Shipping Crate & 8 3D Yard Decor sets), 10 new cozy shops & walkable 3D Nature Museum, Creek Fishing, Bug Catching Net, Sunday *Bagsakan* Harvest Contest, NPC Gifting, Smartphone Almanac, Creative Farm Toolkit, and v8 Save/Load parity.

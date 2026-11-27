@@ -3,9 +3,11 @@
 // Uses InstancedBatcher for repeated pews, classroom desk legs & book rows!
 // =========================================================================
 
-import { MALL_STALLS } from '../data.js';
+import { MALL_STALLS, FISH_SPECIES, BUG_SPECIES, CROPS } from '../data.js';
+import { ctx } from '../state.js';
 import { makeTileTex, makeSignTexture, makeRoadTex } from './textures.js';
 import { InstancedBatcher } from '../vfx/instancing.js';
+import { buildBackyardFarm } from './farm.js';
 
 export function buildAllInteriors(w) {
   const { scene, buildVoxelPerson } = w;
@@ -230,12 +232,23 @@ export function buildAllInteriors(w) {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 0.6, 10), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })); pot.position.set(-7, 1.6, 3); w.bahayGroup.add(pot);
   w.bahayColliders.push({ minX: -8.8, maxX: -5.2, minZ: 2.0, maxZ: 4.0 });
 
-  const fanStand = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 2.2, 8), cordMat); fanStand.position.set(0, 1.1, -8); w.bahayGroup.add(fanStand);
+  const fanStand = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 2.2, 8), cordMat); fanStand.position.set(-2.8, 1.1, -8.4); w.bahayGroup.add(fanStand);
   w.homeFanBlades = new THREE.Group();
-  w.homeFanBlades.position.set(0, 2.3, -7.8);
+  w.homeFanBlades.position.set(-2.8, 2.3, -8.2);
   const fanBlue = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
   w.homeFanBlades.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.06), fanBlue), new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.4, 0.06), fanBlue));
   w.bahayGroup.add(w.homeFanBlades);
+
+  // Back Door leading directly out to the Big Backyard Farm ("Likod-Bahay Bukid")!
+  const backDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.1, 0.16), new THREE.MeshLambertMaterial({ color: 0x5c3317 }));
+  backDoor.position.set(0, 1.55, -9.92);
+  w.bahayGroup.add(backDoor);
+  const backDoorMat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 1.0), new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.72 }));
+  backDoorMat.position.set(0, 0.03, -9.2);
+  w.bahayGroup.add(backDoorMat);
+  const backDoorSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.62), new THREE.MeshBasicMaterial({ map: makeSignTexture('🌾 LIKOD-BAHAY FARM', '#14532d', '#fde047', '#fff') }));
+  backDoorSign.position.set(0, 3.55, -9.85);
+  w.bahayGroup.add(backDoorSign);
 
   const nanayIn = buildVoxelPerson({ shirt: 0xf4a261, pants: 0x6b21a8, hair: 0x2d2d34 });
   nanayIn.position.set(5, 0, 3);
@@ -602,4 +615,151 @@ export function buildAllInteriors(w) {
   });
   const chL1 = new THREE.PointLight(0xffe4b5, 1.25, 55); chL1.position.set(0, 10, -8); w.churchGroup.add(chL1);
   const chL2 = new THREE.PointLight(0xffd27d, 0.9, 45); chL2.position.set(0, 9, 8); w.churchGroup.add(chL2);
+
+  // -----------------------------------------------------------------------
+  // 7. MALIGAYA NATURE MUSEUM & COLLECTOR'S HALL (Animal Crossing Blathers Vibe!)
+  // -----------------------------------------------------------------------
+  w.museumGroup = new THREE.Group();
+  w.museumGroup.visible = false;
+  scene.add(w.museumGroup);
+  w.museumColliders = [];
+  w.museumFishMeshes = [];
+  w.museumBugMeshes = [];
+  w.museumCropMeshes = [];
+
+  const musFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 34),
+    new THREE.MeshLambertMaterial({ map: makeTileTex('#e2e8f0', '#cbd5e1', 16, 16) })
+  );
+  musFloor.rotation.x = -Math.PI / 2;
+  w.museumGroup.add(musFloor);
+  const musCarpet = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 26), new THREE.MeshLambertMaterial({ color: 0x1e3a8a }));
+  musCarpet.rotation.x = -Math.PI / 2; musCarpet.position.set(0, 0.02, 0.5);
+  w.museumGroup.add(musCarpet);
+
+  const musWallM = new THREE.MeshLambertMaterial({ color: 0xfef9c3 });
+  [[0, 6, -16.5, 34, 12, 1], [-16.5, 6, 0, 1, 12, 34], [16.5, 6, 0, 1, 12, 34]].forEach(([x, y, z, bw, bh, bd]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), musWallM);
+    m.position.set(x, y, z);
+    w.museumGroup.add(m);
+  });
+
+  // Museum Header & Curator Ate Clara Desk
+  const musTitle = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 1.6),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('🏛️ MALIGAYA NATURE MUSEUM · HERITAGE HALL', '#1e3a8a', '#ffd166', '#ffd166') })
+  );
+  musTitle.position.set(0, 8.8, -15.8);
+  w.museumGroup.add(musTitle);
+
+  const curDesk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.25, 1.8), pewWoodM);
+  curDesk.position.set(0, 0.625, -10.5);
+  w.museumGroup.add(curDesk);
+  w.museumColliders.push({ minX: -3.0, maxX: 3.0, minZ: -11.6, maxZ: -9.4 });
+  const clara = buildVoxelPerson({ shirt: 0x0d9488, pants: 0x1e293b, hair: 0x1c1917 });
+  clara.position.set(0, 0, -12.0);
+  w.museumGroup.add(clara);
+
+  // West Wing — Glowing Maligaya Creek Aquarium Tank + Rocks & Seaweed
+  const aqBase = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.2, 12.0), pewWoodM); aqBase.position.set(-12.5, 0.6, -2.0); w.museumGroup.add(aqBase);
+  const aqSand = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.18, 11.2), new THREE.MeshLambertMaterial({ color: 0xd6d3d1 })); aqSand.position.set(-12.5, 1.28, -2.0); w.museumGroup.add(aqSand);
+  const seaweedM = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+  const coralM = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+  [-6.2, -3.5, -0.5, 2.2].forEach((sz, si) => {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1 + (si % 2) * 0.45, 0.18), seaweedM);
+    sw.position.set(-13.4 + (si % 2) * 1.4, 1.85, sz); w.museumGroup.add(sw);
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), si % 2 ? coralM : new THREE.MeshLambertMaterial({ color: 0x64748b }));
+    rk.position.set(-12.0 - (si % 2) * 0.8, 1.5, sz + 0.7); w.museumGroup.add(rk);
+  });
+  const aqWater = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.6, 11.4), new THREE.MeshPhongMaterial({ color: 0x0284c7, transparent: true, opacity: 0.42, shininess: 100 }));
+  aqWater.position.set(-12.5, 3.0, -2.0);
+  w.museumGroup.add(aqWater);
+  const aqSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.0), new THREE.MeshBasicMaterial({ map: makeSignTexture('🐟 MALIGAYA CREEK AQUARIUM', '#0369a1', '#fef08a', '#38bdf8') }));
+  aqSign.position.set(-10.5, 5.6, -2.0); aqSign.rotation.y = Math.PI / 2;
+  w.museumGroup.add(aqSign);
+  w.museumColliders.push({ minX: -14.8, maxX: -10.2, minZ: -8.3, maxZ: 4.3 });
+
+  FISH_SPECIES.forEach((f, fi) => {
+    const fg = new THREE.Group();
+    const fM = new THREE.MeshLambertMaterial({ color: f.color });
+    const fb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.30, 0.72), fM);
+    const ft = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.35, 4), fM); ft.rotation.x = Math.PI / 2; ft.position.z = -0.48;
+    fg.add(fb, ft);
+    fg.position.set(-12.5 + (fi % 2 ? 0.65 : -0.65), 2.1 + (fi % 3) * 0.78, -6.2 + fi * 1.8);
+    fg.visible = false;
+    w.museumGroup.add(fg);
+    w.museumFishMeshes.push({ id: 'fish_' + f.id, mesh: fg, baseZ: -6.2 + fi * 1.8, phase: fi * 1.3 });
+  });
+
+  // East Wing — Lush Butterfly & Firefly Glass Terrarium + Potted Ferns & Blooms
+  const terBase = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.2, 12.0), pewWoodM); terBase.position.set(12.5, 0.6, -2.0); w.museumGroup.add(terBase);
+  const terSoil = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.25, 11.4), new THREE.MeshLambertMaterial({ color: 0x15803d })); terSoil.position.set(12.5, 1.3, -2.0); w.museumGroup.add(terSoil);
+  [-5.8, -2.2, 1.6].forEach((tz, ti) => {
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), new THREE.MeshLambertMaterial({ color: ti % 2 ? 0x22c55e : 0x16a34a }));
+    bush.position.set(12.8 - (ti % 2) * 0.7, 1.75, tz); w.museumGroup.add(bush);
+    const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), new THREE.MeshLambertMaterial({ color: [0xf43f5e, 0xfacc15, 0xa855f7][ti] }));
+    fl.position.set(12.8 - (ti % 2) * 0.7, 2.35, tz); w.museumGroup.add(fl);
+  });
+  const terGlass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.6, 11.4), new THREE.MeshPhongMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.28, shininess: 90 }));
+  terGlass.position.set(12.5, 3.1, -2.0);
+  w.museumGroup.add(terGlass);
+  const terSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.0), new THREE.MeshBasicMaterial({ map: makeSignTexture('🦋 BUTTERFLY & FIREFLY TERRARIUM', '#14532d', '#fde047', '#4ade80') }));
+  terSign.position.set(10.5, 5.6, -2.0); terSign.rotation.y = -Math.PI / 2;
+  w.museumGroup.add(terSign);
+  w.museumColliders.push({ minX: 10.2, maxX: 14.8, minZ: -8.3, maxZ: 4.3 });
+
+  BUG_SPECIES.forEach((b, bi) => {
+    const bg = new THREE.Group();
+    const bm = new THREE.MeshBasicMaterial({ color: b.color });
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.35), bm);
+    bg.add(w1);
+    bg.position.set(12.5 + (bi % 2 ? 0.55 : -0.55), 2.3 + (bi % 3) * 0.72, -5.6 + bi * 2.0);
+    bg.visible = false;
+    w.museumGroup.add(bg);
+    w.museumBugMeshes.push({ id: 'bug_' + b.id, mesh: bg, baseY: 2.3 + (bi % 3) * 0.72, phase: bi * 1.4 });
+  });
+
+  // Corner Tropical Museum Palms flanking the Grand Hall
+  const musPotM = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+  const musPalmLeafM = new THREE.MeshLambertMaterial({ color: 0x15803d });
+  [[-13.5, -13.5], [13.5, -13.5], [-13.5, 11.5], [13.5, 11.5]].forEach(([px, pz]) => {
+    const pt = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.5, 0.9, 8), musPotM); pt.position.set(px, 0.45, pz); w.museumGroup.add(pt);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 2.2, 6), pewWoodM); tr.position.set(px, 1.8, pz); w.museumGroup.add(tr);
+    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), musPalmLeafM); cr.position.set(px, 3.1, pz); w.museumGroup.add(cr);
+  });
+
+  // Center Hall — Symmetrical Prize Harvest & Heritage Pedestals Flanking the Grand Carpet Aisle!
+  const cropKeys = Object.keys(CROPS).slice(0, 6);
+  cropKeys.forEach((ck, ci) => {
+    const px = ci < 3 ? -5.0 : 5.0;
+    const pz = -4.5 + (ci % 3) * 4.5;
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.25, 1.5), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+    ped.position.set(px, 0.625, pz);
+    w.museumGroup.add(ped);
+    const vel = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.3), new THREE.MeshLambertMaterial({ color: 0x991b1b }));
+    vel.position.set(px, 1.31, pz);
+    w.museumGroup.add(vel);
+    const disp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), new THREE.MeshLambertMaterial({ color: CROPS[ck].fruitColor }));
+    disp.position.set(px, 1.85, pz);
+    disp.visible = false;
+    w.museumGroup.add(disp);
+    w.museumCropMeshes.push({ id: 'crop_' + ck, mesh: disp });
+  });
+
+  // Illuminated Museum Exit Threshold
+  const musExitMat = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.06, 1.4), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }));
+  musExitMat.position.set(0, 0.03, 15.6);
+  w.museumGroup.add(musExitMat);
+  const musL1 = new THREE.PointLight(0xffffff, 1.15, 65); musL1.position.set(0, 10.5, -4); w.museumGroup.add(musL1);
+  const musL2 = new THREE.PointLight(0xe0f2fe, 0.85, 55); musL2.position.set(0, 10, 10); w.museumGroup.add(musL2);
+
+  w.syncMuseumMeshes = () => {
+    const don = (ctx.game && ctx.game.almanac && ctx.game.almanac.donated) || {};
+    w.museumFishMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
+    w.museumBugMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
+    w.museumCropMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
+  };
+
+  // 8. Build the Big 3D Backyard Farm ("Likod-Bahay Bukid") behind Bahay #14!
+  buildBackyardFarm(w);
 }

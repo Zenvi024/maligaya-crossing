@@ -25,11 +25,13 @@ export function createWorld() {
     cbdGroup: null,
     baguioGroup: null,
     churchGroup: null,
+    farmGroup: null,
+    museumGroup: null,
     gardenPlantMeshes: [],
 
     skyDome: null, skyCanvas: null, skyCtx: null, skyTex: null, lastSkyBucket: -1,
     sunLight: null, hemiLight: null, ambientLight: null,
-    streetPointLights: [], lampCones: [], lrtTrainGroup: null,
+    streetPointLights: [], allLampPositions: [], lampCones: [], lrtTrainGroup: null,
     floodWaterMesh: null, plazaGardenGroup: null, proCourtMesh: null,
     myBizSignMesh: null, myBizUpgradeGroup: null,
     bahayFirstRoof: null, bahaySecondFloorGroup: null,
@@ -42,6 +44,7 @@ export function createWorld() {
     maritesMesh: null, balutMesh: null, peryaBooth: null, barberPoleMesh: null,
     homeFanBlades: null, muningMesh: null, ferrisWheelMesh: null,
     bulletinBoardPos: { x: -35.5, z: 4.2 },
+    farmGatePos: { x: -73.8, z: -20.5 },
 
     crowdNPCs: [], jeepMeshes: [], trikeMeshes: [], cloudMeshes: [], collectMeshes: [],
     swayPalms: [], mayaBirds: [], gamugamoMoths: [], headlightBeams: [], doorLightPools: [],
@@ -54,6 +57,7 @@ export function createWorld() {
     swanBoats: [], baguioMist: [], burnhamLakeMesh: null,
     bistroBulbs: [], sittingNPCs: [], sampayanClothes: [], campusFans: [], mallFountainDrops: [],
     rainPuddles: [], sunBeams: [], neonTubes: [], butterflies: [], plazaFireflies: [], roosterMesh: null,
+    creekDragonflies: [], loobanHens: [], livingActionNpcs: [], bagsakanGroup: null, townYardDecorGroups: {},
     cbdBeacons: [], cbdTickerCtx: null, cbdTickerTex: null, cbdTickerX: 0,
     livingPersons: [],
     targetFogCol: new THREE.Color(0x93c5fd),
@@ -67,7 +71,7 @@ export function createWorld() {
     courtFloodMats: [], churchVotiveFlames: [], escalatorSteps: [],
 
     townColliders: [], mallColliders: [], bahayColliders: [], campusColliders: [],
-    cbdColliders: [], baguioColliders: [], churchColliders: [],
+    cbdColliders: [], baguioColliders: [], churchColliders: [], farmColliders: [], museumColliders: [],
 
     particles: null,
     collectSharedGeo: null,
@@ -327,13 +331,16 @@ export function createWorld() {
     }
 
     // Striped 3D Shop Awnings, Balconies, Grilles, Pipes & Storefront Neon
-    if (['panaderia', 'sarisari', 'karinderya', 'ukay', 'mybiz', 'palengke', 'halohalo'].includes(loc.id)) {
-      const awCol = ['panaderia', 'karinderya'].includes(loc.id) ? 0xe63946 : (loc.id === 'sarisari' ? 0x16a34a : (loc.id === 'halohalo' ? 0x9333ea : 0x2563eb));
+    if (['panaderia', 'sarisari', 'karinderya', 'ukay', 'mybiz', 'palengke', 'halohalo', 'nursery', 'kakanin', 'flowers', 'buko', 'agrivet'].includes(loc.id)) {
+      const awCol = ['panaderia', 'karinderya'].includes(loc.id) ? 0xe63946
+        : (['sarisari', 'nursery', 'buko', 'agrivet'].includes(loc.id) ? 0x16a34a
+        : (['halohalo', 'kakanin'].includes(loc.id) ? 0x9333ea
+        : (loc.id === 'flowers' ? 0xdb2777 : 0x2563eb)));
       const awTex = makePixelTexture(64, 16, (g) => {
         for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f8fafc' : ('#' + awCol.toString(16).padStart(6, '0')); g.fillRect(i * 8, 0, 8, 16); }
       });
       const awn = new THREE.Mesh(new THREE.BoxGeometry(Math.min(loc.w - 0.8, 7.2), 0.16, 1.5), new THREE.MeshLambertMaterial({ map: awTex }));
-      awn.position.set(0, Math.min(3.25, loc.h - 0.8), frontZ + frontDir * 0.72);
+      awn.position.set(0, Math.min(3.25, loc.h - 1.48), frontZ + frontDir * 0.72);
       awn.rotation.x = frontDir * 0.24;
       grp.add(awn);
     }
@@ -369,12 +376,67 @@ export function createWorld() {
       trayBase.position.set(2.6, 0.425, frontZ + frontDir * 0.55);
       grp.add(trayBase);
     }
+    if (loc.id === 'agrivet') {
+      // Stacked poultry & hog feed sacks outside Agrivet!
+      [0xfef08a, 0xfb923c, 0x86efac].forEach((sc, si) => {
+        const sack = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.55), new THREE.MeshLambertMaterial({ color: sc }));
+        sack.position.set(-3.4 + si * 0.95, 0.52, frontZ + frontDir * 0.6);
+        grp.add(sack);
+      });
+    }
+    if (loc.id === 'nursery' || loc.id === 'flowers') {
+      // Terracotta flower pot & lush bloom displays!
+      const pColors = loc.id === 'flowers' ? [0xf43f5e, 0xfef08a, 0xec4899, 0xf8fafc] : [0x22c55e, 0x84cc16, 0xfacc15, 0xf472b6];
+      pColors.forEach((fc, fi) => {
+        const ox = (fi - 1.5) * 1.25;
+        const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.38, 6), new THREE.MeshLambertMaterial({ color: 0x9a3412 }));
+        pp.position.set(ox, 0.19, frontZ + frontDir * 0.75);
+        const pf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshLambertMaterial({ color: fc }));
+        pf.position.set(ox, 0.58, frontZ + frontDir * 0.75);
+        grp.add(pp, pf);
+      });
+    }
+    if (loc.id === 'hardware') {
+      // Stacked bamboo & lumber beams outside Hardware!
+      const lum = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.65, 0.9), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
+      lum.position.set(3.2, 0.325, frontZ + frontDir * 0.7);
+      grp.add(lum);
+    }
+    if (loc.id === 'buko') {
+      // Pile of fresh green Buko coconuts!
+      const bM = new THREE.MeshLambertMaterial({ color: 0x4d7c0f });
+      [[-1.6, 0.32], [-1.1, 0.32], [-1.35, 0.72]].forEach(([bx, by]) => {
+        const bk = new THREE.Mesh(new THREE.SphereGeometry(0.30, 7, 7), bM);
+        bk.position.set(bx, by, frontZ + frontDir * 0.65);
+        grp.add(bk);
+      });
+    }
+    if (loc.id === 'baitshop') {
+      // Leaning bamboo fishing rods!
+      [-2.2, -1.8, -1.4].forEach((rx) => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 2.8, 5), new THREE.MeshLambertMaterial({ color: 0xca8a04 }));
+        rod.position.set(rx, 1.35, frontZ + frontDir * 0.55); rod.rotation.z = 0.15;
+        grp.add(rod);
+      });
+    }
+    if (loc.id === 'furniture') {
+      // Display wooden bench outside Muebles shop!
+      const fb = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 0.8), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+      fb.position.set(-3.0, 0.275, frontZ + frontDir * 0.75);
+      grp.add(fb);
+    }
+    if (loc.id === 'museum') {
+      // Golden Museum Pediment Crest!
+      const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), new THREE.MeshPhongMaterial({ color: 0xffd166, shininess: 90 }));
+      crest.position.set(0, loc.h + 1.45, frontZ);
+      grp.add(crest);
+    }
     const mtr = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.65, 0.48), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
     mtr.position.set(-loc.w / 2 - 0.08, 1.85, 0.8);
     grp.add(mtr);
 
-    if (['videoke', 'comshop', 'mall', 'perya'].includes(loc.id)) {
-      const nCol = loc.id === 'videoke' ? 0xf43f5e : (loc.id === 'comshop' ? 0x38bdf8 : (loc.id === 'perya' ? 0xe879f9 : 0xfacc15));
+    if (['videoke', 'comshop', 'mall', 'perya', 'kakanin'].includes(loc.id)) {
+      const nCol = loc.id === 'videoke' ? 0xf43f5e : (loc.id === 'comshop' ? 0x38bdf8 : (loc.id === 'perya' || loc.id === 'kakanin' ? 0xe879f9 : 0xfacc15));
       const nMat = new THREE.MeshBasicMaterial({ color: nCol });
       const nW = Math.min(loc.w - 0.8, 11.5);
       const nTop = new THREE.Mesh(new THREE.BoxGeometry(nW, 0.12, 0.12), nMat); nTop.position.set(0, loc.h - 0.18, frontZ + frontDir * 0.30); grp.add(nTop);
@@ -729,18 +791,27 @@ export function createWorld() {
     if (w.cbdGroup) w.cbdGroup.visible = g.sceneMode === 'cbd';
     if (w.baguioGroup) w.baguioGroup.visible = g.sceneMode === 'baguio';
     if (w.churchGroup) w.churchGroup.visible = g.sceneMode === 'church';
+    if (w.farmGroup) w.farmGroup.visible = g.sceneMode === 'farm';
+    if (w.museumGroup) w.museumGroup.visible = g.sceneMode === 'museum';
+
+    if (g.sceneMode === 'farm' && w.syncFarmMeshes) w.syncFarmMeshes();
+    if (g.sceneMode === 'museum' && w.syncMuseumMeshes) w.syncMuseumMeshes();
 
     if (g.sceneMode !== 'town') {
       g.riding = null;
       syncRideMesh();
       if (w.scene.fog) {
-        w.scene.fog.near = ctx.gfxSettings.fog ? 45 : 999;
-        w.scene.fog.far = ctx.gfxSettings.fog ? 135 : 1000;
+        w.scene.fog.near = ctx.gfxSettings.fog ? (g.sceneMode === 'farm' ? 52 : 45) : 999;
+        w.scene.fog.far = ctx.gfxSettings.fog ? (g.sceneMode === 'farm' ? 148 : 135) : 1000;
       }
+      const hr = (g.timeMin || 1020) / 60;
+      const farmSky = (hr >= 16.5 && hr < 19.0) ? 0xe08d58 : (hr >= 19 || hr < 5.5 ? 0x16213e : 0x93c5fd);
       const bg = g.sceneMode === 'bahay' ? 0x2c1d18
         : (g.sceneMode === 'church' ? 0x291e14
+        : (g.sceneMode === 'museum' ? 0x1e293b
+        : (g.sceneMode === 'farm' ? farmSky
         : (g.sceneMode === 'cbd' ? 0x0f172a
-        : (g.sceneMode === 'baguio' ? 0xbae6fd : 0xdbeafe)));
+        : (g.sceneMode === 'baguio' ? 0xbae6fd : 0xdbeafe)))));
       w.scene.background.setHex(bg);
       if (w.scene.fog) w.scene.fog.color.setHex(bg);
     } else if (w.scene.fog) {
@@ -751,8 +822,8 @@ export function createWorld() {
     // Snap camera immediately on scene transitions so entering interiors never sweeps across walls!
     if (w.camera && g.started && !ctx.debugCamLock) {
       const p = g.player;
-      const dist = g.sceneMode !== 'town' ? 12.5 : (g.camMode === 0 ? 18 : (g.camMode === 1 ? 24 : 10));
-      const height = g.sceneMode !== 'town' ? 7.5 : (g.camMode === 0 ? 10.5 : (g.camMode === 1 ? 18 : 4.8));
+      const dist = g.sceneMode === 'farm' ? 16.5 : (g.sceneMode !== 'town' ? 12.5 : (g.camMode === 0 ? 18 : (g.camMode === 1 ? 24 : 10)));
+      const height = g.sceneMode === 'farm' ? 10.5 : (g.sceneMode !== 'town' ? 7.5 : (g.camMode === 0 ? 10.5 : (g.camMode === 1 ? 18 : 4.8)));
       w.camera.position.set(p.x + Math.sin(g.camAngle) * dist, p.y + height, p.z + Math.cos(g.camAngle) * dist);
       w.camera.lookAt(p.x, p.y + 1.6, p.z);
     }
@@ -1058,6 +1129,13 @@ export function createWorld() {
     const xArmMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
     const hydM = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
     const skyTMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const houseYardMat = new THREE.MeshLambertMaterial({ color: 0x3f8f46 });
+    const stoneStepMat = new THREE.MeshLambertMaterial({ color: 0xd6c3a5 });
+    const gardenPotMat = new THREE.MeshLambertMaterial({ color: 0x9a3412 });
+    const reedMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+    const lampArmMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const sharedLampBulbMat = new THREE.MeshBasicMaterial({ color: 0x868e96 });
+    w.lampBulbMaterials.push(sharedLampBulbMat);
 
     staticBatch
       // Playable houses (castShadow = true on body) + Horizon houses (castShadow = false!)
@@ -1073,15 +1151,24 @@ export function createWorld() {
       .define('houseWFlw',     new THREE.BoxGeometry(1.2, 0.24, 0.28), wFlwMat)
       .define('houseTank',     new THREE.CylinderGeometry(0.45, 0.45, 1.0, 8), houseTankMat)
       .define('houseFence',    new THREE.BoxGeometry(1, 0.9, 0.18), houseFenceMat)
-      // Instanced Trees (acacia & palm static parts!)
+      // Lush Residential Yard & Garden instanced props!
+      .define('houseLawn',     new THREE.BoxGeometry(1, 0.05, 1), houseYardMat)
+      .define('yardStep',      new THREE.BoxGeometry(1.4, 0.06, 0.65), stoneStepMat)
+      .define('yardBush',      new THREE.DodecahedronGeometry(0.52, 0), whiteLam)
+      .define('yardPot',       new THREE.CylinderGeometry(0.26, 0.20, 0.38, 6), gardenPotMat)
+      .define('yardTreeTrk',   new THREE.CylinderGeometry(0.16, 0.22, 2.2, 6), trunkMat)
+      .define('yardTreeTop',   new THREE.DodecahedronGeometry(1.15, 0), whiteLam)
+      .define('yardPapag',     new THREE.BoxGeometry(2.0, 0.45, 0.72), xArmMat)
+      // Instanced Trees (acacia, mango & palm static parts!)
       .define('treeShadow',    new THREE.CircleGeometry(2.1, 10), treeShadowMat)
       .define('acaciaTrunk',   new THREE.CylinderGeometry(0.36, 0.56, 3.6, 8), trunkMat)
       .define('acaciaBranch',  new THREE.CylinderGeometry(0.14, 0.22, 2.0, 6), trunkMat)
       .define('acaciaCanopy',  new THREE.DodecahedronGeometry(1, 0), whiteLam)
+      .define('treeFruit',     new THREE.SphereGeometry(0.22, 6, 6), whiteLam)
       .define('palmTrunk1',    new THREE.CylinderGeometry(0.25, 0.36, 3.4, 7), trunkMat)
       .define('palmTrunk2',    new THREE.CylinderGeometry(0.18, 0.25, 3.4, 7), trunkMat)
       .define('palmCoco',      new THREE.SphereGeometry(0.22, 6, 6), cocoMat)
-      // Road furniture, bollards, poles, mountains, skyline, bins
+      // Road furniture, full-town streetlights, creek lanterns, reeds, wildflowers
       .define('roadStud',      new THREE.BoxGeometry(0.28, 0.04, 0.22), studM)
       .define('bollardPost',   new THREE.CylinderGeometry(0.18, 0.22, 0.85, 8), bolMat)
       .define('bollardCap',    new THREE.SphereGeometry(0.20, 6, 6), bolCap)
@@ -1093,12 +1180,23 @@ export function createWorld() {
       .define('meralcoTrans',  new THREE.CylinderGeometry(0.42, 0.42, 1.1, 8), poleMat)
       .define('meralcoXArm',   new THREE.BoxGeometry(0.18, 0.18, 1.8), xArmMat)
       .define('meralcoWire',   new THREE.BoxGeometry(1, 0.045, 0.045), wireMat)
+      .define('streetLampPost',new THREE.CylinderGeometry(0.14, 0.20, 7.6, 7), poleMat)
+      .define('streetLampArm', new THREE.BoxGeometry(1.5, 0.14, 0.14), lampArmMat)
+      .define('streetLampBulb',new THREE.BoxGeometry(0.55, 0.22, 0.55), sharedLampBulbMat)
+      .define('creekLanPost',  new THREE.CylinderGeometry(0.14, 0.18, 1.35, 6), bolMat)
+      .define('creekLanOrb',   new THREE.SphereGeometry(0.24, 7, 7), sharedLampBulbMat)
+      .define('creekReed',     new THREE.CylinderGeometry(0.05, 0.08, 1.25, 5), reedMat)
+      .define('wildflower',    new THREE.DodecahedronGeometry(0.22, 0), whiteLam)
       .define('hydrant',       new THREE.CylinderGeometry(0.18, 0.22, 0.85, 8), hydM)
       .define('bin',           new THREE.BoxGeometry(0.45, 0.78, 0.45), whiteLam)
       .define('skyTower',      new THREE.BoxGeometry(1, 1, 12), skyTMat);
 
-    // Road Studs
-    for (let sx = -120; sx <= 120; sx += 12) staticBatch.add('roadStud', [sx, 0.025, -10]);
+    // Road Studs along Main Blvd, South Blvd & Deep South Blvd
+    for (let sx = -120; sx <= 120; sx += 12) {
+      staticBatch.add('roadStud', [sx, 0.025, -10]);
+      staticBatch.add('roadStud', [sx, 0.025, 25]);
+      staticBatch.add('roadStud', [sx, 0.025, 60]);
+    }
 
     // Plaza Stone Perimeter Bollards
     [[-12.6, 1.4], [-6, 1.4], [6, 1.4], [12.6, 1.4], [-12.6, 18.6], [-6, 18.6], [6, 18.6], [12.6, 18.6], [-12.6, 10], [12.6, 10]].forEach(([bx, bz]) => {
@@ -1114,27 +1212,30 @@ export function createWorld() {
 
     // Split Sidewalk Curbs (clean gaps at Cross Ave x=-4.8..4.8 AND West/East Avenues x=±92!)
     staticBatch.add('curb', [0, 0.08, -14.8], null, [270, 1, 1]);
-    [-5.2, 20.7, 29.3].forEach(cz => {
-      // Segments: [-135..-96.2], [-87.8..-4.8], [4.8..87.8], [96.2..135]
+    [-5.2, 20.7, 29.3, 55.9, 64.1].forEach(cz => {
       [[-115.6, 38.8], [-46.3, 83.0], [46.3, 83.0], [115.6, 38.8]].forEach(([cx, cw]) => {
         staticBatch.add('curb', [cx, 0.08, cz], null, [cw, 1, 1]);
       });
     });
 
-    // Storm Grates & Crosswalk Stripes
-    for (let gx = -64; gx <= 64; gx += 24) staticBatch.add('grate', [gx, 0.03, -14.3]);
-    for (let s = -3.4; s <= 3.4; s += 1.35) {
-      staticBatch.add('crosswalk', [-5.8, 0.025, -10 + s]);
-      staticBatch.add('crosswalk', [5.8, 0.025, -10 + s]);
+    // Storm Grates & Zebra Crosswalks at ALL 9 Major Intersections!
+    for (let gx = -84; gx <= 84; gx += 24) {
+      staticBatch.add('grate', [gx, 0.03, -14.3]);
+      staticBatch.add('grate', [gx, 0.03, 21.2]);
     }
+    [[-92, -10], [0, -10], [92, -10], [-92, 25], [0, 25], [92, 25], [-92, 60], [0, 60], [92, 60]].forEach(([ix, iz]) => {
+      for (let s = -3.0; s <= 3.0; s += 1.5) {
+        staticBatch.add('crosswalk', [ix - 5.4, 0.025, iz + s]);
+        staticBatch.add('crosswalk', [ix + 5.4, 0.025, iz + s]);
+      }
+    });
 
-    // Meralco Poles, Lamps, Halos, Moths, Cones, Sagging Catenary Wires & Banderitas
-    const sharedLampBulbMat = new THREE.MeshBasicMaterial({ color: 0x868e96 });
-    w.lampBulbMaterials.push(sharedLampBulbMat);
+    // =====================================================================
+    // FULL-TOWN STREETLAMP NETWORK (Main, South, Deep South, Avenues & Creek!)
+    // =====================================================================
     const coneMat = new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
     const mothGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
     const mothMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const bulbGeo = new THREE.BoxGeometry(0.55, 0.22, 0.55);
     const coneGeo = new THREE.ConeGeometry(3.8, 7.8, 12, 1, true);
     const flagCols = [0xe63946, 0xffd166, 0x2a9d8f, 0x4dabf7, 0xf77f00];
     const flagGeo = new THREE.ConeGeometry(0.32, 0.65, 3);
@@ -1143,18 +1244,41 @@ export function createWorld() {
     const cctvGeo = new THREE.SphereGeometry(0.22, 8, 8);
     const cctvMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
 
-    [-74, -56, -39, -23, -11, 12, 26, 41, 58, 75].forEach((x, idx, arr) => {
+    // Helper to add a modern Barangay streetlamp anywhere (instanced pole/arm/bulb + optional halo/cone!)
+    const addStreetLamp = (lx, lz, armDirX, armDirZ, withCone = false) => {
+      staticBatch.add('streetLampPost', [lx, 3.8, lz]);
+      const bx = lx + armDirX * 1.1;
+      const bz = lz + armDirZ * 1.1;
+      const rotY = Math.abs(armDirZ) > 0.5 ? Math.PI / 2 : 0;
+      staticBatch.add('streetLampArm',  [lx + armDirX * 0.62, 7.45, lz + armDirZ * 0.62], [0, rotY, 0]);
+      staticBatch.add('streetLampBulb', [bx, 7.35, bz]);
+      w.allLampPositions.push({ x: bx, z: bz });
+      const lHalo = new THREE.Sprite(haloSpriteMat);
+      lHalo.scale.set(4.2, 4.2, 1); lHalo.position.set(bx, 7.2, bz); lHalo.visible = false;
+      w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
+      if (withCone) {
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.set(bx, 3.6, bz); cone.visible = false;
+        w.townGroup.add(cone); w.lampCones.push(cone);
+      }
+    };
+
+    // 1. Main Blvd Meralco Line (extended West & East to cover full 2x town!)
+    [-114, -96, -74, -56, -39, -23, -11, 12, 26, 41, 58, 75, 96, 114].forEach((x, idx, arr) => {
       staticBatch.add('meralcoPole', [x, 4.2, -14.8]);
       staticBatch.add('meralcoXArm', [x, 7.95, -14.8]);
       if (idx % 2 === 0) staticBatch.add('meralcoTrans', [x + 0.52, 6.2, -14.8]);
-      const bulb = new THREE.Mesh(bulbGeo, sharedLampBulbMat); bulb.position.set(x, 8.2, -13.8); w.townGroup.add(bulb);
+      staticBatch.add('streetLampBulb', [x, 8.2, -13.8]);
+      w.allLampPositions.push({ x, z: -13.8 });
       const lHalo = new THREE.Sprite(haloSpriteMat); lHalo.scale.set(4.5, 4.5, 1); lHalo.position.set(x, 8.0, -13.8); lHalo.visible = false; w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
-      for (let mi = 0; mi < 2; mi++) {
-        const mt = new THREE.Mesh(mothGeo, mothMat); mt.visible = false; w.townGroup.add(mt);
-        w.gamugamoMoths.push({ mesh: mt, cx: x, cz: -13.8, ang: Math.random() * 6, rad: 0.7 + Math.random() * 0.6 });
+      if (idx >= 2 && idx <= 11) {
+        for (let mi = 0; mi < 2; mi++) {
+          const mt = new THREE.Mesh(mothGeo, mothMat); mt.visible = false; w.townGroup.add(mt);
+          w.gamugamoMoths.push({ mesh: mt, cx: x, cz: -13.8, ang: Math.random() * 6, rad: 0.7 + Math.random() * 0.6 });
+        }
+        const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 4.0, -13.8); cone.visible = false; w.townGroup.add(cone); w.lampCones.push(cone);
       }
-      const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 4.0, -13.8); cone.visible = false; w.townGroup.add(cone); w.lampCones.push(cone);
-      if (idx === 4 || idx === 5) { const cctv = new THREE.Mesh(cctvGeo, cctvMat); cctv.position.set(x, 6.8, -14.4); w.townGroup.add(cctv); }
+      if (idx === 6 || idx === 7) { const cctv = new THREE.Mesh(cctvGeo, cctvMat); cctv.position.set(x, 6.8, -14.4); w.townGroup.add(cctv); }
       if (idx < arr.length - 1) {
         const nx = arr[idx + 1], span = nx - x;
         [-0.45, 0, 0.45].forEach((oz, si) => {
@@ -1165,17 +1289,82 @@ export function createWorld() {
             staticBatch.add('meralcoWire', [x + tm * span, 7.92 - sag, -14.8 + oz], null, [span / segs + 0.06, 1, 1]);
           }
         });
-        for (let f = 1; f < 6; f++) {
-          const fl = new THREE.Mesh(flagGeo, flagMats[(f + idx) % 5]);
-          fl.rotation.x = Math.PI;
-          fl.position.set(x + (f / 6) * span, 7.45 - Math.sin((f / 6) * Math.PI) * 0.35, -14.8);
-          w.townGroup.add(fl);
-          w.banderitaFlags.push(fl);
+        if (idx >= 2 && idx <= 10) {
+          for (let f = 1; f < 6; f++) {
+            const fl = new THREE.Mesh(flagGeo, flagMats[(f + idx) % 5]);
+            fl.rotation.x = Math.PI;
+            fl.position.set(x + (f / 6) * span, 7.45 - Math.sin((f / 6) * Math.PI) * 0.35, -14.8);
+            w.townGroup.add(fl);
+            w.banderitaFlags.push(fl);
+          }
         }
       }
     });
 
-    // Helper: Queue a Grounded Tree into GPU InstancedBatcher (with animated swaying palm crowns!)
+    // 2. South Blvd Streetlamps (z = 20.4) with sagging power line!
+    const southLampXs = [-114, -84, -64, -44, -24, -10, 12, 26, 44, 64, 84, 114];
+    southLampXs.forEach((sx, si, arr) => {
+      addStreetLamp(sx, 20.4, 0, 1, si % 2 === 0);
+      if (si < arr.length - 1) {
+        const span = arr[si + 1] - sx;
+        for (let s = 0; s < 5; s++) {
+          const tm = (s + 0.5) / 5;
+          staticBatch.add('meralcoWire', [sx + tm * span, 7.15 - Math.sin(tm * Math.PI) * 0.35, 20.4], null, [span / 5 + 0.05, 1, 1]);
+        }
+      }
+    });
+
+    // 3. Deep South Blvd Streetlamps (z = 55.6 — lighting the Agri-Market, Nursery, Hardware, Kakanin & Museum!)
+    const deepLampXs = [-114, -84, -64, -44, -24, -10, 10, 26, 46, 66, 84, 114];
+    deepLampXs.forEach((dx, di, arr) => {
+      addStreetLamp(dx, 55.6, 0, 1, di % 2 === 0);
+      if (di < arr.length - 1) {
+        const span = arr[di + 1] - dx;
+        for (let s = 0; s < 5; s++) {
+          const tm = (s + 0.5) / 5;
+          staticBatch.add('meralcoWire', [dx + tm * span, 7.15 - Math.sin(tm * Math.PI) * 0.35, 55.6], null, [span / 5 + 0.05, 1, 1]);
+        }
+      }
+    });
+
+    // 4. West Ave (-87.4), East Ave (+87.4) & Cross Ave (-4.8/+4.8) Streetlamps!
+    [2, 14, 36, 48, 72, 84].forEach((az, ai) => {
+      addStreetLamp(-87.4, az, -1, 0, ai % 2 === 0);
+      addStreetLamp(87.4,  az,  1, 0, ai % 2 === 0);
+    });
+    [34, 46, 68, 82].forEach((cz, ci) => {
+      addStreetLamp(ci % 2 === 0 ? -4.8 : 4.8, cz, ci % 2 === 0 ? 1 : -1, 0, true);
+    });
+
+    // 5. Maligaya Creek Warm Stone Lantern Bollards & Reeds along BOTH banks!
+    for (let cx = -104; cx <= 104; cx += 16) {
+      if (Math.abs(cx) < 6 || Math.abs(Math.abs(cx) - 92) < 6) continue;
+      [48.5, 54.5].forEach((cz, ci) => {
+        staticBatch.add('creekLanPost', [cx, 0.68, cz]);
+        staticBatch.add('creekLanOrb',  [cx, 1.48, cz]);
+        if (ci === 0 && cx % 32 === 0) w.allLampPositions.push({ x: cx, z: cz });
+      });
+      // Creekside lush reeds/cattails & colorful wooden flower planters
+      for (let r = 0; r < 3; r++) {
+        staticBatch.add('creekReed', [cx + 4.5 + r * 0.45, 0.62, 48.7]);
+        staticBatch.add('creekReed', [cx - 4.5 - r * 0.45, 0.62, 54.3]);
+      }
+      const flC = [0xf43f5e, 0xfacc15, 0xec4899, 0x38bdf8][Math.abs(cx / 16) % 4];
+      staticBatch.add('yardPot',  [cx + 8, 0.19, 48.1]);
+      staticBatch.add('yardBush', [cx + 8, 0.60, 48.1], null, [0.85, 0.85, 0.85], flC);
+    }
+
+    // Scattered Wildflowers along grass edges & residential walkways
+    const wfCols = [0xfacc15, 0xf472b6, 0xfb7185, 0x38bdf8, 0xfef08a, 0xc084fc];
+    for (let i = 0; i < 64; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const wx = side * (98 + (i % 7) * 4.5);
+      const wz = -28 + (i % 16) * 7.4;
+      if (Math.abs(wz - 25) < 5 || Math.abs(wz - 60) < 5 || Math.abs(wz - 51.5) < 4) continue;
+      staticBatch.add('wildflower', [wx, 0.18, wz], null, null, wfCols[i % wfCols.length]);
+    }
+
+    // Helper: Queue a Grounded Tree into GPU InstancedBatcher (acacia, golden mango, or swaying palm!)
     const palmFrondGeo = new THREE.BoxGeometry(2.7, 0.20, 0.65);
     const palmLeafMat = new THREE.MeshLambertMaterial({ color: 0x2d6a4f });
     const addInstancedTree = (x, z, type = 'acacia', sway = true) => {
@@ -1200,28 +1389,46 @@ export function createWorld() {
         staticBatch.add('acaciaTrunk',  [x, 1.8, z]);
         staticBatch.add('acaciaBranch', [x + 0.6, 3.4, z + 0.2], [0, 0, -0.65]);
         staticBatch.add('acaciaBranch', [x - 0.6, 3.4, z - 0.2], [0, 0, 0.65]);
-        const cCols = [0x2d6a4f, 0x1b4332, 0x40916c];
+        const cCols = type === 'mango' ? [0x15803d, 0x166534, 0x22c55e] : [0x2d6a4f, 0x1b4332, 0x40916c];
         [[0, 4.8, 0, 2.1], [-1.3, 4.3, 0.7, 1.5], [1.3, 4.4, -0.6, 1.55], [0.2, 5.5, 0.3, 1.4]].forEach(([cx, cy, cz, cr], ci) => {
           staticBatch.add('acaciaCanopy', [x + cx, cy, z + cz], null, [cr * 1.2, cr * 0.78, cr * 1.2], cCols[ci % 3]);
         });
+        if (type === 'mango') {
+          [[-1.2, 3.8, 1.1], [1.1, 3.9, 1.0], [0.2, 3.7, -1.3]].forEach(([fx, fy, fz]) => {
+            staticBatch.add('treeFruit', [x + fx, fy, z + fz], null, null, 0xfacc15);
+          });
+        }
       }
     };
 
-    // SPATIAL FIXES:
-    // - (8,-17) moved to (11.8,-17) clear of LRT-2 staircase entrance!
-    // - 6 creek trees moved out of water (z=53) cleanly onto lush creekbanks (z=47.4 / z=55.4)!
+    // Lush Tree Canopy Across Every Street, Avenue, Creekbank & Looban!
     [
-      [-74, -17, 'palm'], [-39, -17, 'acacia'], [11.8, -17, 'palm'], [76, -17, 'palm'],
-      [-11, 4, 'acacia'], [11, 4, 'acacia'], [-70, 32, 'palm'], [72, 32, 'palm'],
-      [-86, -17, 'acacia'], [-104, -17, 'palm'], [-120, -17, 'acacia'], [86, -17, 'acacia'], [104, -17, 'palm'], [120, -17, 'acacia'],
-      [-86, 18, 'palm'], [-116, 18, 'acacia'], [86, 18, 'palm'], [116, 18, 'acacia'],
-      [-82, 47.4, 'acacia'], [-48, 55.4, 'palm'], [-16, 47.4, 'acacia'], [16, 47.4, 'acacia'], [48, 55.4, 'palm'], [82, 47.4, 'acacia'],
-      [-114, 68, 'palm'], [-64, 84, 'acacia'], [-20, 84, 'palm'], [20, 84, 'acacia'], [64, 84, 'palm'], [114, 68, 'acacia']
+      // North Blvd & Plaza
+      [-79, -17, 'mango'], [-39, -17, 'acacia'], [11.8, -17, 'palm'], [76, -17, 'palm'],
+      [-11, 4, 'acacia'], [11, 4, 'acacia'], [-70, 32, 'palm'], [72, 32, 'mango'],
+      [-86, -17, 'acacia'], [-108, -17, 'palm'], [-124, -17, 'mango'], [86, -17, 'acacia'], [108, -17, 'palm'], [124, -17, 'mango'],
+      // West & East Avenues & Looban
+      [-86, 18, 'palm'], [-102, 18, 'mango'], [-122, 18, 'acacia'],
+      [86, 18, 'palm'], [102, 18, 'mango'], [122, 18, 'acacia'],
+      [-102, 34, 'acacia'], [-124, 46, 'palm'], [100, 34, 'acacia'], [122, 46, 'palm'],
+      [-102, 66, 'mango'], [100, 66, 'mango'],
+      // Maligaya Creek Lush Banks (clear of water & bridges!)
+      [-82, 47.4, 'acacia'], [-68, 55.4, 'mango'], [-48, 55.4, 'palm'], [-28, 55.4, 'acacia'],
+      [-16, 47.4, 'acacia'], [16, 47.4, 'mango'], [28, 55.4, 'acacia'], [48, 55.4, 'palm'],
+      [68, 55.4, 'mango'], [82, 47.4, 'acacia'],
+      // Deep South Agri-Market & South Looban Subdivision
+      [-114, 68, 'palm'], [-85, 84, 'mango'], [-64, 84, 'acacia'], [-38, 84, 'palm'], [-12, 84, 'mango'],
+      [12, 84, 'mango'], [38, 84, 'acacia'], [64, 84, 'palm'], [85, 84, 'mango'], [114, 68, 'acacia'],
+      [-118, 86, 'acacia'], [118, 86, 'acacia']
     ].forEach(([x, z, t]) => addInstancedTree(x, z, t, true));
 
-    // Helper: Queue Cozy Residential House into GPU InstancedBatcher!
+    // Helper: Queue Cozy Residential House WITH LUSH FILIPINO GARDEN, FENCED YARD, FLOWERS & TREES!
+    const yardBloomCols = [0xe11d48, 0xec4899, 0xf97316, 0xfacc15, 0xa855f7];
+    const yardLeafCols = [0x15803d, 0x22c55e, 0x4d7c0f];
+    let houseCounter = 0;
     const addInstancedHouse = (hx, hz, hw, hh, hd, wallHex, roofHex, faceSouth = true, addCollider = true) => {
       const fd = faceSouth ? 1 : -1;
+      const hi = houseCounter++;
       staticBatch.add(addCollider ? 'houseBodyNear' : 'houseBodyFar', [hx, hh / 2, hz], null, [hw, hh, hd], wallHex);
       const rRad = Math.max(hw, hd) * 0.76;
       staticBatch.add('houseRoof', [hx, hh + 1.15, hz], [0, Math.PI / 4, 0], [rRad, 2.3, rRad], roofHex);
@@ -1233,30 +1440,66 @@ export function createWorld() {
       staticBatch.add('houseWBox', [hx - hw * 0.28, hh * 0.55 - 0.7, hz + fd * (hd / 2 + 0.2)]);
       staticBatch.add('houseWFlw', [hx - hw * 0.28, hh * 0.55 - 0.48, hz + fd * (hd / 2 + 0.2)]);
       staticBatch.add('houseTank', [hx + hw * 0.32, hh + 0.5, hz - fd * (hd * 0.22)]);
-      staticBatch.add('houseFence', [hx, 0.45, hz + fd * (hd / 2 + 1.8)], null, [hw + 1.0, 1, 1]);
+
       if (addCollider) {
+        // Lush Filipino Front & Side Garden Yard (GPU-instanced!)
+        const fz = hz + fd * (hd / 2 + 2.5);
+        staticBatch.add('houseLawn', [hx, 0.012, hz + fd * 0.7], null, [hw + 3.2, 1, hd + 4.4]);
+        // Split front fence with open gate walkway!
+        const halfSeg = (hw + 2.8) / 2 - 1.3;
+        staticBatch.add('houseFence', [hx - (1.3 + halfSeg / 2), 0.45, fz], null, [halfSeg, 1, 1]);
+        staticBatch.add('houseFence', [hx + (1.3 + halfSeg / 2), 0.45, fz], null, [halfSeg, 1, 1]);
+        // Side fences enclosing the garden
+        [-hw / 2 - 1.4, hw / 2 + 1.4].forEach(sx => {
+          staticBatch.add('houseFence', [hx + sx, 0.45, hz + fd * 0.7], [0, Math.PI / 2, 0], [hd + 3.6, 1, 1]);
+        });
+        // Stepping stone path to front porch
+        staticBatch.add('yardStep', [hx, 0.03, hz + fd * (hd / 2 + 1.85)]);
+        staticBatch.add('yardStep', [hx, 0.03, hz + fd * (hd / 2 + 2.75)]);
+        // Colorful Gumamela / Bougainvillea / Santan potted hedges flanking gate!
+        const bCol1 = yardBloomCols[hi % yardBloomCols.length];
+        const bCol2 = yardBloomCols[(hi + 2) % yardBloomCols.length];
+        [-hw * 0.36, -hw * 0.18, hw * 0.18, hw * 0.36].forEach((bx, bi) => {
+          const pz = hz + fd * (hd / 2 + 1.9);
+          staticBatch.add('yardPot',  [hx + bx, 0.19, pz]);
+          staticBatch.add('yardBush', [hx + bx, 0.62, pz], null, [0.95, 0.85, 0.95], bi % 2 === 0 ? bCol1 : bCol2);
+        });
+        // Side-yard Calamansi / Saging garden tree inside each residential yard!
+        const tSide = hi % 2 === 0 ? -1 : 1;
+        const gtx = hx + tSide * (hw / 2 + 0.6);
+        const gtz = hz + fd * (hd / 2 - 0.6);
+        staticBatch.add('yardTreeTrk', [gtx, 1.1, gtz]);
+        staticBatch.add('yardTreeTop', [gtx, 2.55, gtz], null, [1.1, 0.95, 1.1], yardLeafCols[hi % yardLeafCols.length]);
+        staticBatch.add('treeFruit',   [gtx + 0.55, 2.35, gtz + 0.45], null, null, hi % 2 === 0 ? 0xfacc15 : 0x84cc16);
+        // Cozy wooden papag bench on opposite side of front porch!
+        staticBatch.add('yardPapag',   [hx - tSide * (hw * 0.32), 0.225, hz + fd * (hd / 2 + 1.0)]);
+
         w.townColliders.push({ minX: hx - hw / 2 - 0.5, maxX: hx + hw / 2 + 0.5, minZ: hz - hd / 2 - 0.5, maxZ: hz + hd / 2 + 0.5 });
+      } else {
+        staticBatch.add('houseFence', [hx, 0.45, hz + fd * (hd / 2 + 1.8)], null, [hw + 1.0, 1, 1]);
       }
     };
 
     const housePal = [[0xfef3c7, 0xb91c1c], [0xdbeafe, 0x1d4ed8], [0xdcfce7, 0x15803d], [0xffedd5, 0xc2410c], [0xfce7f3, 0x9d174d], [0xe2e8f0, 0x475569]];
-    // SPATIAL FIX: All West/East/North residential houses completely clear of West Ave (-92) & East Ave (+92)!
-    [[-116, -23, true], [-112, 8, false], [-112, 38, false], [-112, 72, false], [-124, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.4 + (i % 2) * 1.6, 7.5, housePal[i % 6][0], housePal[i % 6][1], fs, true));
-    [[116, -23, true], [108, 8, false], [108, 38, false], [108, 72, false], [122, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.6 + (i % 2) * 1.5, 7.5, housePal[(i + 2) % 6][0], housePal[(i + 2) % 6][1], fs, true));
-    [-76, -58, -22, 22, 58, 76].forEach((sx, i) => addInstancedHouse(sx, 75, 10.5, 5.5 + (i % 3) * 1.1, 8.0, housePal[(i + 1) % 6][0], housePal[(i + 1) % 6][1], false, true));
-    [[-82, -23, true], [-102.5, -23, true], [82, -23, true], [102.5, -23, true]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.0, 5.8, 7.2, housePal[(i + 3) % 6][0], housePal[(i + 3) % 6][1], fs, true));
+    // West & East Looban Lush Residential Subdivisions (clear of West Ave -92 & East Ave +92!)
+    [[-118, -23, true], [-112, 8, false], [-112, 38, false], [-112, 72, false], [-125, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.4 + (i % 2) * 1.6, 7.5, housePal[i % 6][0], housePal[i % 6][1], fs, true));
+    [[118, -23, true], [108, 8, false], [108, 38, false], [108, 72, false], [122, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.6 + (i % 2) * 1.5, 7.5, housePal[(i + 2) % 6][0], housePal[(i + 2) % 6][1], fs, true));
+    // South Looban Residential Row behind Agri-Market Strip (z = 89, facing north with lush yards!)
+    [-76, -50, -24, 24, 50, 76].forEach((sx, i) => addInstancedHouse(sx, 89, 10.0, 5.5 + (i % 3) * 1.1, 7.6, housePal[(i + 1) % 6][0], housePal[(i + 1) % 6][1], false, true));
+    // North Strip Flank Houses (-84 leaves wide room for Bahay's visible Backyard Farm Gate at x=-73.8!)
+    [[-85, -23, true], [-103.5, -23, true], [82, -23, true], [102.5, -23, true]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.0, 5.8, 7.2, housePal[(i + 3) % 6][0], housePal[(i + 3) % 6][1], fs, true));
 
     // Distant Out-of-Bounds Horizon Villages (castShadow = false!)
     [[-158, -20], [-165, 15], [-155, 50], [-162, 85], [158, -20], [165, 15], [155, 50], [162, 85],
-     [-120, 115], [-80, 120], [-35, 118], [35, 118], [80, 120], [120, 115], [-95, -58], [95, -58]
+     [-120, 118], [-80, 122], [-35, 120], [35, 120], [80, 122], [120, 118], [-95, -58], [95, -58]
     ].forEach(([dx, dz], di) => {
       addInstancedHouse(dx, dz, 11 + (di % 3) * 3, 6.5 + (di % 3) * 3.5, 9, housePal[di % 6][0], housePal[di % 6][1], dz < 0, false);
       addInstancedTree(dx + 9, dz + 5, di % 2 ? 'palm' : 'acacia', false);
       addInstancedTree(dx - 9, dz - 5, di % 2 ? 'acacia' : 'palm', false);
     });
 
-    // Sidewalk Hydrants & Segregated Basurahan Bins
-    [[-54, -15.2], [-10, -15.2], [24, -15.2], [58, -15.2], [-14, 20.2], [20, 20.2]].forEach(([px, pz], pi) => {
+    // Sidewalk Hydrants & Segregated Basurahan Bins (across North, South & Deep South!)
+    [[-54, -15.2], [-10, -15.2], [24, -15.2], [58, -15.2], [-14, 20.2], [20, 20.2], [-64, 65.0], [-12, 65.0], [32, 65.0], [66, 65.0]].forEach(([px, pz], pi) => {
       if (pi % 2 === 0) staticBatch.add('hydrant', [px, 0.425, pz]);
       else {
         staticBatch.add('bin', [px, 0.39, pz], null, null, 0x16a34a);
@@ -1301,13 +1544,13 @@ export function createWorld() {
       }
     });
 
-    // Sampayan Laundry Line
+    // Sampayan Laundry Line (neatly beside Bahay #14 east porch so Farm Gate stays open!)
     const spPoleM = new THREE.MeshLambertMaterial({ color: 0x78350f });
-    [-73.5, -69.5].forEach(sx => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 5), spPoleM); p.position.set(sx, 1.3, -18.5); w.townGroup.add(p); });
-    const spLine = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.03, 0.03), strWireM); spLine.position.set(-71.5, 2.4, -18.5); w.townGroup.add(spLine);
+    [-57.6, -53.6].forEach(sx => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 5), spPoleM); p.position.set(sx, 1.3, -19.2); w.townGroup.add(p); });
+    const spLine = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.03, 0.03), strWireM); spLine.position.set(-55.6, 2.4, -19.2); w.townGroup.add(spLine);
     [0xf43f5e, 0x38bdf8, 0xfef08a, 0x34d399].forEach((cc, ci) => {
       const cl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.08), new THREE.MeshLambertMaterial({ color: cc }));
-      cl.position.set(-72.8 + ci * 0.88, 2.02, -18.5); w.townGroup.add(cl); w.sampayanClothes.push(cl);
+      cl.position.set(-56.9 + ci * 0.88, 2.02, -19.2); w.townGroup.add(cl); w.sampayanClothes.push(cl);
     });
 
     // Papag & Plaza Benches with Sitting Neighbors
@@ -1383,22 +1626,79 @@ export function createWorld() {
     w.gpsBeaconMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 28, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }));
     w.gpsBeaconMesh.visible = false; w.townGroup.add(w.gpsBeaconMesh);
 
-    // Build all 25 Grounded Town Locations
+    // Build all 34 Grounded Town Locations
     LOCATIONS.forEach(buildSophisticatedBuilding);
 
-    // Bahay Backyard Gulayan
-    const gBox = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.7, 2.6), spPoleM); gBox.position.set(-72.5, 0.35, -21); w.townGroup.add(gBox);
-    const gSoil = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.15, 2.2), darkDoorM); gSoil.position.set(-72.5, 0.72, -21); w.townGroup.add(gSoil);
+    // VISIBLE BACKYARD FARM GATE & GARDEN BESIDE BAHAY #14 (Leads into Big 3D Backyard Farm!)
+    const fgG = new THREE.Group();
+    fgG.position.set(-73.8, 0, -21.5);
+    const fgLawn = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 8.2), houseYardMat); fgLawn.position.set(0, 0.025, -1.0); fgG.add(fgLawn);
+    const bamM = new THREE.MeshLambertMaterial({ color: 0xca8a04 });
+    [[-2.2, 1.5], [2.2, 1.5]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.4, 6), bamM); p.position.set(px, 1.7, pz); fgG.add(p);
+    });
+    const fgBeam = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 0.22), bamM); fgBeam.position.set(0, 3.45, 1.5); fgG.add(fgBeam);
+    const fgSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 0.72),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture('🌾 BUKID FARM GATE', '#14532d', '#fde047', '#fff'), side: THREE.DoubleSide })
+    );
+    fgSign.position.set(0, 3.92, 1.65); fgG.add(fgSign);
+    // Blooming starter veggie beds visible right outside Bahay!
+    const gBox = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 2.4), spPoleM); gBox.position.set(0, 0.28, -2.0); fgG.add(gBox);
+    const gSoil = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.14, 2.0), darkDoorM); gSoil.position.set(0, 0.58, -2.0); fgG.add(gSoil);
     const gLeafM = new THREE.MeshLambertMaterial({ color: 0x22c55e });
-    const gLeafG = new THREE.DodecahedronGeometry(0.45, 0);
-    for (let gx = -1; gx <= 1; gx++) {
+    const gLeafG = new THREE.DodecahedronGeometry(0.42, 0);
+    for (let gx = -1.4; gx <= 1.41; gx += 0.92) {
       const pl = new THREE.Mesh(gLeafG, gLeafM);
-      pl.position.set(-72.5 + gx * 0.9, 1.15, -21); w.townGroup.add(pl); w.gardenPlantMeshes.push(pl);
+      pl.position.set(gx, 0.98, -2.0); fgG.add(pl); w.gardenPlantMeshes.push(pl);
     }
+    w.townGroup.add(fgG);
 
-    w.balutMesh = buildVoxelPerson({ shirt: 0xfef08a, pants: 0x1e293b, hat: 0x78350f }); w.balutMesh.position.set(-56, 0, 2.5); w.balutMesh.visible = false; w.townGroup.add(w.balutMesh);
+    // Mirrored Front-Yard Placeable Decor around Bahay #14 (synced with g.farm.yardDecor!)
+    const mkTownDecor = (id) => { const g = new THREE.Group(); g.visible = false; w.townGroup.add(g); w.townYardDecorGroups[id] = g; return g; };
+    const tdGum = mkTownDecor('gumamela_pot');
+    [[-69.2, -17.6], [-58.8, -17.6]].forEach(([gx, gz]) => {
+      const pt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.45, 7), wBoxMat); pt.position.set(gx, 0.225, gz);
+      const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: 0xe11d48 })); fl.position.set(gx, 0.72, gz);
+      tdGum.add(pt, fl);
+    });
+    const tdArch = mkTownDecor('boug_arch');
+    const taRing = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.24, 6, 16, Math.PI), new THREE.MeshLambertMaterial({ color: 0xec4899 }));
+    taRing.position.set(-73.8, 3.45, -20.0); tdArch.add(taRing);
+    const tdLan = mkTownDecor('capiz_lantern');
+    [[-68.2, -17.0], [-59.8, -17.0]].forEach(([lx, lz]) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6), darkDoorM); st.position.set(lx, 1.1, lz);
+      const gl = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), new THREE.MeshBasicMaterial({ color: 0xfef3c7 })); gl.position.set(lx, 2.35, lz);
+      tdLan.add(st, gl);
+    });
+    const tdPap = mkTownDecor('papag_bench');
+    const tpB = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.52, 0.9), bamM); tpB.position.set(-60.2, 0.26, -18.2); tdPap.add(tpB);
+
+    // Glowing Dusk Balut, Penoy & Chicharon Kariton (activates 5:00 PM - 4:00 AM near Plaza!)
+    w.balutMesh = new THREE.Group();
+    const balCart = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.95, 1.0), new THREE.MeshLambertMaterial({ color: 0x92400e })); balCart.position.y = 0.75; w.balutMesh.add(balCart);
+    const balBask = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.55, 8), new THREE.MeshLambertMaterial({ color: 0xfde047 })); balBask.position.set(-0.3, 1.45, 0); w.balutMesh.add(balBask);
+    const balBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a })); balBulb.position.set(0.45, 2.25, 0); w.balutMesh.add(balBulb);
+    const balSign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.45), new THREE.MeshBasicMaterial({ map: makeSignTexture('BALUT · PENOY · CHICHARON', '#451a03', '#fde047', '#fff'), side: THREE.DoubleSide })); balSign.position.set(0, 1.9, 0.54); w.balutMesh.add(balSign);
+    const balVen = buildVoxelPerson({ shirt: 0xfef08a, pants: 0x1e293b, hat: 0x78350f }); balVen.position.set(1.2, 0, 0); w.balutMesh.add(balVen);
+    w.balutMesh.position.set(-13.8, 0, 18.8); w.balutMesh.visible = false; w.townGroup.add(w.balutMesh);
+
     w.peryaBooth = new THREE.Group(); w.peryaBooth.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.4), new THREE.MeshLambertMaterial({ color: 0x7c3aed }))); w.peryaBooth.children[0].position.y = 0.5;
     w.peryaBooth.position.set(-10, 0, 15.5); w.peryaBooth.visible = false; w.townGroup.add(w.peryaBooth);
+
+    // Sunday Barangay BAGSAKAN Farmers' Market Festival Booth (Plaza Maligaya!)
+    w.bagsakanGroup = new THREE.Group();
+    const bgRoof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.25, 3.0), new THREE.MeshLambertMaterial({ color: 0x16a34a })); bgRoof.position.y = 3.1; w.bagsakanGroup.add(bgRoof);
+    [[-2.1, -1.3], [2.1, -1.3], [-2.1, 1.3], [2.1, 1.3]].forEach(([bx, bz]) => {
+      const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.1, 5), bamM); bp.position.set(bx, 1.55, bz); w.bagsakanGroup.add(bp);
+    });
+    const bgTbl = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 1.2), new THREE.MeshLambertMaterial({ color: 0x92400e })); bgTbl.position.set(0, 0.45, 0.2); w.bagsakanGroup.add(bgTbl);
+    [[-1.1, 0xf97316], [0, 0x9333ea], [1.1, 0xef4444]].forEach(([cx, cc]) => {
+      const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshLambertMaterial({ color: cc })); cr.position.set(cx, 1.15, 0.2); w.bagsakanGroup.add(cr);
+    });
+    const bgSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.72), new THREE.MeshBasicMaterial({ map: makeSignTexture('🏆 SUNDAY BAGSAKAN · HARVEST CONTEST', '#14532d', '#fde047', '#fff'), side: THREE.DoubleSide }));
+    bgSign.position.set(0, 3.55, 1.55); w.bagsakanGroup.add(bgSign);
+    w.bagsakanGroup.position.set(-9.5, 0, 15.6); w.bagsakanGroup.visible = false; w.townGroup.add(w.bagsakanGroup);
 
     // Basketball Court (18x12) + Bleachers + Floodlights + Kids
     const courtTex = makePixelTexture(128, 84, (g, cw, ch) => {
@@ -1499,7 +1799,7 @@ export function createWorld() {
     w.courtKids.push(k1, k2);
     w.courtBall = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 })); w.courtBall.position.set(-58, 1.0, 39); w.townGroup.add(w.courtBall);
 
-    // Maligaya Creek & Stone Footbridges
+    // Maligaya Creek, Stone Footbridges & Warm Fairy-Light Arches
     w.waterRippleTex = makeWaterRippleTex();
     w.maligayaCreekMesh = new THREE.Mesh(new THREE.PlaneGeometry(280, 5.2), new THREE.MeshPhongMaterial({ map: w.waterRippleTex, color: 0xffffff, specular: 0xfde047, shininess: 110 }));
     w.maligayaCreekMesh.rotation.x = -Math.PI / 2; w.maligayaCreekMesh.position.set(0, 0.028, 51.5); w.townGroup.add(w.maligayaCreekMesh);
@@ -1507,7 +1807,76 @@ export function createWorld() {
     const bridgeDeckM = new THREE.MeshLambertMaterial({ color: 0xd6c3a5 });
     [-92, 0, 92].forEach(bx => {
       const br = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.24, 6.2), bridgeDeckM); br.position.set(bx, 0.16, 51.5); w.townGroup.add(br);
-      [-4.2, 4.2].forEach(rx => { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 6.2), ovConc); rail.position.set(bx + rx, 0.62, 51.5); w.townGroup.add(rail); });
+      [-4.2, 4.2].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 6.2), ovConc); rail.position.set(bx + rx, 0.62, 51.5); w.townGroup.add(rail);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 3.6, 6), ironPostM); post.position.set(bx + rx, 1.8, 51.5); w.townGroup.add(post);
+      });
+      const bWire = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.04, 0.04), strWireM); bWire.position.set(bx, 3.55, 51.5); w.townGroup.add(bWire);
+      for (let fx = -3.0; fx <= 3.0; fx += 1.5) {
+        const fb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), sharedBistroMat); fb.position.set(bx + fx, 3.38, 51.5); w.townGroup.add(fb);
+      }
+    });
+
+    // Zippy Turquoise Creek Dragonflies ("Tutubi" — catchable with Bug Net!)
+    const dfWingM = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+    for (let di = 0; di < 6; di++) {
+      const df = new THREE.Group();
+      const bd = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.45), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
+      const wg = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.16), dfWingM); wg.rotation.x = -Math.PI / 2; wg.position.y = 0.05;
+      df.add(bd, wg);
+      const bx = -45 + di * 18;
+      df.position.set(bx, 1.35, 51.5);
+      w.townGroup.add(df);
+      w.creekDragonflies.push({ mesh: df, homeX: bx, phase: di * 1.1 });
+    }
+
+    // TODA Tricycle Terminal Shed (South-East Plaza Edge) with Waiting Bench & Parked Trike!
+    const todaG = new THREE.Group();
+    todaG.position.set(15.5, 0, 19.6);
+    const tRoof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.22, 2.4), new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })); tRoof.position.y = 3.0; todaG.add(tRoof);
+    [[-2.6, -1.0], [2.6, -1.0], [-2.6, 1.0], [2.6, 1.0]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 5), ovConc); p.position.set(px, 1.5, pz); todaG.add(p);
+    });
+    const tSign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.62), new THREE.MeshBasicMaterial({ map: makeSignTexture('🛺 TODA MALIGAYA TERMINAL', '#facc15', '#1e3a8a', '#1e3a8a'), side: THREE.DoubleSide }));
+    tSign.position.set(0, 3.35, 1.24); todaG.add(tSign);
+    const parkedTrike = build3DTricycle(0x16a34a, 'TODA #01'); parkedTrike.position.set(0.4, 0, -0.1); parkedTrike.scale.setScalar(0.85); todaG.add(parkedTrike);
+    w.townGroup.add(todaG);
+    w.townColliders.push({ minX: 12.5, maxX: 18.5, minZ: 18.2, maxZ: 20.6 });
+
+    // Patintero Chalk Grid painted on quiet Deep South street (x = -68, z = 67)
+    const patTex = makePixelTexture(64, 96, (g) => {
+      g.strokeStyle = 'rgba(248,250,252,0.85)'; g.lineWidth = 3;
+      g.strokeRect(6, 6, 52, 84);
+      g.beginPath(); g.moveTo(32, 6); g.lineTo(32, 90);
+      g.moveTo(6, 34); g.lineTo(58, 34); g.moveTo(6, 62); g.lineTo(58, 62); g.stroke();
+    });
+    const patGrid = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.2), new THREE.MeshBasicMaterial({ map: patTex, transparent: true, opacity: 0.72, depthWrite: false }));
+    patGrid.rotation.x = -Math.PI / 2; patGrid.position.set(-68, 0.032, 67.2); w.townGroup.add(patGrid);
+
+    // Living Neighborhood NPCs: Sweeping Walis Tingting Neighbor & Plant-Watering Tita!
+    [
+      { x: -99, z: 12, shirt: 0xec4899, pants: 0x334155, toolColor: 0xca8a04, kind: 'sweep' },
+      { x: 99,  z: 12, shirt: 0x22c55e, pants: 0x1e293b, toolColor: 0x38bdf8, kind: 'water' }
+    ].forEach((ln, li) => {
+      const npc = buildVoxelPerson({ shirt: ln.shirt, pants: ln.pants });
+      npc.position.set(ln.x, 0, ln.z);
+      const prop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.35, 0.12), new THREE.MeshLambertMaterial({ color: ln.toolColor }));
+      prop.position.set(0.45, 0.85, 0.35); prop.rotation.x = 0.45;
+      npc.add(prop);
+      w.townGroup.add(npc);
+      w.livingActionNpcs.push({ mesh: npc, prop, kind: ln.kind, phase: li * 2.1 });
+    });
+
+    // 4 Cute Free-Range Looban Native Hens pecking near residential fences!
+    const henBodyM = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+    const henCombM = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+    [[-104, 14], [100, 14], [-82, 82], [68, 82]].forEach(([hx, hz], hi) => {
+      const hg = new THREE.Group();
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.30), henBodyM); hb.position.y = 0.32;
+      const hh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.20), henBodyM); hh.position.set(0.26, 0.52, 0);
+      const hc = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.06), henCombM); hc.position.set(0.26, 0.66, 0);
+      hg.add(hb, hh, hc); hg.position.set(hx, 0, hz); w.townGroup.add(hg);
+      w.loobanHens.push({ mesh: hg, homeX: hx, homeZ: hz, phase: hi * 1.7 });
     });
 
     // Fiesta Tarpaulin & Street Signs
@@ -1517,7 +1886,7 @@ export function createWorld() {
     [[-12.5, -15.2, 'KALYE MALIGAYA'], [6.5, 19.6, 'PLAZA AVE']].forEach(([px, pz, txt]) => {
       const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.0, 5), ovConc); sp.position.set(px, 1.5, pz); w.townGroup.add(sp);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.45), new THREE.MeshBasicMaterial({ map: makeSignTexture(txt, '#15803d', '#fff', '#fff'), side: THREE.DoubleSide }));
-      pl.position.set(px, 2.85, pz); w.townGroup.add(pl);
+      pl.position.set(px, 2.85, pz + 0.10); w.townGroup.add(pl);
     });
 
     // Post-Rain Tropical Rainbow
@@ -1571,7 +1940,7 @@ export function createWorld() {
     [[-6, -15.2, 'BAWAL TUMAWID'], [6, 20.4, 'TODA TERMINAL']].forEach(([sx, sz, txt]) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), poleMat); post.position.set(sx, 1.4, sz); w.townGroup.add(post);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: makeSignTexture(txt, '#dc2626', '#fff', '#ffd166'), side: THREE.DoubleSide }));
-      pl.position.set(sx, 2.6, sz); w.townGroup.add(pl);
+      pl.position.set(sx, 2.6, sz + 0.10); w.townGroup.add(pl);
     });
 
     // Vehicles

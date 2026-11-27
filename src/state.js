@@ -1,9 +1,10 @@
 // =========================================================================
-// SHARED RUNTIME CONTEXT, GAME STATE & COMPLETE SAVE/LOAD PARITY (v7)
+// SHARED RUNTIME CONTEXT, GAME STATE & COMPLETE SAVE/LOAD PARITY (v8 BUKID)
 // =========================================================================
 
 import {
-  DIFFICULTIES, MARKET_STATES, ACHIEVEMENTS, STORAGE_PREFIX
+  DIFFICULTIES, MARKET_STATES, ACHIEVEMENTS, STORAGE_PREFIX,
+  CROPS, FRUIT_TREES, LIVESTOCK_TYPES, ITEMS
 } from './data.js';
 
 export const ctx = {
@@ -36,7 +37,7 @@ export const ctx = {
     cinemaGlow: true
   },
 
-  // Wearable 3D accessories (now fully serialized & synced on load/restart!)
+  // Wearable 3D accessories (fully serialized & synced on load/restart!)
   playerAccState: { shades: false, buri: false, scarf: false, sablay: false },
 
   // Runtime hooks filled by modules
@@ -57,6 +58,65 @@ export function formatTime(min) {
   const ap = h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ap}`;
+}
+
+export function defaultFarmState(isSandbox = false) {
+  const plots = [];
+  for (let i = 0; i < 36; i++) {
+    plots.push({ crop: null, age: 0, watered: false, fertilized: false, star: false });
+  }
+  // Cozy Day 1 starter plots so Jun-Jun's backyard farm immediately blooms!
+  plots[0] = { crop: 'kangkong', age: 1, watered: true,  fertilized: false, star: false }; // Ready to harvest!
+  plots[1] = { crop: 'kamatis',  age: 1, watered: true,  fertilized: true,  star: false }; // Flowering!
+  plots[2] = { crop: 'talong',   age: 0, watered: true,  fertilized: false, star: false }; // Sprouting!
+  plots[3] = { crop: 'kalabasa', age: 2, watered: false, fertilized: false, star: false }; // Almost ready!
+
+  const trees = [
+    { type: 'calamansi', age: 2, hasFruit: true }, // Starter backyard Calamansi tree!
+    { type: isSandbox ? 'mangga' : null, age: isSandbox ? 3 : 0, hasFruit: isSandbox },
+    { type: null, age: 0, hasFruit: false },
+    { type: null, age: 0, hasFruit: false },
+    { type: null, age: 0, hasFruit: false }
+  ];
+
+  const animals = [
+    { id: 1, type: 'manok', name: 'Putak', age: 2, fed: true, petted: false, ready: true, hearts: 2 }
+  ];
+  if (isSandbox) {
+    animals.push(
+      { id: 2, type: 'baboy', name: 'Biik',   age: 1, fed: true, petted: false, ready: false, hearts: 1 },
+      { id: 3, type: 'itik',  name: 'Kwak',   age: 2, fed: true, petted: false, ready: true,  hearts: 2 }
+    );
+  }
+
+  return {
+    plots,
+    trees,
+    animals,
+    nextAnimalId: animals.length + 1,
+    upgrades: {
+      coop: true,
+      pigpen: isSandbox,
+      pond: isSandbox,
+      pasture: isSandbox,
+      sprinklers: false,
+      greenhouse: false,
+      expandedPlots: isSandbox,
+      waterCanLv: 1
+    },
+    shippingBin: [], // { itemId, qty, unitPrice }
+    yardDecor: {
+      gumamela_pot: false,
+      boug_arch: false,
+      capiz_lantern: false,
+      papag_bench: false,
+      koi_pond: false,
+      garden_swing: false,
+      birdhouse: false,
+      fairy_lights: false
+    },
+    lastFarmPayout: 0
+  };
 }
 
 export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
@@ -104,6 +164,10 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     muning: { x: -42, z: 68 },
     dailyQuests: { sipa: false, carwash: false, halohalo: false, claimed: {} },
     garden: { planted: true, ready: true },
+    farm: defaultFarmState(isSandbox),
+    almanac: { crops: {}, trees: { calamansi: true }, animals: { manok: true }, fish: {}, bugs: {}, donated: {} },
+    farmRequestsDone: {},
+    bagsakanWonDay: 0,
     condoOwned: false,
     berMonths: false,
     homeReno: { bed: false, aircon: false, pc: false, tv: false, secondFloor: false },
@@ -114,11 +178,17 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     deliveryCooldown: 0,
     commuting: null,
     gcMessages: [
-      { who: '👩🏽 Nanay Rosa', txt: 'Jun-Jun, may raw ingredients sa Palengke — pwede kang magluto nang libre sa kusina natin!' },
-      { who: '🏛️ Kapitan Tiago', txt: 'Bukas ang Fiesta 3-Point Liga sa Basketball Court at may business lot for rent sa Plaza!' }
+      { who: '👩🏽 Nanay Rosa', txt: 'Jun-Jun, may malaking Backyard Farm tayo sa likod ng Bahay #14! May hinog nang Kangkong at si Putak ang manok natin!' },
+      { who: '🌱 Aling Rosa (Nursery)', txt: 'Bukas na ang Agri-Market Strip sa Deep South Looban — Seeds, Agrivet Poultry & Piglets, Hardware, Kakanin at Nature Museum!' }
     ],
-    inventory: { pandesal: 1, kopiko: 1, raw_rice: 1, raw_egg: 1 },
-    gear: { payong: false, reviewer: false, scicalc: false, minifan: false, tsinelas: false, powerbank: false },
+    inventory: {
+      pandesal: 1, kopiko: 1, raw_rice: 1, raw_egg: 1,
+      seed_kangkong: 2, seed_kamatis: 2, chicken_feed: 3, fertilizer: 1
+    },
+    gear: {
+      payong: false, reviewer: false, scicalc: false, minifan: false,
+      tsinelas: false, powerbank: false, fishing_rod: isSandbox, bug_net: isSandbox
+    },
     ownedOutfits: { polo: true },
     outfit: 'polo',
     camMode: 0,
@@ -156,6 +226,97 @@ export function resetPlayerAccessories() {
   ctx.playerAccState.scarf = false;
   ctx.playerAccState.sablay = false;
   if (ctx.world && ctx.world.syncPlayerAccessories) ctx.world.syncPlayerAccessories();
+}
+
+export function recordAlmanac(cat, id) {
+  const g = ctx.game;
+  if (!g.almanac) g.almanac = { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} };
+  if (!g.almanac[cat]) g.almanac[cat] = {};
+  const isNew = !g.almanac[cat][id];
+  g.almanac[cat][id] = true;
+  if (isNew && ctx.ui.addToast) {
+    ctx.ui.addToast(`📖 New Almanac Entry Logged! (${cat.toUpperCase()})`, 'gold');
+  }
+  return isNew;
+}
+
+export function countMuseumDonations() {
+  const d = (ctx.game && ctx.game.almanac && ctx.game.almanac.donated) || {};
+  return Object.values(d).filter(Boolean).length;
+}
+
+export function advanceFarmDay(newWeather) {
+  const g = ctx.game;
+  if (!g.farm) g.farm = defaultFarmState(g.mode === 'sandbox');
+  const f = g.farm;
+  const autoWater = (newWeather === 'rain' || newWeather === 'typhoon' || f.upgrades.sprinklers);
+  const stormDamage = (newWeather === 'typhoon' && !f.upgrades.greenhouse);
+  const hasCarabao = f.animals.some(a => a.type === 'kalabaw');
+
+  // 1. Advance crops
+  f.plots.forEach(pl => {
+    if (!pl.crop) {
+      pl.watered = autoWater;
+      return;
+    }
+    const def = CROPS[pl.crop];
+    if (!def) { pl.crop = null; return; }
+    if (pl.watered) {
+      pl.age += pl.fertilized ? 1.5 : 1;
+      if (pl.age >= def.growDays) {
+        pl.age = def.growDays;
+        if (pl.fertilized && Math.random() < 0.55) pl.star = true;
+      }
+    }
+    // Typhoon can blow away unshielded sprouts (unless greenhouse is built!)
+    if (stormDamage && pl.age < def.growDays && Math.random() < 0.15) {
+      pl.watered = true;
+    } else {
+      pl.watered = autoWater;
+    }
+  });
+
+  // 2. Advance fruit orchard trees
+  f.trees.forEach(tr => {
+    if (!tr.type) return;
+    const def = FRUIT_TREES[tr.type];
+    if (!def) return;
+    tr.age++;
+    if (tr.age >= def.growDays && !tr.hasFruit) {
+      if ((tr.age - def.growDays) % def.regrowDays === 0) tr.hasFruit = true;
+    }
+  });
+
+  // 3. Advance livestock growth & daily produce
+  f.animals.forEach(an => {
+    const def = LIVESTOCK_TYPES[an.type];
+    if (!def) return;
+    if (an.fed) {
+      an.age++;
+      if (an.age >= def.adultDays) an.ready = true;
+      if (an.petted) an.hearts = Math.min(5, (an.hearts || 0) + 1);
+    }
+    an.fed = false;
+    an.petted = false;
+  });
+
+  // 4. Process overnight Palengke Shipping Crate payout!
+  let farmPayout = 0;
+  if (Array.isArray(f.shippingBin) && f.shippingBin.length > 0) {
+    f.shippingBin.forEach(entry => {
+      const baseVal = entry.unitPrice || (ITEMS[entry.itemId] ? ITEMS[entry.itemId].price : 20);
+      farmPayout += Math.round(baseVal * entry.qty * (hasCarabao ? 1.25 : 1.0));
+    });
+    f.shippingBin = [];
+  }
+  f.lastFarmPayout = farmPayout;
+  if (farmPayout > 0) g.money += farmPayout;
+
+  // Reset daily farm requests
+  g.farmRequestsDone = {};
+
+  if (ctx.world && ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+  return farmPayout;
 }
 
 export function priceWithMods(base, cat = 'std') {
@@ -210,8 +371,13 @@ export function gainXP(amount) {
   }
 }
 
-export function addHeart(npcKey, npcName) {
+export function addHeart(npcKey, npcName, bonus = 0) {
   const g = ctx.game;
+  if (bonus > 0) {
+    g.hearts[npcKey] = Math.min(5, (g.hearts[npcKey] || 0) + bonus);
+    if (ctx.ui.addPopup3D) ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `💖 ${npcName} +${bonus} (${g.hearts[npcKey]}/5)`, '#f06595');
+    return;
+  }
   const k = npcKey + '_' + g.day;
   if (g.flags.chatDay[k]) return;
   g.flags.chatDay[k] = true;
@@ -222,7 +388,7 @@ export function addHeart(npcKey, npcName) {
 export function serializeState() {
   const g = ctx.game;
   return {
-    v: 7,
+    v: 8,
     savedAt: new Date().toLocaleString(),
     mode: g.mode,
     difficulty: g.difficulty,
@@ -267,6 +433,10 @@ export function serializeState() {
       claimed: { ...(g.dailyQuests && g.dailyQuests.claimed ? g.dailyQuests.claimed : {}) }
     },
     garden: { ...g.garden },
+    farm: g.farm ? JSON.parse(JSON.stringify(g.farm)) : defaultFarmState(g.mode === 'sandbox'),
+    almanac: g.almanac ? JSON.parse(JSON.stringify(g.almanac)) : { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} },
+    farmRequestsDone: { ...(g.farmRequestsDone || {}) },
+    bagsakanWonDay: g.bagsakanWonDay || 0,
     condoOwned: !!g.condoOwned,
     berMonths: !!g.berMonths,
     homeReno: { ...g.homeReno },
@@ -300,6 +470,28 @@ export function applyLoadedState(d) {
   const loadedMarket = (d.market && d.market.id)
     ? (MARKET_STATES.find(m => m.id === d.market.id) || d.market)
     : MARKET_STATES[0];
+
+  const baseFarm = defaultFarmState(d.mode === 'sandbox');
+  const loadedFarm = d.farm && typeof d.farm === 'object' ? {
+    ...baseFarm,
+    ...d.farm,
+    upgrades: { ...baseFarm.upgrades, ...(d.farm.upgrades || {}) },
+    yardDecor: { ...baseFarm.yardDecor, ...(d.farm.yardDecor || {}) },
+    plots: Array.isArray(d.farm.plots) && d.farm.plots.length === 36 ? d.farm.plots : baseFarm.plots,
+    trees: Array.isArray(d.farm.trees) && d.farm.trees.length === 5 ? d.farm.trees : baseFarm.trees,
+    animals: Array.isArray(d.farm.animals) ? d.farm.animals : baseFarm.animals,
+    shippingBin: Array.isArray(d.farm.shippingBin) ? d.farm.shippingBin : []
+  } : baseFarm;
+
+  const baseAlm = { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} };
+  const loadedAlm = d.almanac && typeof d.almanac === 'object' ? {
+    crops:   { ...(d.almanac.crops || {}) },
+    trees:   { ...(d.almanac.trees || {}) },
+    animals: { ...(d.almanac.animals || {}) },
+    fish:    { ...(d.almanac.fish || {}) },
+    bugs:    { ...(d.almanac.bugs || {}) },
+    donated: { ...(d.almanac.donated || {}) }
+  } : baseAlm;
 
   Object.assign(g, {
     creativeMode: !!d.creativeMode,
@@ -343,6 +535,10 @@ export function applyLoadedState(d) {
       claimed: { ...(d.dailyQuests && d.dailyQuests.claimed ? d.dailyQuests.claimed : {}) }
     },
     garden: { ...g.garden, ...(d.garden || {}) },
+    farm: loadedFarm,
+    almanac: loadedAlm,
+    farmRequestsDone: { ...(d.farmRequestsDone || {}) },
+    bagsakanWonDay: d.bagsakanWonDay || 0,
     condoOwned: !!d.condoOwned,
     berMonths: !!d.berMonths,
     homeReno: { ...g.homeReno, ...(d.homeReno || {}) },
@@ -394,6 +590,8 @@ export function applyLoadedState(d) {
     ctx.world.syncRideMesh();
     ctx.world.syncBahayRenoMeshes();
     ctx.world.syncTownUpgrades();
+    if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+    if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
     ctx.world.applyPlayerOutfit();
     ctx.world.syncPlayerAccessories();
   }

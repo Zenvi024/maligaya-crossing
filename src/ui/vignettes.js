@@ -260,6 +260,104 @@ export function mountShopVignette(container, kind) {
         g.fillRect(bx, by, 7, 7);
       }
       g.fillStyle = '#38bdf8'; g.font = 'bold 11px monospace'; g.fillText('MANG RAMON CAR WASH & VULCANIZING!', 44, 88);
+    } else if (kind === 'agrivet') {
+      g.fillStyle = '#14532d'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#78350f'; g.fillRect(0, 62, 320, 34);
+      const hop = Math.abs(Math.sin(t * 6)) * 5;
+      // Sisiw chicks + cute pink piglet + feed sacks
+      [48, 86, 124].forEach((cx, i) => {
+        g.fillStyle = '#fef08a'; g.fillRect(cx, 46 - (i % 2 ? hop : 0), 18, 16);
+        g.fillStyle = '#f97316'; g.fillRect(cx + 16, 50 - (i % 2 ? hop : 0), 5, 4);
+      });
+      g.fillStyle = '#f9a8d4'; g.fillRect(172, 36 - hop * 0.5, 44, 26); g.fillRect(212, 42 - hop * 0.5, 10, 12);
+      g.fillStyle = '#fde047'; g.fillRect(246, 28, 28, 34); g.fillStyle = '#fb923c'; g.fillRect(278, 32, 26, 30);
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('MANG ERNESTO AGRIVET · SISIW & BIIK!', 38, 88);
+    } else if (kind === 'nursery') {
+      g.fillStyle = '#064e3b'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#15803d'; g.fillRect(0, 64, 320, 32);
+      const sw = Math.sin(t * 3) * 3;
+      const cols = ['#ef4444', '#facc15', '#ec4899', '#a855f7', '#4ade80'];
+      cols.forEach((c, i) => {
+        const px = 26 + i * 58;
+        g.fillStyle = '#9a3412'; g.fillRect(px, 46, 26, 18);
+        g.fillStyle = '#22c55e'; g.fillRect(px + 9 + sw * 0.3, 30, 8, 18);
+        g.fillStyle = c; g.fillRect(px + 3 + sw * 0.5, 18, 20, 16);
+      });
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('ALING ROSA BINHI & PLANT NURSERY!', 48, 88);
+    } else if (kind === 'hardware') {
+      g.fillStyle = '#27272a'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#7c2d12'; g.fillRect(0, 64, 320, 32);
+      g.fillStyle = '#ca8a04'; for (let i = 0; i < 4; i++) g.fillRect(26, 20 + i * 10, 90, 7);
+      const hm = Math.sin(t * 8) * 10;
+      g.fillStyle = '#94a3b8'; g.fillRect(154, 24 + hm * 0.4, 34, 14);
+      g.fillStyle = '#b45309'; g.fillRect(167, 36 + hm * 0.4, 8, 28);
+      g.fillStyle = '#38bdf8'; g.fillRect(222, 22, 68, 40);
+      g.fillStyle = '#fff'; g.font = 'bold 9px monospace'; g.fillText('BLUEPRINT', 230, 46);
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('KUYA DANNY HARDWARE · FARM UPGRADES!', 36, 88);
+    } else if (kind === 'kakanin') {
+      g.fillStyle = '#3b0764'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#581c87'; g.fillRect(0, 62, 320, 34);
+      // Bibingka, Puto Bumbong & steaming Barako Coffee
+      g.fillStyle = '#15803d'; g.fillRect(36, 48, 56, 14); g.fillStyle = '#facc15'; g.fillRect(44, 36, 40, 14);
+      g.fillStyle = '#a855f7'; g.fillRect(126, 40, 56, 18); g.fillStyle = '#f8fafc'; g.fillRect(132, 34, 44, 6);
+      g.fillStyle = '#78350f'; g.fillRect(222, 34, 32, 28);
+      for (let s = 0; s < 3; s++) {
+        g.fillStyle = 'rgba(255,255,255,0.6)';
+        g.fillRect(228 + s * 8, 12 + ((24 - Math.floor(t * 14 + s * 6)) % 20), 4, 8);
+      }
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('LOLA CARING KAKANIN & KAPENG BARAKO!', 36, 88);
+    } else if (kind === 'buko') {
+      g.fillStyle = '#065f46'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#14532d'; g.fillRect(0, 64, 320, 32);
+      [54, 108, 162].forEach((bx, bi) => {
+        g.fillStyle = '#65a30d'; g.beginPath(); g.arc(bx, 48, 18, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ecfccb'; g.fillRect(bx - 6, 32, 12, 6);
+        g.fillStyle = bi % 2 ? '#ef4444' : '#facc15'; g.fillRect(bx + 2, 16 + Math.sin(t * 4 + bi) * 2, 4, 20);
+      });
+      g.fillStyle = '#facc15'; g.fillRect(228, 26, 36, 38); g.fillStyle = '#fff'; g.fillRect(232, 22, 28, 8);
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('KUYA ELMER FRESH BUKO & MANGO SHAKE!', 36, 88);
+    } else if (kind === 'furniture') {
+      g.fillStyle = '#451a03'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#78350f'; g.fillRect(0, 62, 320, 34);
+      g.fillStyle = '#ca8a04'; g.fillRect(34, 42, 74, 18); g.fillRect(40, 58, 8, 12); g.fillRect(94, 58, 8, 12);
+      const glow = 0.65 + Math.sin(t * 5) * 0.3;
+      g.fillStyle = `rgba(254,240,138,${glow})`; g.fillRect(156, 20, 24, 24);
+      g.fillStyle = '#92400e'; g.fillRect(166, 44, 4, 22);
+      g.fillStyle = '#38bdf8'; g.fillRect(222, 44, 62, 18); g.fillStyle = '#f97316'; g.fillRect(244 + Math.sin(t * 3) * 12, 49, 12, 6);
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('MUEBLES NI MANG CESAR · YARD DECOR!', 40, 88);
+    } else if (kind === 'flowers') {
+      g.fillStyle = '#831843'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#500724'; g.fillRect(0, 64, 320, 32);
+      const sw = Math.sin(t * 4) * 3;
+      for (let i = 0; i < 6; i++) {
+        const fx = 28 + i * 48;
+        g.fillStyle = i % 2 ? '#f8fafc' : '#f43f5e';
+        g.beginPath(); g.arc(fx, 36 + (i % 2 ? sw : -sw), 14, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fde047'; g.fillRect(fx - 3, 33 + (i % 2 ? sw : -sw), 6, 6);
+      }
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('SAMPAGUITA & BULAKLAK GIFT CORNER!', 42, 88);
+    } else if (kind === 'baitshop') {
+      g.fillStyle = '#0c4a6e'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#0284c7'; g.fillRect(0, 52, 320, 44);
+      const fx = 30 + ((Math.floor(t * 38)) % 260);
+      g.fillStyle = '#facc15'; g.fillRect(fx, 62 + Math.sin(t * 5) * 4, 26, 12);
+      g.fillStyle = '#ca8a04'; g.fillRect(42, 16, 140, 5);
+      g.fillStyle = '#ef4444'; g.fillRect(178, 46 + Math.sin(t * 6) * 4, 8, 8);
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('TATAY MARIO PAMINGWIT & BAIT HUT!', 48, 88);
+    } else if (kind === 'balut') {
+      g.fillStyle = '#0f172a'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#451a03'; g.fillRect(62, 38, 196, 36);
+      g.fillStyle = '#fef08a'; g.beginPath(); g.arc(160, 22, 10 + Math.sin(t * 6) * 2, 0, Math.PI * 2); g.fill();
+      for (let e = 0; e < 5; e++) { g.fillStyle = '#f8fafc'; g.fillRect(86 + e * 32, 30, 14, 18); }
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('BALUT! PENOY! CHICHARON SA GABI!', 50, 88);
+    } else if (kind === 'museum') {
+      g.fillStyle = '#1e3a8a'; g.fillRect(0, 0, 320, 96);
+      g.fillStyle = '#0284c7'; g.fillRect(22, 18, 84, 48);
+      g.fillStyle = '#facc15'; g.fillRect(46 + Math.sin(t * 3) * 18, 36, 18, 10);
+      g.fillStyle = '#14532d'; g.fillRect(214, 18, 84, 48);
+      g.fillStyle = '#fb923c'; g.fillRect(246, 30 + Math.sin(t * 5) * 8, 14, 10);
+      g.fillStyle = '#ffd166'; g.fillRect(138, 34, 44, 34);
+      g.fillStyle = '#fde047'; g.font = 'bold 11px monospace'; g.fillText('MALIGAYA NATURE MUSEUM & GALLERY!', 46, 88);
     }
 
     activeVignetteRaf = requestAnimationFrame(draw);
