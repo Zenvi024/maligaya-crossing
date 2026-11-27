@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Maligaya Crossing - Philippines Simulator</title>
+  <meta name="description" content="Explore Barangay Maligaya in 3D! Run a Filipino streetfood or milk tea business, ride Sarao jeepneys and LRT-2 to Makati CBD and Baguio, renovate Bahay ni Nanay, and live the cozy Filipino barangay life.">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./dist/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="on-title">
+<main id="game-wrap">
+  <canvas id="gameCanvas" aria-label="Maligaya Crossing 3D World"></canvas>
+  <div id="screen-vignette"></div>
+  <div id="fx-layer"></div>
+  <div id="scene-fade"></div>
+  <div id="film-grain-layer"></div>
+  <div id="letterbox-top" class="letterbox-bar"></div>
+  <div id="letterbox-bot" class="letterbox-bar"></div>
+
+  <!-- 3D PHOTO MODE BAR -->
+  <div id="photo-bar">
+    <span class="px-font" style="font-size:9px;color:#ffd166;">📸 PHOTO MODE</span>
+    <label style="display:flex;align-items:center;gap:5px;font-size:14px;color:#fde047;">🌅 SUN <input type="range" id="pm-sun" min="360" max="1350" value="1020" style="width:96px;accent-color:#ffd166;"></label>
+    <button class="px-btn" id="pm-filter">🎞️ FILTER: NORMAL</button>
+    <button class="px-btn" id="pm-bars">🎬 21:9 BARS</button>
+    <button class="px-btn green" id="pm-snap">📸 SNAP PNG</button>
+    <button class="px-btn primary" id="pm-exit">✕ EXIT [O]</button>
+  </div>
+
+  <!-- TOP HUD -->
+  <header id="hud">
+    <div class="hud-card stats-grid">
+      <div class="money-box">
+        <div class="money-val" id="hud-money">₱150</div>
+        <div class="goal-sub" id="hud-goal">Kulang: ₱1,500</div>
+        <div class="karma-tag" id="hud-karma">✨ Karma: 0</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-label"><span>🍚 Gutom</span><span id="val-hunger">90</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="bar-hunger" style="width:90%;background:#ff922b;"></div></div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-label"><span>⚡ Lakas</span><span id="val-energy">95</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="bar-energy" style="width:95%;background:#38d9a9;"></div></div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-label"><span>😊 Saya</span><span id="val-mood">80</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="bar-mood" style="width:80%;background:#f06595;"></div></div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-label"><span>📚 Aral</span><span id="val-study">15%</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="bar-study" style="width:15%;background:#4dabf7;"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-card clock-box">
+      <div>
+        <div class="day-text" id="hud-day">DAY 1 · LUNES</div>
+        <div class="time-text" id="hud-time">05:00 PM</div>
+      </div>
+      <div class="weather-badge" id="hud-weather">🌇 Takipsilim</div>
+      <div class="hud-btns">
+        <button class="px-btn blue" id="btn-phone" title="Smartphone OS & Trophy Medalya (P)">📱 PHONE</button>
+        <button class="px-btn green" id="btn-skills" title="Skill Trees & Hearts (K)">⭐ SKILLS</button>
+        <button class="px-btn" id="btn-ride" title="Mount/Dismount Bike (R)" style="display:none;">🚲 RIDE</button>
+        <button class="px-btn" id="btn-bag" title="Bayong / Ingredients (I)">🎒 BAG</button>
+        <button class="px-btn" id="btn-quest" title="Quests & Career (J)">📜 STORY</button>
+        <button class="px-btn" id="btn-map" title="Full-Screen GPS Map & Transit (M)">🗺️ MAP</button>
+        <button class="px-btn purple" id="btn-save" title="Save / Load (F5)">💾 SAVE</button>
+        <button class="px-btn" id="btn-cam" title="Switch Camera / First-Person POV (C / V)">🎥 CAM</button>
+        <button class="px-btn purple" id="btn-photo" title="3D Photo Mode (O)">📸</button>
+        <button class="px-btn" id="btn-gfx" title="Graphics, Quality & Audio Mixer (G)">⚙️ GFX</button>
+        <button class="px-btn primary" id="btn-wheel" title="GTA Radial Quick-Wheel (Tab)">⚡ WHEEL</button>
+        <button class="px-btn" id="btn-zen" title="Hide HUD / Zen Screenshot Mode (H)">👁️</button>
+        <button class="px-btn" id="btn-help" title="Controls Cheat-Sheet (?)">?</button>
+        <button class="px-btn purple" id="btn-menu" title="Game Menu, Restart & Creative Mode (Esc)">☰ MENU</button>
+        <button class="px-btn green" id="btn-weather-toggle" style="display:none;" title="Sandbox Weather & Typhoon">🌦️ SKY</button>
+        <button class="px-btn" id="btn-audio" title="Mute/Unmute Audio">🔊 SFX</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LOCATION, QUEST, ECONOMY & DELIVERY -->
+  <section id="quest-strip" aria-label="Current Location and Objectives">
+    <div class="loc-pill" id="loc-name">📍 Maligaya Crossing · North District</div>
+    <div class="quest-pill" id="quest-active">🎯 Bayaran ang ₱1,500 Tuition/Meralco &amp; Aral 100% bago mag-Day 7!</div>
+    <div class="econ-pill" id="econ-banner">📈 Palengke Market: Normal Prices</div>
+    <div id="delivery-banner">🛵 ACTIVE DELIVERY: ...</div>
+  </section>
+
+  <!-- DETAILED GTA-STYLE MINIMAP -->
+  <aside id="minimap-box" title="Click to open Full-Screen GPS Map (M)">
+    <canvas id="minimapCanvas" width="192" height="148"></canvas>
+    <div class="mm-footer">
+      <span id="mm-zone">NORTH &amp; LRT</span>
+      <span>🗺️ TAP MAP</span>
+    </div>
+    <div class="mm-legend">
+      <span><b style="color:#38bdf8;">━</b>LRT</span>
+      <span><b style="color:#ffd166;">■</b>Home/Biz</span>
+      <span><b style="color:#4dabf7;">■</b>Campus</span>
+      <span><b style="color:#38d9a9;">■</b>Civic</span>
+    </div>
+  </aside>
+
+  <!-- CINEMATIC COMMUTER RIDE BANNER -->
+  <div id="commute-banner">
+    <div class="px-font" style="font-size:11px;color:#ffd166;" id="commute-title">🚌 "BAYAD PO, MAKIKISUYO!"</div>
+    <div style="font-size:19px;color:#e9ecef;" id="commute-sub">Papunta sa destinasyon...</div>
+    <button class="px-btn primary" id="btn-skip-commute">⏭️ PARA NA PO! (SKIP)</button>
+  </div>
+
+  <button class="px-btn primary" id="zen-restore-btn" title="Restore HUD (H)">👁️ SHOW HUD [H]</button>
+
+  <div id="gps-compass">
+    <span id="gps-arrow">▲</span>
+    <span id="gps-label">GPS: Plaza Maligaya</span>
+    <span id="gps-dist">0m</span>
+    <button class="px-btn" id="gps-clear" style="padding:2px 6px;font-size:12px;">✕</button>
+  </div>
+
+  <div id="msg-popups"></div>
+  <div id="toast-box"></div>
+  <div id="interact-hint">Press [F] or Tap to Interact</div>
+
+  <!-- GTA-STYLE RADIAL QUICK-WHEEL (TAB) -->
+  <div id="radial-overlay">
+    <div id="radial-wheel">
+      <button class="radial-center" id="rad-close">⚡ QUICK<br>WHEEL<br><span style="color:#94a3b8;font-size:7px;">[TAB]</span></button>
+      <button class="radial-btn" data-rad="phone"  style="transform: translate(0px, -116px);"><span class="radial-ico">📱</span><span class="radial-txt">Phone</span></button>
+      <button class="radial-btn" data-rad="map"    style="transform: translate(82px, -82px);"><span class="radial-ico">🗺️</span><span class="radial-txt">Full Map</span></button>
+      <button class="radial-btn" data-rad="ride"   style="transform: translate(116px, 0px);"><span class="radial-ico">🚲</span><span class="radial-txt">Ride</span></button>
+      <button class="radial-btn" data-rad="bag"    style="transform: translate(82px, 82px);"><span class="radial-ico">🎒</span><span class="radial-txt">Bag</span></button>
+      <button class="radial-btn" data-rad="skills" style="transform: translate(0px, 116px);"><span class="radial-ico">⭐</span><span class="radial-txt">Skills</span></button>
+      <button class="radial-btn" data-rad="photo"  style="transform: translate(-82px, 82px);"><span class="radial-ico">📸</span><span class="radial-txt">Photo</span></button>
+      <button class="radial-btn" data-rad="gfx"    style="transform: translate(-116px, 0px);"><span class="radial-ico">⚙️</span><span class="radial-txt">GFX</span></button>
+      <button class="radial-btn" data-rad="menu"   style="transform: translate(-82px, -82px);"><span class="radial-ico">☰</span><span class="radial-txt">Menu</span></button>
+    </div>
+  </div>
+
+  <!-- TOUCH / ON-SCREEN 3D CONTROLS -->
+  <div id="touch-controls">
+    <div class="dpad-grid">
+      <div></div>
+      <button class="ctrl-btn" id="btn-up" aria-label="Move Forward">▲</button>
+      <div></div>
+      <button class="ctrl-btn" id="btn-left" aria-label="Move Left">◀</button>
+      <button class="ctrl-btn" id="btn-down" aria-label="Move Back">▼</button>
+      <button class="ctrl-btn" id="btn-right" aria-label="Move Right">▶</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btn-rot-l" title="Rotate Left (Q)" aria-label="Rotate Left">⟲</button>
+      <button class="ctrl-btn" id="btn-rot-r" title="Rotate Right (E)" aria-label="Rotate Right">⟳</button>
+      <button class="ctrl-btn jump-btn" id="btn-jump" aria-label="Jump">JMP</button>
+      <button class="ctrl-btn action-btn" id="btn-act" aria-label="Interact">ACT</button>
+    </div>
+  </div>
+
+  <!-- DIALOGUE BOX -->
+  <div id="dialogue-overlay" role="dialog" aria-live="polite">
+    <div class="dlg-header">
+      <div class="dlg-avatar" id="dlg-avatar">👩🏽</div>
+      <div>
+        <div class="dlg-speaker" id="dlg-speaker">Nanay Rosa</div>
+        <div class="dlg-role" id="dlg-role">Nanay mo</div>
+      </div>
+    </div>
+    <div class="dlg-text" id="dlg-text"></div>
+    <div class="dlg-choices" id="dlg-choices"></div>
+  </div>
+
+  <!-- GENERIC MODAL -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box" id="modal-box">
+      <div class="modal-title">
+        <span id="modal-title-text">Modal</span>
+        <button class="px-btn" id="modal-close-btn">✕ CLOSE</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- COZY TITLE SCREEN -->
+  <section id="title-screen" aria-label="Maligaya Crossing Title Screen">
+    <div class="title-card">
+      <h1 class="sr-only">Maligaya Crossing - Philippines Simulator</h1>
+      <div class="logo-stage">
+        <picture>
+          <source srcset="./assets/maligaya-crossing-logo.webp" type="image/webp">
+          <img class="title-logo-img" src="./assets/maligaya-crossing-logo.png" alt="Maligaya Crossing - Philippines Simulator Logo" width="390" height="252">
+        </picture>
+      </div>
+      <p class="title-sub">🇵🇭 Cozy 3D Barangay Life Sim · 7 Playable Maps, 13 Mini-Games &amp; Golden Takipsilim</p>
+      <div class="title-story">
+        Magpatayo ng sariling <strong>Milk Tea &amp; Siomai Business</strong>, i-renovate ang <strong>Bahay ni Nanay</strong> hanggang 2nd Floor, bumisita sa <strong>Simbahan</strong>, <strong>Perya</strong>, <strong>Makati CBD</strong> at <strong>Baguio City</strong>, maglaro ng <strong>Rhythm Videoke</strong>, <strong>3-Point Liga</strong>, <strong>Halo-Halo Rush</strong> &amp; <strong>Sipa</strong>, at mag-adopt kina <strong>Bantay</strong> at <strong>Muning</strong>!
+      </div>
+
+      <div class="setup-row">
+        <span class="setup-label">🎮 Game Mode:</span>
+        <div class="setup-btns">
+          <button class="px-btn active-opt" id="opt-mode-story">📖 7-DAY STORY</button>
+          <button class="px-btn" id="opt-mode-sandbox">🌴 SANDBOX MODE</button>
+        </div>
+      </div>
+      <div class="setup-row" id="diff-row">
+        <span class="setup-label">🔥 Difficulty:</span>
+        <div class="setup-btns">
+          <button class="px-btn" id="opt-diff-easy">🟢 RELAXED</button>
+          <button class="px-btn active-opt" id="opt-diff-normal">🟡 NORMAL</button>
+          <button class="px-btn" id="opt-diff-hard">🔴 HARDCORE</button>
+        </div>
+      </div>
+
+      <div class="key-grid">
+        <div><span class="key-tag">W A S D</span> Lakad · <span class="key-tag">Q / E</span> 360° Rotate</div>
+        <div><span class="key-tag">F / ENTER</span> Interact · <span class="key-tag">Tab</span> Quick Wheel</div>
+        <div><span class="key-tag">M</span> GPS Map · <span class="key-tag">P</span> Phone · <span class="key-tag">O</span> Photo</div>
+        <div><span class="key-tag">V / C</span> 1st-Person · <span class="key-tag">Esc</span> Menu &amp; Creative</div>
+      </div>
+
+      <div class="title-cta-row">
+        <button class="px-btn primary cta-play" id="btn-start-game">▶ SIMULAN ANG KWENTO</button>
+        <button class="px-btn green cta-play" id="btn-continue-game" style="display:none;">↻ ITULOY (SAVED)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="./dist/maligaya-crossing.bundle.js"></script>
+</body>
+</html>

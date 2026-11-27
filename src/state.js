@@ -1,0 +1,478 @@
+// =========================================================================
+// SHARED RUNTIME CONTEXT, GAME STATE & COMPLETE SAVE/LOAD PARITY (v7)
+// =========================================================================
+
+import {
+  DIFFICULTIES, MARKET_STATES, ACHIEVEMENTS, STORAGE_PREFIX
+} from './data.js';
+
+export const ctx = {
+  selectedMode: 'story',
+  selectedDiff: 'normal',
+  game: null,
+  keys: { left: false, right: false, forward: false, back: false, jump: false, rotL: false, rotR: false },
+  activeModal: null,
+  activeDialogue: null,
+  nearbyTarget: null,
+  phoneModalOpen: false,
+  radialOpen: false,
+  photoMode: false,
+  photoDist: 18,
+  photoFilterIdx: 0,
+  displayedMoney: 150,
+  lastTrackedMoney: null,
+  gpsPin: null,
+  popups: [],
+
+  // Graphics settings (serialized & restored in saves + standalone prefs!)
+  gfxSettings: {
+    preset: 'vibrant',
+    quality: 'medium', // 'low' | 'medium' | 'high'
+    fov: 50,
+    shadows: true,
+    fog: true,
+    vfx: true,
+    uiScale: 'normal',
+    cinemaGlow: true
+  },
+
+  // Wearable 3D accessories (now fully serialized & synced on load/restart!)
+  playerAccState: { shades: false, buri: false, scarf: false, sablay: false },
+
+  // Runtime hooks filled by modules
+  AudioSys: null,
+  world: null,
+  ui: {},
+  minigames: {}
+};
+
+export function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+export function formatTime(min) {
+  const t = Math.floor(min) % 1440;
+  let h = Math.floor(t / 60);
+  const m = t % 60;
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ap}`;
+}
+
+export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
+  const df = DIFFICULTIES[diff] || DIFFICULTIES.normal;
+  const isSandbox = mode === 'sandbox';
+  return {
+    started: false,
+    ended: false,
+    paused: false,
+    mode,
+    difficulty: diff,
+    creativeMode: false,
+    sceneMode: 'town',
+    savedTownPos: { x: -64, z: -16.2 },
+    dailyIncome: 0,
+    dailyExpense: 0,
+    dailyStudyStart: isSandbox ? 50 : 15,
+    dailyKarmaStart: 0,
+    day: 1,
+    timeMin: 17 * 60, // Every new game starts at 5:00 PM Golden Takipsilim Sunset!
+    money: isSandbox ? 5000 : df.startMoney,
+    bankSavings: 0,
+    loanDebt: 0,
+    billsPaid: 0,
+    billsTarget: df.billsTarget,
+    hunger: 90,
+    energy: 95,
+    mood: 80,
+    study: isSandbox ? 50 : 15,
+    karma: 0,
+    kalakal: 0,
+    weather: 'sunny', // sunny | rain | brownout | typhoon
+    market: MARKET_STATES[0],
+    xp: 0,
+    skillPoints: isSandbox ? 5 : 1,
+    skills: { talino: 0, diskarte: 0, karisma: 0, tibay: 0 },
+    hearts: { nanay: 2, bea: 1, kuyaboy: 0, alingnena: 0 },
+    career: null,
+    achievements: {},
+    business: { level: 0, pendingProfit: 0, stock: 0, staffHired: false },
+    petAdopted: false,
+    bantayUpgraded: false,
+    catAdopted: false,
+    bikeTuned: false,
+    muning: { x: -42, z: 68 },
+    dailyQuests: { sipa: false, carwash: false, halohalo: false, claimed: {} },
+    garden: { planted: true, ready: true },
+    condoOwned: false,
+    berMonths: false,
+    homeReno: { bed: false, aircon: false, pc: false, tv: false, secondFloor: false },
+    townProj: { solar: false, garden: false, court: false },
+    rides: { bmx: isSandbox, ebike: false },
+    riding: null,
+    delivery: null,
+    deliveryCooldown: 0,
+    commuting: null,
+    gcMessages: [
+      { who: '👩🏽 Nanay Rosa', txt: 'Jun-Jun, may raw ingredients sa Palengke — pwede kang magluto nang libre sa kusina natin!' },
+      { who: '🏛️ Kapitan Tiago', txt: 'Bukas ang Fiesta 3-Point Liga sa Basketball Court at may business lot for rent sa Plaza!' }
+    ],
+    inventory: { pandesal: 1, kopiko: 1, raw_rice: 1, raw_egg: 1 },
+    gear: { payong: false, reviewer: false, scicalc: false, minifan: false, tsinelas: false, powerbank: false },
+    ownedOutfits: { polo: true },
+    outfit: 'polo',
+    camMode: 0,
+    camAngle: 0,
+    flags: {
+      dayIntroShown: 0,
+      stipendClaimed: false,
+      nanayCured: false,
+      beaNotesGot: false,
+      barangayErrandDay: 0,
+      clinicVolDay: 0,
+      churchPrayDay: 0,
+      haircutDay: 0,
+      floodRescueDay: 0,
+      kodigoBought: false,
+      caughtCheating: false,
+      examTaken: false,
+      examScore: 0,
+      dogPettedDay: 0,
+      endlessMode: isSandbox,
+      chatDay: {}
+    },
+    player: { x: -64, y: 0, z: -16.2, vx: 0, vy: 0, vz: 0, yaw: 0, onGround: true, walkPhase: 0 },
+    taho: { x: -24, z: -16.0, dir: 1, yellTimer: 0 },
+    aspin: { x: 4, z: 6, dir: 1 },
+    tanod: { x: -12, z: 4, dir: 1 },
+    collectibles: [],
+    lightningAlpha: 0
+  };
+}
+
+export function resetPlayerAccessories() {
+  ctx.playerAccState.shades = false;
+  ctx.playerAccState.buri = false;
+  ctx.playerAccState.scarf = false;
+  ctx.playerAccState.sablay = false;
+  if (ctx.world && ctx.world.syncPlayerAccessories) ctx.world.syncPlayerAccessories();
+}
+
+export function priceWithMods(base, cat = 'std') {
+  const g = ctx.game;
+  const df = DIFFICULTIES[g.difficulty] || DIFFICULTIES.normal;
+  let p = base * df.priceMult;
+  if (cat === 'raw') p *= g.market.rawMult;
+  if (cat === 'mall') p *= g.market.mallMult;
+  if (g.karma >= 5) p *= 0.9;
+  else if (g.karma <= -3) p *= 1.15;
+  p *= (1 - g.skills.karisma * 0.06);
+  return Math.max(5, Math.round(p));
+}
+
+export function workPayBonus(base, isTech = false, isCivic = false) {
+  const g = ctx.game;
+  let m = 1 + g.skills.diskarte * 0.15;
+  if (isTech && g.career === 'tech') m += 0.4;
+  if (isCivic && g.career === 'councilor') m += 0.4;
+  if (g.outfit === 'barong' && isCivic) base += 30;
+  return Math.round(base * m);
+}
+
+export function studyGainBonus(base) {
+  const g = ctx.game;
+  let gain = base * (1 + g.skills.talino * 0.15 + (g.career === 'law' ? 0.35 : 0));
+  if (g.gear.reviewer) gain *= 1.3;
+  if (g.gear.scicalc) gain *= 1.2;
+  return Math.round(gain);
+}
+
+export function unlockAch(id) {
+  const g = ctx.game;
+  if (g.achievements[id]) return;
+  g.achievements[id] = true;
+  const a = ACHIEVEMENTS.find(x => x.id === id);
+  if (a) {
+    if (ctx.AudioSys) ctx.AudioSys.sfxGood();
+    if (ctx.ui.addToast) ctx.ui.addToast(`🏆 MEDALYA UNLOCKED: ${a.icon} ${a.name}!`, 'gold');
+    if (ctx.world && ctx.world.syncBahayRenoMeshes) ctx.world.syncBahayRenoMeshes();
+  }
+}
+
+export function gainXP(amount) {
+  const g = ctx.game;
+  g.xp += amount;
+  while (g.xp >= 100) {
+    g.xp -= 100;
+    g.skillPoints++;
+    if (ctx.AudioSys) ctx.AudioSys.sfxGood();
+    if (ctx.ui.addToast) ctx.ui.addToast('⭐ LEVEL UP! +1 Skill Point [K]!', 'gold');
+  }
+}
+
+export function addHeart(npcKey, npcName) {
+  const g = ctx.game;
+  const k = npcKey + '_' + g.day;
+  if (g.flags.chatDay[k]) return;
+  g.flags.chatDay[k] = true;
+  g.hearts[npcKey] = Math.min(5, (g.hearts[npcKey] || 0) + (g.skills.karisma >= 2 ? 2 : 1));
+  if (ctx.ui.addPopup3D) ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `❤️ ${npcName} (${g.hearts[npcKey]}/5)`, '#f06595');
+}
+
+export function serializeState() {
+  const g = ctx.game;
+  return {
+    v: 7,
+    savedAt: new Date().toLocaleString(),
+    mode: g.mode,
+    difficulty: g.difficulty,
+    creativeMode: !!g.creativeMode,
+    sceneMode: g.sceneMode,
+    savedTownPos: { x: g.savedTownPos.x, z: g.savedTownPos.z },
+    dailyIncome: g.dailyIncome || 0,
+    dailyExpense: g.dailyExpense || 0,
+    dailyStudyStart: g.dailyStudyStart ?? g.study,
+    dailyKarmaStart: g.dailyKarmaStart ?? g.karma,
+    day: g.day,
+    timeMin: Math.floor(g.timeMin),
+    money: g.money,
+    bankSavings: g.bankSavings,
+    loanDebt: g.loanDebt,
+    billsPaid: g.billsPaid,
+    billsTarget: g.billsTarget,
+    hunger: Math.round(g.hunger),
+    energy: Math.round(g.energy),
+    mood: Math.round(g.mood),
+    study: Math.round(g.study),
+    karma: g.karma,
+    kalakal: g.kalakal,
+    weather: g.weather,
+    market: g.market,
+    xp: g.xp,
+    skillPoints: g.skillPoints,
+    skills: { ...g.skills },
+    hearts: { ...g.hearts },
+    career: g.career,
+    achievements: { ...g.achievements },
+    business: { ...g.business },
+    petAdopted: !!g.petAdopted,
+    bantayUpgraded: !!g.bantayUpgraded,
+    catAdopted: !!g.catAdopted,
+    bikeTuned: !!g.bikeTuned,
+    muning: g.muning ? { x: g.muning.x, z: g.muning.z } : { x: -42, z: 68 },
+    dailyQuests: {
+      sipa: !!(g.dailyQuests && g.dailyQuests.sipa),
+      carwash: !!(g.dailyQuests && g.dailyQuests.carwash),
+      halohalo: !!(g.dailyQuests && g.dailyQuests.halohalo),
+      claimed: { ...(g.dailyQuests && g.dailyQuests.claimed ? g.dailyQuests.claimed : {}) }
+    },
+    garden: { ...g.garden },
+    condoOwned: !!g.condoOwned,
+    berMonths: !!g.berMonths,
+    homeReno: { ...g.homeReno },
+    townProj: { ...g.townProj },
+    rides: { ...g.rides },
+    riding: g.riding,
+    deliveryCooldown: Math.max(0, Math.round(g.deliveryCooldown || 0)),
+    gcMessages: (g.gcMessages || []).slice(0, 30),
+    inventory: { ...g.inventory },
+    gear: { ...g.gear },
+    ownedOutfits: { ...g.ownedOutfits },
+    outfit: g.outfit,
+    camMode: g.camMode || 0,
+    camAngle: g.camAngle || 0,
+    flags: { ...g.flags, chatDay: { ...(g.flags.chatDay || {}) } },
+    px: g.player.x,
+    pz: g.player.z,
+    playerAccState: { ...ctx.playerAccState },
+    gfxSettings: { ...ctx.gfxSettings },
+    audioSettings: ctx.AudioSys ? {
+      enabled: !!ctx.AudioSys.enabled,
+      musicVol: ctx.AudioSys.musicVol,
+      sfxVol: ctx.AudioSys.sfxVol,
+      trackMode: ctx.AudioSys.trackMode
+    } : null
+  };
+}
+
+export function applyLoadedState(d) {
+  const g = defaultState(d.mode || 'story', d.difficulty || 'normal');
+  const loadedMarket = (d.market && d.market.id)
+    ? (MARKET_STATES.find(m => m.id === d.market.id) || d.market)
+    : MARKET_STATES[0];
+
+  Object.assign(g, {
+    creativeMode: !!d.creativeMode,
+    sceneMode: d.sceneMode || 'town',
+    savedTownPos: d.savedTownPos ? { x: d.savedTownPos.x ?? -64, z: d.savedTownPos.z ?? -16.2 } : { x: -64, z: -16.2 },
+    dailyIncome: d.dailyIncome || 0,
+    dailyExpense: d.dailyExpense || 0,
+    dailyStudyStart: d.dailyStudyStart ?? (d.study ?? 15),
+    dailyKarmaStart: d.dailyKarmaStart ?? (d.karma || 0),
+    day: d.day || 1,
+    timeMin: d.timeMin ?? (17 * 60),
+    money: d.money ?? 150,
+    bankSavings: d.bankSavings || 0,
+    loanDebt: d.loanDebt || 0,
+    billsPaid: d.billsPaid || 0,
+    billsTarget: d.billsTarget || 1500,
+    hunger: d.hunger ?? 85,
+    energy: d.energy ?? 90,
+    mood: d.mood ?? 75,
+    study: d.study ?? 15,
+    karma: d.karma || 0,
+    kalakal: d.kalakal || 0,
+    weather: d.weather || 'sunny',
+    market: loadedMarket,
+    xp: d.xp || 0,
+    skillPoints: d.skillPoints || 0,
+    skills: { ...g.skills, ...(d.skills || {}) },
+    hearts: { ...g.hearts, ...(d.hearts || {}) },
+    career: d.career || null,
+    achievements: { ...(d.achievements || {}) },
+    business: { ...g.business, ...(d.business || {}) },
+    petAdopted: !!d.petAdopted,
+    bantayUpgraded: !!d.bantayUpgraded,
+    catAdopted: !!d.catAdopted,
+    bikeTuned: !!d.bikeTuned,
+    muning: d.muning ? { x: d.muning.x ?? -42, z: d.muning.z ?? 68 } : { x: -42, z: 68 },
+    dailyQuests: {
+      sipa: !!(d.dailyQuests && d.dailyQuests.sipa),
+      carwash: !!(d.dailyQuests && d.dailyQuests.carwash),
+      halohalo: !!(d.dailyQuests && d.dailyQuests.halohalo),
+      claimed: { ...(d.dailyQuests && d.dailyQuests.claimed ? d.dailyQuests.claimed : {}) }
+    },
+    garden: { ...g.garden, ...(d.garden || {}) },
+    condoOwned: !!d.condoOwned,
+    berMonths: !!d.berMonths,
+    homeReno: { ...g.homeReno, ...(d.homeReno || {}) },
+    townProj: { ...g.townProj, ...(d.townProj || {}) },
+    rides: { ...g.rides, ...(d.rides || {}) },
+    riding: d.riding || null,
+    deliveryCooldown: d.deliveryCooldown || 0,
+    gcMessages: Array.isArray(d.gcMessages) ? d.gcMessages : g.gcMessages,
+    inventory: { ...(d.inventory || {}) },
+    gear: { ...g.gear, ...(d.gear || {}) },
+    ownedOutfits: { polo: true, ...(d.ownedOutfits || {}) },
+    outfit: d.outfit || 'polo',
+    camMode: typeof d.camMode === 'number' ? d.camMode : 0,
+    camAngle: typeof d.camAngle === 'number' ? d.camAngle : 0,
+    flags: { ...g.flags, ...(d.flags || {}), chatDay: { ...((d.flags && d.flags.chatDay) || {}) } }
+  });
+
+  g.player.x = d.px ?? -64;
+  g.player.z = d.pz ?? -16.2;
+  g.player.y = 0;
+
+  ctx.game = g;
+  ctx.displayedMoney = g.money;
+  ctx.lastTrackedMoney = g.money;
+
+  // Restore wearable 3D accessories
+  const acc = d.playerAccState || {};
+  ctx.playerAccState.shades = !!acc.shades;
+  ctx.playerAccState.buri = !!acc.buri;
+  ctx.playerAccState.scarf = !!acc.scarf;
+  ctx.playerAccState.sablay = !!acc.sablay;
+
+  // Restore graphics settings if present
+  if (d.gfxSettings && typeof d.gfxSettings === 'object') {
+    Object.assign(ctx.gfxSettings, d.gfxSettings);
+  }
+
+  // Restore audio settings if present
+  if (d.audioSettings && ctx.AudioSys) {
+    if (typeof d.audioSettings.enabled === 'boolean') ctx.AudioSys.enabled = d.audioSettings.enabled;
+    if (typeof d.audioSettings.musicVol === 'number') ctx.AudioSys.musicVol = clamp(d.audioSettings.musicVol, 0, 1);
+    if (typeof d.audioSettings.sfxVol === 'number') ctx.AudioSys.sfxVol = clamp(d.audioSettings.sfxVol, 0, 1);
+    if (d.audioSettings.trackMode) ctx.AudioSys.trackMode = d.audioSettings.trackMode;
+    ctx.AudioSys.syncButton();
+  }
+
+  if (ctx.world) {
+    ctx.world.syncSceneMode();
+    ctx.world.syncRideMesh();
+    ctx.world.syncBahayRenoMeshes();
+    ctx.world.syncTownUpgrades();
+    ctx.world.applyPlayerOutfit();
+    ctx.world.syncPlayerAccessories();
+  }
+  if (ctx.ui.applyGfxSettings) ctx.ui.applyGfxSettings();
+}
+
+export function encodeSaveCode(obj) {
+  const json = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+export function decodeSaveCode(code) {
+  const bin = atob(code.trim());
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const json = new TextDecoder().decode(bytes);
+  return JSON.parse(json);
+}
+
+export function saveToSlot(sk = 'auto') {
+  try {
+    localStorage.setItem(STORAGE_PREFIX + sk, JSON.stringify(serializeState()));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function loadFromSlot(sk = 'auto') {
+  try {
+    const r = localStorage.getItem(STORAGE_PREFIX + sk);
+    if (!r) return false;
+    applyLoadedState(JSON.parse(r));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function getSlotMeta(sk) {
+  try {
+    const r = localStorage.getItem(STORAGE_PREFIX + sk);
+    return r ? JSON.parse(r) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function saveGame() {
+  return saveToSlot('auto');
+}
+
+export function saveGfxPrefs() {
+  try {
+    localStorage.setItem(STORAGE_PREFIX + 'prefs', JSON.stringify({
+      gfxSettings: ctx.gfxSettings,
+      audio: ctx.AudioSys ? {
+        musicVol: ctx.AudioSys.musicVol,
+        sfxVol: ctx.AudioSys.sfxVol,
+        enabled: ctx.AudioSys.enabled
+      } : null
+    }));
+  } catch (e) {}
+}
+
+export function loadGfxPrefs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + 'prefs');
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (p.gfxSettings) Object.assign(ctx.gfxSettings, p.gfxSettings);
+    if (p.audio && ctx.AudioSys) {
+      if (typeof p.audio.musicVol === 'number') ctx.AudioSys.musicVol = clamp(p.audio.musicVol, 0, 1);
+      if (typeof p.audio.sfxVol === 'number') ctx.AudioSys.sfxVol = clamp(p.audio.sfxVol, 0, 1);
+      if (typeof p.audio.enabled === 'boolean') ctx.AudioSys.enabled = p.audio.enabled;
+      ctx.AudioSys.syncButton();
+    }
+  } catch (e) {}
+}
