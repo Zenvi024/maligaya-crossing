@@ -46,7 +46,12 @@ export const CROPS = {
   sili:     { id: 'sili',     name: 'Siling Labuyo', icon: '🌶️', seedPrice: 30, sellPrice: 98,  growDays: 2, color: 0x166534, fruitColor: 0xdc2626, desc: 'Fiery 2-day chili peppers — high Palengke price!' },
   ampalaya: { id: 'ampalaya', name: 'Ampalaya',      icon: '🥒', seedPrice: 32, sellPrice: 105, growDays: 3, color: 0x14532d, fruitColor: 0x4d7c0f, desc: '3-day healthy bitter gourd.' },
   kalabasa: { id: 'kalabasa', name: 'Kalabasa',      icon: '🎃', seedPrice: 40, sellPrice: 145, growDays: 3, color: 0x15803d, fruitColor: 0xf97316, desc: 'Giant 3-day golden squash! Bagsakan favorite!' },
-  ube:      { id: 'ube',      name: 'Baguio Ube',    icon: '🍠', seedPrice: 55, sellPrice: 210, growDays: 3, color: 0x166534, fruitColor: 0x7e22ce, desc: 'Premium 3-day purple yam — Lola Caring pays top ₱!' }
+  ube:      { id: 'ube',      name: 'Baguio Ube',    icon: '🍠', seedPrice: 55, sellPrice: 210, growDays: 3, color: 0x166534, fruitColor: 0x7e22ce, desc: 'Premium 3-day purple yam — Lola Caring pays top ₱!' },
+  // Endgame Mythic Greenhouse Crops (require Bamboo Shade Greenhouse!)
+  benguet_berry:  { id: 'benguet_berry',  name: 'Benguet Strawberry', icon: '🍓', seedPrice: 95,  sellPrice: 360, growDays: 3, mythic: true, color: 0x15803d, fruitColor: 0xf43f5e, desc: '✨ MYTHIC! La Trinidad jewel — sells ₱360!' },
+  queen_pine:     { id: 'queen_pine',     name: 'Queen Pineapple',    icon: '🍍', seedPrice: 110, sellPrice: 420, growDays: 3, mythic: true, color: 0x166534, fruitColor: 0xfacc15, desc: '✨ MYTHIC! Camarines Norte golden crown!' },
+  giant_kalabasa: { id: 'giant_kalabasa', name: 'Giant Gold Kalabasa',icon: '👑', seedPrice: 130, sellPrice: 510, growDays: 4, mythic: true, color: 0x14532d, fruitColor: 0xf59e0b, desc: '✨ MYTHIC! Champion heirloom squash — ₱510!' },
+  golden_mangga:  { id: 'golden_mangga',  name: 'Guimaras Gold Melon',icon: '🌟', seedPrice: 150, sellPrice: 620, growDays: 4, mythic: true, color: 0x15803d, fruitColor: 0xfde047, desc: '✨ MYTHIC! Radiant golden Philippine melon — ₱620!' }
 };
 
 export const FRUIT_TREES = {
@@ -66,12 +71,16 @@ export const LIVESTOCK_TYPES = {
 };
 
 export const ARTISAN_RECIPES = [
-  { id: 'art_salted_egg', name: '🧂 Itlog na Maalat (Salted Egg)', icon: '🥚', req: { duck_egg: 1 },           outId: 'salted_egg',       sellPrice: 135, desc: 'Cure 1 Duck Egg in red brine -> sells for ₱135!' },
-  { id: 'art_atchara',    name: '🫙 Jar of Pinoy Atchara',         icon: '🫙', req: { tree_papaya: 1 },        outId: 'atchara_jar',      sellPrice: 165, desc: 'Pickle 1 Backyard Papaya -> sells for ₱165!' },
-  { id: 'art_calamansi',  name: '🍋 Bottled Calamansi Cooler',     icon: '🧃', req: { tree_calamansi: 1 },     outId: 'calamansi_bottle', sellPrice: 120, desc: 'Press 1 Calamansi harvest -> sells for ₱120 (or drink +45 Lakas)!' },
-  { id: 'art_bananacue',  name: '🍢 Caramelized Banana Cue',       icon: '🍢', req: { tree_saging: 1 },        outId: 'bananacue_pack',   sellPrice: 140, desc: 'Glaze 1 Saba Banana -> sells for ₱140 (or eat +55 Gutom)!' },
-  { id: 'art_ubehalaya',  name: '🟣 Special Ube Halaya Jar',       icon: '🟣', req: { crop_ube: 1 },           outId: 'ube_halaya',       sellPrice: 360, desc: 'Slow-cook 1 Baguio Ube -> luxury ₱360 delicacy!' },
-  { id: 'art_compost',    name: '🌱 Organic Super Fertilizer (×3)',icon: '🌱', req: { raw_veg: 1 },            outId: 'fertilizer',       sellPrice: 25,  qty: 3, desc: 'Turn 1 Gulay into 3 Organic Fertilizers for Star-Quality crops!' }
+  { id: 'art_salted_egg', name: '🧂 Itlog na Maalat (Salted Egg)', icon: '🥚', req: { duck_egg: 1 },            outId: 'salted_egg',       sellPrice: 135, desc: 'Cure 1 Duck Egg in red brine -> sells for ₱135!' },
+  { id: 'art_atchara',    name: '🫙 Jar of Pinoy Atchara',         icon: '🫙', req: { tree_papaya: 1 },         outId: 'atchara_jar',      sellPrice: 165, desc: 'Pickle 1 Backyard Papaya -> sells for ₱165!' },
+  { id: 'art_calamansi',  name: '🍋 Bottled Calamansi Cooler',     icon: '🧃', req: { tree_calamansi: 1 },      outId: 'calamansi_bottle', sellPrice: 120, desc: 'Press 1 Calamansi harvest -> sells for ₱120 (or drink +45 Lakas)!' },
+  { id: 'art_bananacue',  name: '🍢 Caramelized Banana Cue',       icon: '🍢', req: { tree_saging: 1 },         outId: 'bananacue_pack',   sellPrice: 140, desc: 'Glaze 1 Saba Banana -> sells for ₱140 (or eat +55 Gutom)!' },
+  { id: 'art_ubehalaya',  name: '🟣 Special Ube Halaya Jar',       icon: '🟣', req: { crop_ube: 1 },            outId: 'ube_halaya',       sellPrice: 360, desc: 'Slow-cook 1 Baguio Ube -> luxury ₱360 delicacy!' },
+  { id: 'art_compost',    name: '🌱 Organic Super Fertilizer (×3)',icon: '🌱', req: { raw_veg: 1 },             outId: 'fertilizer',       sellPrice: 25,  qty: 3, desc: 'Turn 1 Gulay into 3 Organic Fertilizers for Star-Quality crops!' },
+  // Endgame Aging Barrel Artisan Goods
+  { id: 'art_keso',       name: '🧀 Aged Laguna Kesong Puti',      icon: '🧀', req: { carabao_milk: 1 },        outId: 'kesong_puti',      sellPrice: 440, desc: 'Barrel-age 1 Carabao Milk -> gourmet ₱440 white cheese!' },
+  { id: 'art_bagoong',    name: '🫙 Gourmet Sauteed Bagoong',      icon: '🫙', req: { crop_sili: 1, fish_biya: 1 }, outId: 'aged_bagoong', sellPrice: 390, desc: 'Ferment 1 Sili + 1 Creek Biya -> luxury ₱390 jar!' },
+  { id: 'art_suka',       name: '🍾 Artisanal Sukang Iloko',       icon: '🍾', req: { tree_buko: 1, crop_sili: 1 }, outId: 'sukang_iloko', sellPrice: 420, desc: 'Barrel-age 1 Buko + 1 Sili -> prized ₱420 spiced vinegar!' }
 ];
 
 export const YARD_DECOR_ITEMS = [
@@ -84,6 +93,57 @@ export const YARD_DECOR_ITEMS = [
   { id: 'birdhouse',     name: '🐦 Painted Maya Birdhouse Post', price: 110, icon: '🐦', desc: 'Invites cheerful neighborhood maya birds to your garden!' },
   { id: 'fairy_lights',  name: '✨ Fiesta Garden Fairy Lights',  price: 280, icon: '✨', desc: 'Crisscrossing warm string lights across your entire farm!' }
 ];
+
+// 6 Placeable 3D Interior Furniture Sets inside Bahay ni Nanay #14!
+export const HOME_DECOR_ITEMS = [
+  { id: 'capiz_chandy', name: '🏮 Capiz Shell Chandelier',    price: 380, icon: '🏮', desc: 'Warm glowing heritage chandelier hanging above your dining room!' },
+  { id: 'home_aqua',    name: '🐠 Sala Tropical Aquarium',    price: 520, icon: '🐠', desc: 'Illuminated 3D glass fish tank inside Bahay ni Nanay!' },
+  { id: 'home_arcade',  name: '🕹️ Retro Arcade Cabinet',      price: 680, icon: '🕹️', desc: 'Classic pixel cabinet in your living room! +10 morning Saya!' },
+  { id: 'banig_rug',    name: '🧶 Handwoven Samar Banig Rug', price: 240, icon: '🧶', desc: 'Colorful woven Filipino floor mat brightening your sala!' },
+  { id: 'indoor_palms', name: '🪴 Potted Monstera & Palms',   price: 290, icon: '🪴', desc: 'Lush tropical indoor greenery in all 4 corners of Bahay!' },
+  { id: 'home_videoke', name: '🎤 Home Platinum Videoke Set', price: 750, icon: '🎤', desc: 'Sing FREE Rhythm Videoke right inside Bahay ni Nanay!' }
+];
+
+// 6 Diggable Pinoy Heritage Artifacts & Fossils (Animal Crossing Shovel Dig Spots!)
+export const HERITAGE_ARTIFACTS = [
+  { id: 'galleon_coin',     name: 'Spanish Galleon Coin',     icon: '🪙', price: 210, rarity: 'Uncommon',  color: 0xfacc15, desc: '17th-century Manila-Acapulco silver coin unearthed in Maligaya!' },
+  { id: 'banga_pot',        name: 'Antique Clay Banga',       icon: '🏺', price: 185, rarity: 'Common',    color: 0xc2410c, desc: 'Pre-colonial earthenware water jar preserved beneath the soil.' },
+  { id: 'stegodon_tusk',    name: 'Prehistoric Stegodon Tusk',icon: '🦴', price: 420, rarity: 'Legendary', color: 0xf8fafc, desc: 'Ice-Age Philippine dwarf elephant fossil — Museum crown jewel!' },
+  { id: 'golden_agimat',    name: 'Golden Agimat Medallion',  icon: '✨', price: 340, rarity: 'Rare',      color: 0xf59e0b, desc: 'Intricate antique brass talisman engraved with Baybayin script!' },
+  { id: 'capiz_reliquary',  name: 'Mother-of-Pearl Reliquary',icon: '🐚', price: 265, rarity: 'Uncommon',  color: 0xe0f2fe, desc: 'Lustrous heirloom shell craft from old Luzon artisans.' },
+  { id: 'cordillera_weave', name: 'Cordillera Heirloom Loom', icon: '🧶', price: 310, rarity: 'Rare',      color: 0xdc2626, desc: 'Vibrant mountain weaving treasured across Baguio & Benguet!' }
+];
+
+// 5 Visible 3D Town Master Plan Mega-Projects (Unlocked after Barangay Election Victory!)
+export const MASTER_PLAN_PROJECTS = [
+  { id: 'fiesta_stage', name: '🎤 Barangay Fiesta Concert Stage', price: 1800, desc: 'Builds an illuminated 3D OPM stage in Plaza Maligaya! (+8 Karma)' },
+  { id: 'food_park',    name: '🏮 Maligaya Night Food Park',      price: 2100, desc: 'Adds a string-lit streetfood gazebo court beside Plaza! (+8 Karma)' },
+  { id: 'cobble_plaza', name: '🌺 Heritage Cobblestone Plaza',    price: 1600, desc: 'Upgrades Plaza aprons with ornate floral urns & benches! (+6 Karma)' },
+  { id: 'ejeep_fleet',  name: '⚡ Modern Solar E-Jeepney Fleet',  price: 2400, desc: 'Upgrades passing jeepneys into sleek solar-roofed E-Jeeps! (+10 Karma)' },
+  { id: 'golden_arch',  name: '🏛️ Golden Maligaya Welcome Arches',price: 2200, desc: 'Transforms both town welcome arches into gleaming gold! (+8 Karma)' }
+];
+
+export const VEHICLE_COLORS = [
+  { id: 'chrome', name: 'Stainless Chrome', hex: 0xdbeafe },
+  { id: 'red',    name: 'Fiesta Red',       hex: 0xdc2626 },
+  { id: 'emerald',name: 'Cordillera Green', hex: 0x15803d },
+  { id: 'royal',  name: 'Manila Royal Blue',hex: 0x1d4ed8 },
+  { id: 'gold',   name: 'Golden Sunset',    hex: 0xeab308 }
+];
+
+export const PET_ACCESSORIES = [
+  { id: 'bandana',   name: '🔴 Fiesta Red Bandana', price: 120, desc: 'Stylish Pinoy fiesta neckerchief for Bantay & Muning!' },
+  { id: 'mini_buri', name: '👒 Tiny Buri Sun Hat',  price: 180, desc: 'Adorable miniature farmer hat for your pets!' },
+  { id: 'gold_bow',  name: '🎀 Golden Bowtie',      price: 220, desc: 'Fancy Sunday mass & Handaan bowtie!' }
+];
+
+export function getActiveFestival(day, berMonths) {
+  if (berMonths || day % 10 === 0) return { id: 'pasko', name: '🎄 Pasko & Media Noche Fireworks!', icon: '🎄', color: '#facc15' };
+  if (day % 7 === 0) return { id: 'bagsakan', name: '🏆 Sunday Barangay Bagsakan Contest!', icon: '🏆', color: '#4ade80' };
+  if (day % 10 === 3) return { id: 'panagbenga', name: '🌸 Panagbenga Flower Petal Parade!', icon: '🌸', color: '#f472b6' };
+  if (day % 10 === 6) return { id: 'lanterns', name: '🏮 Flores de Mayo Sky-Lantern Night!', icon: '🏮', color: '#fb923c' };
+  return null;
+}
 
 export const FISH_SPECIES = [
   { id: 'tilapia',    name: 'Tilapia',        icon: '🐟', price: 55,  rarity: 'Common',    weight: 34, color: 0x94a3b8, desc: 'Classic freshwater favorite in Maligaya Creek!' },
@@ -127,6 +187,8 @@ export const ITEMS = {
   vitamins:        { id: 'vitamins',        name: 'Enervon-Style Vitamins',     price: 35,  type: 'food', hunger: 10, energy: 45, mood: 15, icon: '💊', desc: '+45 Lakas, +15 Saya' },
   biogesic:        { id: 'biogesic',        name: 'Gamot / Biogesic Pack',      price: 30,  type: 'quest', icon: '🩺', desc: 'Para sa lagnat ni Nanay Rosa (Day 5 Quest!)' },
   strawberry:      { id: 'strawberry',      name: 'Baguio Strawberry Jam',      price: 120, type: 'food', hunger: 45, energy: 25, mood: 38, icon: '🍓', desc: 'Baguio Pasalubong! +45 Gutom, +38 Saya!' },
+  straw_taho:      { id: 'straw_taho',      name: 'Hot Baguio Strawberry Taho', price: 45,  type: 'food', hunger: 36, energy: 35, mood: 40, icon: '🍓', desc: 'Iconic warm strawberry taho on Session Road!' },
+  lengua:          { id: 'lengua',          name: 'Good Shepherd Lengua de Gato', price: 140, type: 'food', hunger: 38, energy: 30, mood: 45, icon: '🍪', desc: 'Famous Baguio butter cookies! Great NPC gift!' },
   bibingka:        { id: 'bibingka',        name: 'Special Bibingka w/ Kesong Puti', price: 40, type: 'food', hunger: 48, energy: 22, mood: 28, icon: '🥞', desc: '+48 Gutom, +22 Lakas, +28 Saya!' },
   // New Cozy Shop Foods & Gifts
   putobumbong:     { id: 'putobumbong',     name: 'Puto Bumbong w/ Niyog',      price: 38,  type: 'food', hunger: 40, energy: 20, mood: 30, icon: '🟣', desc: '+40 Gutom, +30 Saya — Lola Caring specialty!' },
@@ -155,11 +217,14 @@ export const ITEMS = {
   calamansi_bottle:{ id: 'calamansi_bottle',name: 'Bottled Calamansi Cooler',   price: 120, type: 'food', hunger: 16, energy: 45, mood: 26, icon: '🧃', desc: 'Artisan citrus juice! Ship for ₱120 or drink (+45 Lakas).' },
   bananacue_pack:  { id: 'bananacue_pack',  name: 'Caramelized Banana Cue',     price: 140, type: 'food', hunger: 55, energy: 30, mood: 28, icon: '🍢', desc: 'Artisan saba treat! Ship for ₱140 or eat (+55 Gutom).' },
   ube_halaya:      { id: 'ube_halaya',      name: 'Special Ube Halaya Jar',     price: 360, type: 'food', hunger: 62, energy: 35, mood: 45, icon: '🟣', desc: 'Luxury farm artisan delicacy! Ship for ₱360!' },
-  // Farm Harvest Produce (auto-used in Kitchen, Shipping Bin, & Requests)
+  kesong_puti:     { id: 'kesong_puti',     name: 'Aged Laguna Kesong Puti',    price: 440, type: 'food', hunger: 55, energy: 40, mood: 42, icon: '🧀', desc: 'Endgame barrel-aged carabao cheese! Ship for ₱440!' },
+  aged_bagoong:    { id: 'aged_bagoong',    name: 'Gourmet Sauteed Bagoong',    price: 390, type: 'food', hunger: 40, energy: 30, mood: 35, icon: '🫙', desc: 'Barrel-fermented Filipino condiment! Ship for ₱390!' },
+  sukang_iloko:    { id: 'sukang_iloko',    name: 'Artisanal Sukang Iloko',     price: 420, type: 'produce', icon: '🍾', desc: 'Prized spiced barrel vinegar! Ship for ₱420!' },
+  // Farm Harvest Produce
   farm_egg:        { id: 'farm_egg',        name: 'Fresh Native Egg',           price: 45,  type: 'produce', icon: '🥚', desc: 'Laid by your backyard Manok! Ship, cook Silog, or fulfill requests.' },
   duck_egg:        { id: 'duck_egg',        name: 'Fresh Itik Duck Egg',        price: 62,  type: 'produce', icon: '🥚', desc: 'Cure into Itlog na Maalat (₱135) or sell to the Dusk Balut Cart!' },
   goat_milk:       { id: 'goat_milk',       name: 'Fresh Kambing Milk',         price: 115, type: 'produce', icon: '🥛', desc: 'Rich fresh milk from your backyard goat! Ship for ₱115.' },
-  carabao_milk:    { id: 'carabao_milk',    name: 'Kesong Puti Carabao Milk',   price: 175, type: 'produce', icon: '🧀', desc: 'Artisan carabao dairy! Ship for ₱175.' },
+  carabao_milk:    { id: 'carabao_milk',    name: 'Kesong Puti Carabao Milk',   price: 175, type: 'produce', icon: '🧀', desc: 'Artisan carabao dairy! Ship for ₱175 or age into Kesong Puti!' },
   farm_truffle:    { id: 'farm_truffle',    name: 'Rich Compost Clump',         price: 40,  type: 'produce', icon: '🌱', desc: 'Found by happy piglets! Ship for ₱40.' },
   // Gear & Tools
   payong:          { id: 'payong',          name: 'Matibay na Payong',          price: 120, type: 'gear', icon: '☂️', desc: '3D Payong! Proteksyon sa ulan at bagyo' },
@@ -169,10 +234,11 @@ export const ITEMS = {
   tsinelas:        { id: 'tsinelas',        name: 'Spartan Turbo Tsinelas',     price: 90,  type: 'gear', icon: '🩴', desc: '+20% mas mabilis na takbo!' },
   powerbank:       { id: 'powerbank',       name: 'Anker-Style Powerbank',      price: 160, type: 'gear', icon: '🔋', desc: '+₱45 extra bonus sa Comshop Encoding!' },
   fishing_rod:     { id: 'fishing_rod',     name: 'Bamboo Pamingwit (Fishing Rod)', price: 110, type: 'gear', icon: '🎣', desc: 'Unlocks Fishing Mini-Game along Maligaya Creek bridges & banks!' },
-  bug_net:         { id: 'bug_net',         name: 'Lambat Bug Catching Net',    price: 85,  type: 'gear', icon: '🥅', desc: 'Catch Paruparo, Tutubi, Alitaptap & Salagubang for the Museum!' }
+  bug_net:         { id: 'bug_net',         name: 'Lambat Bug Catching Net',    price: 85,  type: 'gear', icon: '🥅', desc: 'Catch Paruparo, Tutubi, Alitaptap & Salagubang for the Museum!' },
+  shovel:          { id: 'shovel',          name: 'Barangay Shovel (Pala)',     price: 140, type: 'gear', icon: '⛏️', desc: 'Dig daily glowing Star Cracks across Town, Farm & Baguio for Fossils & Artifacts!' }
 };
 
-// Dynamically register seeds, harvested crops, orchard fruits, fish, & bugs in ITEMS for unified Bag/Shipping/Almanac!
+// Dynamically register seeds, harvested crops, orchard fruits, fish, bugs & heritage artifacts in ITEMS!
 Object.values(CROPS).forEach(c => {
   ITEMS['seed_' + c.id] = { id: 'seed_' + c.id, name: `${c.name} Seeds`, price: c.seedPrice, type: 'seed', cropId: c.id, icon: '🌱', desc: `Plant in Backyard Farm! Grows in ${c.growDays}d -> sells ₱${c.sellPrice}.` };
   ITEMS['crop_' + c.id] = { id: 'crop_' + c.id, name: `Fresh ${c.name}`, price: c.sellPrice, type: 'produce', cropId: c.id, icon: c.icon, desc: `Homegrown ${c.name}! Ship for ₱${c.sellPrice}, cook, or donate to Museum.` };
@@ -186,6 +252,9 @@ FISH_SPECIES.forEach(f => {
 BUG_SPECIES.forEach(b => {
   ITEMS['bug_' + b.id] = { id: 'bug_' + b.id, name: `${b.name} (${b.rarity})`, price: b.price, type: 'bug', bugId: b.id, icon: b.icon, desc: `${b.desc} Sell for ₱${b.price} or donate to Nature Museum!` };
 });
+HERITAGE_ARTIFACTS.forEach(a => {
+  ITEMS['art_' + a.id] = { id: 'art_' + a.id, name: `${a.name} (${a.rarity})`, price: a.price, type: 'artifact', artId: a.id, icon: a.icon, desc: `${a.desc} Donate to Museum Heritage Wing or sell for ₱${a.price}!` };
+});
 
 export const HOME_RECIPES = [
   { id: 'silog',         name: '🍳 Home-Cooked Silog Special',   req: { raw_rice: 1, raw_egg: 1 },        hunger: 68,  energy: 30, mood: 22, desc: '1 Bigas + 1 Palengke Itlog · FREE! (+68 Gutom, +30 Lakas)' },
@@ -197,24 +266,30 @@ export const HOME_RECIPES = [
 ];
 
 export const ACHIEVEMENTS = [
-  { id: 'first_pay',     icon: '💰', name: 'Unang Sahod',       desc: 'Complete your first part-time job or delivery.' },
-  { id: 'home_chef',     icon: '🍳', name: 'Home Chef',         desc: 'Cook a free home-cooked meal at Bahay ni Nanay.' },
-  { id: 'mall_rat',      icon: '🏬', name: 'Mall Explorer',     desc: 'Step inside the 3D Maligaya Supermall.' },
-  { id: 'bike_king',     icon: '🚲', name: 'Kalye Rider',       desc: 'Own and ride a 3D BMX or E-Bike.' },
-  { id: 'videoke_pro',   icon: '🎤', name: 'Videoke Legend',    desc: 'Score 90+ in the 4-Lane Rhythm Videoke!' },
-  { id: 'liga_champ',    icon: '🏀', name: 'Barangay Liga MVP', desc: 'Win the Fiesta 3-Point Basketball Shootout!' },
-  { id: 'negosyante',    icon: '🧋', name: 'Negosyante',        desc: 'Open your own Milk Tea & Siomai Business!' },
-  { id: 'renovator',     icon: '🛋️', name: 'Home Renovator',    desc: 'Buy at least 2 Home Renovations for Bahay #14.' },
-  { id: 'benefactor',    icon: '🌟', name: 'Town Benefactor',   desc: 'Fund a Town Beautification Project at Barangay Hall.' },
-  { id: 'tawad_boss',    icon: '🧺', name: 'Tawad Master',      desc: "Successfully haggle at Aling Tessa's Palengke." },
-  { id: 'lrt_rider',     icon: '🚆', name: 'LRT Commuter',      desc: 'Visit the Elevated LRT Maligaya Station.' },
-  { id: 'graduate',      icon: '🎓', name: 'Iskolar Graduate',  desc: 'Pass Finals & choose a Post-Graduation Career!' },
-  { id: 'magsasaka',     icon: '🌾', name: 'Buhay Bukid',       desc: 'Harvest your first homegrown crop in the Backyard Farm!' },
-  { id: 'poultry_king',  icon: '🐔', name: 'Animal Whisperer',  desc: 'Raise and care for livestock in your Backyard Farm!' },
-  { id: 'master_angler', icon: '🎣', name: 'Creek Angler',      desc: 'Catch your first fish from Maligaya Creek!' },
-  { id: 'bug_hunter',    icon: '🦋', name: 'Nature Catcher',    desc: 'Catch a butterfly, dragonfly, or firefly with your Bug Net!' },
-  { id: 'curator',       icon: '🏛️', name: 'Museum Curator',    desc: 'Donate 3+ specimens to the Barangay Nature Museum!' },
-  { id: 'bagsakan_champ',icon: '🏆', name: 'Bagsakan Champion', desc: 'Win a prize at the Sunday Barangay Bagsakan Festival!' }
+  { id: 'first_pay',      icon: '💰', name: 'Unang Sahod',       desc: 'Complete your first part-time job or delivery.' },
+  { id: 'home_chef',      icon: '🍳', name: 'Home Chef',         desc: 'Cook a free home-cooked meal at Bahay ni Nanay.' },
+  { id: 'mall_rat',       icon: '🏬', name: 'Mall Explorer',     desc: 'Step inside the 3D Maligaya Supermall.' },
+  { id: 'bike_king',      icon: '🚲', name: 'Kalye Rider',       desc: 'Own and ride a 3D BMX or E-Bike.' },
+  { id: 'videoke_pro',    icon: '🎤', name: 'Videoke Legend',    desc: 'Score 90+ in the 4-Lane Rhythm Videoke!' },
+  { id: 'liga_champ',     icon: '🏀', name: 'Barangay Liga MVP', desc: 'Win the Fiesta 3-Point Basketball Shootout!' },
+  { id: 'negosyante',     icon: '🧋', name: 'Negosyante',        desc: 'Open your own Milk Tea & Siomai Business!' },
+  { id: 'renovator',      icon: '🛋️', name: 'Home Renovator',    desc: 'Buy at least 2 Home Renovations for Bahay #14.' },
+  { id: 'benefactor',     icon: '🌟', name: 'Town Benefactor',   desc: 'Fund a Town Beautification Project at Barangay Hall.' },
+  { id: 'tawad_boss',     icon: '🧺', name: 'Tawad Master',      desc: "Successfully haggle at Aling Tessa's Palengke." },
+  { id: 'lrt_rider',      icon: '🚆', name: 'LRT Commuter',      desc: 'Visit the Elevated LRT Maligaya Station.' },
+  { id: 'graduate',       icon: '🎓', name: 'Iskolar Graduate',  desc: 'Pass Finals & choose a Post-Graduation Career!' },
+  { id: 'magsasaka',      icon: '🌾', name: 'Buhay Bukid',       desc: 'Harvest your first homegrown crop in the Backyard Farm!' },
+  { id: 'poultry_king',   icon: '🐔', name: 'Animal Whisperer',  desc: 'Raise and care for livestock in your Backyard Farm!' },
+  { id: 'master_angler',  icon: '🎣', name: 'Creek Angler',      desc: 'Catch your first fish from Maligaya Creek!' },
+  { id: 'bug_hunter',     icon: '🦋', name: 'Nature Catcher',    desc: 'Catch a butterfly, dragonfly, or firefly with your Bug Net!' },
+  { id: 'curator',        icon: '🏛️', name: 'Museum Curator',    desc: 'Donate 3+ specimens to the Barangay Nature Museum!' },
+  { id: 'bagsakan_champ', icon: '🏆', name: 'Bagsakan Champion', desc: 'Win a prize at the Sunday Barangay Bagsakan Festival!' },
+  { id: 'kapitan',        icon: '🎖️', name: 'Kapitan ng Maligaya',desc: 'Win the Barangay Election & lead the Town Master Plan!' },
+  { id: 'tycoon',         icon: '🏢', name: 'Multi-City Tycoon', desc: 'Expand your Business Franchise to Makati CBD or Baguio!' },
+  { id: 'mansion_owner',  icon: '🏰', name: 'Ancestral Mansion', desc: 'Build the 3rd-Floor Rooftop Balkonahe on Bahay #14!' },
+  { id: 'archaeologist',  icon: '⛏️', name: 'Pinoy Archaeologist',desc: 'Dig up a Heritage Artifact or Stegodon Fossil!' },
+  { id: 'jeep_driver',    icon: '🚙', name: 'Owner-Type King',   desc: 'Own and cruise in your custom Pinoy Owner-Type Jeep!' },
+  { id: 'baguio_explorer',icon: '🌲', name: 'Cordillera Voyager',desc: 'Visit Mines View Overlook & Session Road in Grand Baguio!' }
 ];
 
 export const CAREERS = [
@@ -234,11 +309,11 @@ export const OUTFITS = {
 // 34 Grounded Town Buildings (Zero overlaps with roads, avenues, Plaza bollards, or Maligaya Creek!)
 export const LOCATIONS = [
   // NORTH STRIP (Z = -23)
-  { id: 'bahay',      name: 'Bahay ni Nanay #14',         x: -64,  z: -23, w: 12,   h: 7.4,  d: 8.5,  face: 'south', style: 'gable',  mapColor: '#ffd166', wall: '#a46c4c', roof: '#5c6770', sign: 'BAHAY REYES #14',          action: '🚪 Pumasok sa Bahay (Cook / Reno / Sleep / Back Farm)' },
+  { id: 'bahay',      name: 'Bahay ni Nanay #14',         x: -64,  z: -23, w: 12,   h: 7.4,  d: 8.5,  face: 'south', style: 'gable',  mapColor: '#ffd166', wall: '#a46c4c', roof: '#5c6770', sign: 'BAHAY REYES #14',          action: '🚪 Pumasok sa Bahay (Cook / Reno / Decor / Sleep / Farm)' },
   { id: 'panaderia',  name: "Aling Vicky's Panaderia",    x: -47,  z: -23, w: 9.5,  h: 5.6,  d: 7.5,  face: 'south', style: 'gable',  mapColor: '#fbbf24', wall: '#f5d0a9', roof: '#c8553d', sign: 'PANADERIA · PANDESAL',     action: 'Bumili ng Mainit na Tinapay!' },
   { id: 'sarisari',   name: "Aling Nena's Sari-Sari",     x: -31,  z: -23, w: 10,   h: 5.8,  d: 7.5,  face: 'south', style: 'flat',   mapColor: '#c084fc', wall: '#2b9348', roof: '#d90429', sign: 'ALING NENA SARI-SARI',     action: 'Bumili kay Aling Nena' },
-  { id: 'ihaw',       name: "Kuya Boy's Ihaw-Ihaw",       x: -16,  z: -21, w: 5.5,  h: 3.6,  d: 4.5,  face: 'south', style: 'stall',  mapColor: '#ff922b', wall: '#b5651d', roof: '#e63946', sign: 'IHAW-IHAW · ISAW',         action: 'Grill Mini-Game (₱160-₱260) o Bili Isaw' },
-  { id: 'lrt',        name: 'LRT-2 MALIGAYA STATION',     x: 0,    z: -25, w: 11,   h: 8.6,  d: 7.0,  face: 'south', style: 'lrt',    mapColor: '#38bdf8', wall: '#cbd5e1', roof: '#0284c7', sign: 'LRT-2 MALIGAYA STN',       action: '🚆 LRT-2 to Makati CBD (₱25) · Baguio Bus (₱700) · Konduktor!' },
+  { id: 'ihaw',       name: "Kuya Boy's Ihaw-Ihaw",       x: -16,  z: -21, w: 5.5,  h: 3.6,  d: 4.5,  face: 'south', style: 'stall',  mapColor: '#ff922b', wall: '#b5651d', roof: '#e63946', sign: 'IHAW-IHAW · ISAW',         action: 'Grill Mini-Game (₱160-₱260) · Isaw · Date/Gift' },
+  { id: 'lrt',        name: 'LRT-2 MALIGAYA STATION',     x: 0,    z: -25, w: 11,   h: 8.6,  d: 7.0,  face: 'south', style: 'lrt',    mapColor: '#38bdf8', wall: '#cbd5e1', roof: '#0284c7', sign: 'LRT-2 MALIGAYA STN',       action: '🚆 LRT-2 to Makati CBD (₱25) · Grand Baguio Bus (₱700)!' },
   { id: 'karinderya', name: "Aling Bebang Karinderya",    x: 18,   z: -23, w: 12,   h: 6.2,  d: 8.0,  face: 'south', style: 'gable',  mapColor: '#ff922b', wall: '#e09f3e', roof: '#9e2a2b', sign: 'KARINDERYA UNLI RICE',     action: 'Kumain o Part-Time Shift (₱180-₱300)' },
   { id: 'barber',     name: "Kuya Jun's Barbershop",      x: 34,   z: -23, w: 8.5,  h: 5.4,  d: 7.0,  face: 'south', style: 'flat',   mapColor: '#38bdf8', wall: '#e2e8f0', roof: '#1d4ed8', sign: 'BARBERSHOP · GUPIT ₱50',   action: 'Magpagupit (₱35–₱80 · +Saya)' },
   { id: 'comshop',    name: 'Tropa Piso-Net Comshop',     x: 49,   z: -23, w: 11,   h: 6.4,  d: 8.0,  face: 'south', style: 'flat',   mapColor: '#ff922b', wall: '#1d2d44', roof: '#3a86ff', sign: 'TROPA PISO-NET 24H',       action: 'Encoding Gig (₱220-₱340) o Online Research' },
@@ -246,12 +321,12 @@ export const LOCATIONS = [
 
   // MID-TOWN PLAZA, PALENGKE, YOUR BUSINESS LOT, FLOWERS, HALO-HALO & SUPERMALL (Z = +8..16.5)
   { id: 'palengke',   name: 'Palengke & Night Market',    x: -64,  z: 10,  w: 14,   h: 5.6,  d: 9.0,  face: 'north', style: 'market', mapColor: '#f59e0b', wall: '#fed7aa', roof: '#ea580c', sign: 'PALENGKE · NIGHT MARKET',  action: 'Raw Ingredients / Tawad / Sell Farm Harvest!' },
-  { id: 'barangay',   name: 'Barangay Maligaya Hall',     x: -44,  z: 10,  w: 12,   h: 7.0,  d: 8.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#f4e4c1', roof: '#1d3557', sign: 'BARANGAY MALIGAYA',        action: 'Stipend / Typhoon Rescue / Town Projects!' },
+  { id: 'barangay',   name: 'Barangay Maligaya Hall',     x: -44,  z: 10,  w: 12,   h: 7.0,  d: 8.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#f4e4c1', roof: '#1d3557', sign: 'BARANGAY MALIGAYA',        action: 'Stipend / Election Campaign / Town Master Plan!' },
   { id: 'videoke',    name: 'Kanto Rhythm Videoke',       x: -26,  z: 8,   w: 5.8,  h: 4.4,  d: 4.5,  face: 'north', style: 'stall',  mapColor: '#f06595', wall: '#e63946', roof: '#ffd166', sign: 'RHYTHM VIDEOKE ₱5',        action: '🎤 Play 4-Lane Rhythm Videoke (Win Tips!)' },
   { id: 'flowers',    name: 'Sampaguita & Bulaklak Shop', x: -33.5,z: 16.2,w: 6.0,  h: 4.2,  d: 4.6,  face: 'south', style: 'stall',  mapColor: '#f472b6', wall: '#fce7f3', roof: '#db2777', sign: 'SAMPAGUITA · BULAKLAK',    action: '💐 Buy Sampaguita Leis & Gift Bouquets!' },
   { id: 'halohalo',   name: "Aling Celia's Halo-Halo",    x: -18,  z: 16,  w: 6.2,  h: 4.2,  d: 5.0,  face: 'south', style: 'stall',  mapColor: '#c084fc', wall: '#f3e8ff', roof: '#9333ea', sign: 'HALO-HALO SPECIAL',        action: '🍧 Halo-Halo Assembly Rush & Cooling Dessert!' },
-  { id: 'mybiz',      name: "Jun-Jun's Business Lot",     x: 19.2, z: 10,  w: 7.5,  h: 4.6,  d: 6.0,  face: 'north', style: 'biz',    mapColor: '#ffd166', wall: '#fef08a', roof: '#0ea5e9', sign: 'FOR RENT · YOUR BIZ',      action: '🧋 Open / Upgrade Your Milk Tea & Siomai Biz!' },
-  { id: 'junkshop',   name: "Mang Tony Bike & Junk",      x: 31,   z: 10,  w: 9.5,  h: 5.4,  d: 7.5,  face: 'north', style: 'flat',   mapColor: '#94a3b8', wall: '#6c757d', roof: '#343a40', sign: 'BIKES · E-BIKE · JUNK',    action: 'Bumili ng 3D Bike/E-Bike o Ibenta Kalakal' },
+  { id: 'mybiz',      name: "Jun-Jun's Business HQ",      x: 19.2, z: 10,  w: 7.5,  h: 4.6,  d: 6.0,  face: 'north', style: 'biz',    mapColor: '#ffd166', wall: '#fef08a', roof: '#0ea5e9', sign: 'FOR RENT · YOUR BIZ',      action: '🧋 Manage Franchise Empire, Branches & Staff!' },
+  { id: 'junkshop',   name: "Mang Tony Motors & Junk",    x: 31,   z: 10,  w: 9.5,  h: 5.4,  d: 7.5,  face: 'north', style: 'flat',   mapColor: '#94a3b8', wall: '#6c757d', roof: '#343a40', sign: 'MOTORS · JEEP · BIKES',    action: '🚙 Buy BMX, E-Bike, Vespa, Owner-Type Jeep & Paint!' },
   { id: 'clinic',     name: 'Barangay Health Center',     x: 45.5, z: 10,  w: 10.5, h: 6.0,  d: 7.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#f8f9fa', roof: '#20c997', sign: 'HEALTH CENTER · BOTIKA',   action: 'Health Check / Vitamins / Volunteer' },
   { id: 'mall',       name: 'MALIGAYA SUPERMALL',         x: 67,   z: 11,  w: 20,   h: 10.2, d: 13,   face: 'north', style: 'mall',   mapColor: '#38bdf8', wall: '#dbeafe', roof: '#1e3a8a', sign: 'MALIGAYA SUPERMALL',       action: '🚪 Pumasok sa Loob ng 3D Supermall!' },
 
@@ -267,13 +342,13 @@ export const LOCATIONS = [
 
   // DEEP SOUTH AGRI-MARKET, CRAFTS & NATURE MUSEUM STRIP (Z = +75)
   { id: 'agrivet',    name: "Mang Ernesto's Agrivet",     x: -76,  z: 75,  w: 11.5, h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#84cc16', wall: '#fef08a', roof: '#15803d', sign: 'AGRIVET · POULTRY & FEEDS',action: '🐔 Buy Sisiw, Piglets, Ducks, Goats, Carabao & Feed!' },
-  { id: 'nursery',    name: "Aling Rosa's Binhi Nursery", x: -58,  z: 75,  w: 11.5, h: 5.4,  d: 8.0,  face: 'north', style: 'market', mapColor: '#22c55e', wall: '#dcfce7', roof: '#166534', sign: 'BINHI · SEEDS & NURSERY',  action: '🌱 Buy Bahay Kubo Seeds, Fruit Saplings & Fertilizer!' },
-  { id: 'petshop',    name: 'Maligaya Pet Shop & Vet',    x: -42,  z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#34d399', wall: '#fef3c7', roof: '#059669', sign: 'MALIGAYA PET SHOP',        action: '🐾 Upgrade Bantay & Adopt Muning the Cat!' },
-  { id: 'hardware',   name: "Kuya Danny's Hardware",      x: -22,  z: 75,  w: 11.5, h: 6.0,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#f97316', wall: '#fed7aa', roof: '#9a3412', sign: 'HARDWARE · FARM UPGRADES', action: '🔨 Build Coop, Pigpen, Pond, Greenhouse & Sprinklers!' },
+  { id: 'nursery',    name: "Aling Rosa's Binhi Nursery", x: -58,  z: 75,  w: 11.5, h: 5.4,  d: 8.0,  face: 'north', style: 'market', mapColor: '#22c55e', wall: '#dcfce7', roof: '#166534', sign: 'BINHI · SEEDS & NURSERY',  action: '🌱 Buy Bahay Kubo & Mythic Seeds, Fertilizer & Net!' },
+  { id: 'petshop',    name: 'Maligaya Pet Shop & Vet',    x: -42,  z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#34d399', wall: '#fef3c7', roof: '#059669', sign: 'MALIGAYA PET SHOP',        action: '🐾 Adopt Muning, Super-Sniffer & Cute 3D Pet Hats!' },
+  { id: 'hardware',   name: "Kuya Danny's Hardware",      x: -22,  z: 75,  w: 11.5, h: 6.0,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#f97316', wall: '#fed7aa', roof: '#9a3412', sign: 'HARDWARE · FARM UPGRADES', action: '🔨 Farm Buildings, Shovel (Pala) & Hire Kuya Enteng!' },
   { id: 'kakanin',    name: "Lola Caring's Kakanin Café", x: 22,   z: 75,  w: 11.0, h: 5.6,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#a855f7', wall: '#f3e8ff', roof: '#6b21a8', sign: 'KAKANIN · KAPEHAN',        action: '🟣 Bibingka, Puto Bumbong, Barako & Sell Farm Ube!' },
   { id: 'labada',     name: 'Tubig & Labada Express',     x: 42,   z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#0ea5e9', wall: '#e0f2fe', roof: '#0284c7', sign: 'TUBIG & LABADA EXPRESS',   action: '💧 Fresh Laundry Buff & 5-Gallon Water Hustle!' },
-  { id: 'furniture',  name: 'Muebles ni Mang Cesar',      x: 58,   z: 75,  w: 11.5, h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#d97706', wall: '#ffedd5', roof: '#78350f', sign: 'MUEBLES · YARD DECOR',     action: '🪑 Buy 3D Outdoor Yard & Farm Decor (Animal Crossing!)' },
-  { id: 'museum',     name: 'Maligaya Nature Museum',     x: 76.5, z: 75,  w: 13.0, h: 7.4,  d: 8.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#e0e7ff', roof: '#1e3a8a', sign: 'MALIGAYA NATURE MUSEUM',   action: '🏛️ Pumasok sa 3D Nature Museum (Fish, Bugs & Harvest Hall!)' }
+  { id: 'furniture',  name: 'Muebles ni Mang Cesar',      x: 58,   z: 75,  w: 11.5, h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#d97706', wall: '#ffedd5', roof: '#78350f', sign: 'MUEBLES · HOME & YARD',    action: '🪑 Buy 3D Outdoor Yard & Indoor Bahay Furniture!' },
+  { id: 'museum',     name: 'Maligaya Nature Museum',     x: 76.5, z: 75,  w: 13.0, h: 7.4,  d: 8.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#e0e7ff', roof: '#1e3a8a', sign: 'MALIGAYA NATURE MUSEUM',   action: '🏛️ Pumasok sa 3D Nature & Heritage Museum!' }
 ];
 
 export const MALL_STALLS = [
@@ -289,13 +364,13 @@ export const BAHAY_SPOTS = [
   { id: 'desk',      x: 7,  z: -6,   label: '📖 Study Desk / Home PC (Study or Work!)' },
   { id: 'farm_door', x: 0,  z: -9.0, label: '🌾 Likod-Bahay Door (Enter Big Backyard Farm!)' },
   { id: 'stove',     x: -7, z: 3,    label: '🍳 Home Kitchen (FREE Home-Cooked Meals!)' },
-  { id: 'nanay_in',  x: 5,  z: 3,    label: '👩🏽 Nanay Rosa (Bills / Home Renovations / Gift)' },
+  { id: 'nanay_in',  x: 5,  z: 3,    label: '👩🏽 Nanay Rosa (Bills / 3rd-Floor Mansion / Decor / Handaan!)' },
   { id: 'exit_home', x: 0,  z: 9.2,  label: '🚪 Lumabas sa Kalye Maligaya' }
 ];
 
 export const CAMPUS_SPOTS = [
   { id: 'prof',        x: 0,   z: -10, label: '👨‍🏫 Prof. Santos (Class / Finals / Career Path)' },
-  { id: 'bea_in',      x: -9,  z: -2,  label: '👩🏻‍🎓 Ate Bea (Study Together / Hearts / Gift)' },
+  { id: 'bea_in',      x: -9,  z: -2,  label: '👩🏻‍🎓 Ate Bea (Study / Ligawan Date / Gift ❤️)' },
   { id: 'library_in',  x: 10,  z: -2,  label: '📚 Aircon Library Bookshelves (Quiet Study)' },
   { id: 'shady_guy',   x: -10, z: 6,   label: '🕶️ Shady Classmate (Temptation: Kodigo?)' },
   { id: 'exit_campus', x: 0,   z: 11.2,label: '🚪 Lumabas pabalik sa Maligaya Crossing' }
@@ -305,9 +380,10 @@ export const CBD_SPOTS = [
   { id: 'cbd_lrt',    x: 0,   z: 18,  label: '🚆 Ride LRT-2 Back to Maligaya Crossing (₱25)' },
   { id: 'cbd_bpo',    x: -16, z: -8,  label: '🎧 BPO Call Center Tower (Night Shift: ₱380–₱560!)' },
   { id: 'cbd_review', x: 16,  z: -8,  label: '📚 Recto Review Center (+35% Aral Intensive · ₱60)' },
-  { id: 'cbd_cinema', x: -16, z: 8,   label: '🎬 Makati Cineplex (Movie / Date with Ate Bea!)' },
+  { id: 'cbd_cinema', x: -16, z: 8,   label: '🎬 Makati Cineplex (Movie / Ligawan Date!)' },
   { id: 'cbd_condo',  x: 16,  z: 8,   label: '🏙️ Makati Studio Condo (Rent ₱1,800 / Sleep!)' },
-  { id: 'cbd_kyle',   x: 0,   z: -4,  label: '🕶️ Rival "Conyo Kyle" (Quiz & SK Election Duel / Gift!)' }
+  { id: 'cbd_kyle',   x: 0,   z: -4,  label: '🕶️ Rival "Conyo Kyle" (Quiz & SK Election Duel / Gift!)' },
+  { id: 'cbd_branch', x: 0,   z: -14, label: '🏢 Jun-Jun Makati CBD Pop-Up Franchise Branch!' }
 ];
 
 export const CHURCH_SPOTS = [
@@ -317,11 +393,18 @@ export const CHURCH_SPOTS = [
   { id: 'exit_church',   x: 0,   z: 14.5,  label: '🚪 Lumabas pabalik sa Maligaya Crossing' }
 ];
 
+// GRAND 3X BAGUIO CITY — Burnham Park, Session Road, Mines View, Cathedral, Wright Park & Camp John Hay!
 export const BAGUIO_SPOTS = [
-  { id: 'bag_bus',    x: 0,   z: 16,  label: '🚌 Ride Provincial Bus Back to Manila (FREE Return)' },
-  { id: 'bag_stall',  x: -12, z: -6,  label: '🍓 Baguio Strawberry & Pasalubong Stall' },
-  { id: 'bag_lake',   x: 0,   z: -2,  label: '🚣 Burnham Lake Boat Ride (+45 Saya · ₱60)' },
-  { id: 'bag_ukay',   x: 12,  z: -6,  label: '🧥 Baguio Night Ukay-Ukay (Rare Jacket & Boost!)' }
+  { id: 'bag_bus',       x: 0,   z: 50,  label: '🚌 Victory Liner Terminal — Return to Manila (FREE)' },
+  { id: 'bag_lake',      x: 0,   z: 10,  label: '🚣 Burnham Park Lagoon — Swan Boat Ride (+Saya · ₱60)' },
+  { id: 'bag_stall',     x: -28, z: 12,  label: '🍓 Baguio Public Market — Strawberry Taho, Jam & Lengua!' },
+  { id: 'bag_ukay',      x: -36, z: -14, label: '🧥 Harrison Road Night Market & Ukay-Ukay Strip!' },
+  { id: 'bag_session',   x: 28,  z: -10, label: '☕ Session Road Heritage Café & Mountain Bakery!' },
+  { id: 'bag_cathedral', x: 46,  z: -32, label: '⛪ Baguio Cathedral Twin-Spire Overlook (Pray & Blessing!)' },
+  { id: 'bag_minesview', x: 0,   z: -48, label: '🔭 Mines View Deck — View Glowing Cordillera Mountain Villages!' },
+  { id: 'bag_wright',    x: -46, z: -38, label: '🐴 Wright Park Pine Stables — Scenic Pony Ride (₱80!)' },
+  { id: 'bag_johnhay',   x: 44,  z: 22,  label: '🌲 Camp John Hay Pine Trail & Cool Mist Picnic!' },
+  { id: 'bag_branch',    x: 26,  z: 18,  label: '🧋 Jun-Jun Baguio Session Franchise Café Branch!' }
 ];
 
 // Walkable 3D Backyard Farm interactive zones (behind Bahay ni Nanay #14!)
@@ -333,18 +416,19 @@ export const FARM_SPOTS = [
   { id: 'farm_pigpen',   x: -19.5,z: -8.5, label: '🐷 Pigpen (Feed, Bathe Piglets & Raise Prize Hogs!)' },
   { id: 'farm_pond',     x: 18.5, z: -13.5,label: '🦆 Backyard Duck Pond (Feed Itik & Collect Duck Eggs!)' },
   { id: 'farm_pasture',  x: 0,    z: -16.5,label: '🐃 Grazing Pasture (Kambing Milk & Mini Kalabaw!)' },
-  { id: 'farm_artisan',  x: -9.5, z: 17.5, label: '🫙 Artisan Shed (Atchara, Salted Egg, Ube Halaya, Compost!)' },
+  { id: 'farm_artisan',  x: -9.5, z: 17.5, label: '🫙 Artisan Shed & Aging Barrels (Atchara, Kesong Puti, Ube!)' },
   { id: 'farm_shipping', x: 9.5,  z: 17.5, label: '📦 Palengke Shipping Crate & Yard Decor Manager!' },
-  { id: 'farm_well',     x: -15.5,z: 16.5, label: '💧 Posong Tubig Well (Water All Crops & Toggle Sprinklers!)' }
+  { id: 'farm_well',     x: -15.5,z: 16.5, label: '💧 Posong Tubig Well (Refresh Lakas & Host Handaan!)' }
 ];
 
-// Walkable 3D Barangay Nature Museum interactive zones
+// Walkable 3D Barangay Nature & Heritage Museum interactive zones
 export const MUSEUM_SPOTS = [
-  { id: 'museum_curator', x: 0,    z: -10.0, label: '👩🏽‍🏫 Curator Ate Clara (Donate Fish, Bugs & Prize Crops!)' },
-  { id: 'museum_aqua',    x: -11.5,z: -2.0,  label: '🐟 Maligaya Creek Aquarium Wing (View Donated Fish!)' },
-  { id: 'museum_bugs',    x: 11.5, z: -2.0,  label: '🦋 Butterfly & Firefly Terrarium (View Donated Bugs!)' },
-  { id: 'museum_crops',   x: 0,    z: 2.0,   label: '🏆 Prize Harvest & Heritage Pedestal Hall' },
-  { id: 'exit_museum',    x: 0,    z: 14.5,  label: '🚪 Lumabas pabalik sa Maligaya Crossing' }
+  { id: 'museum_curator',  x: 0,    z: -10.0, label: '👩🏽‍🏫 Curator Ate Clara (Donate Specimens · Ligawan Date / Gift!)' },
+  { id: 'museum_heritage', x: 0,    z: -13.5, label: '⛏️ North Wing — Pinoy Fossils & Heritage Artifacts Gallery!' },
+  { id: 'museum_aqua',     x: -11.5,z: -2.0,  label: '🐟 Maligaya Creek Aquarium Wing (View Donated Fish!)' },
+  { id: 'museum_bugs',     x: 11.5, z: -2.0,  label: '🦋 Butterfly & Firefly Terrarium (View Donated Bugs!)' },
+  { id: 'museum_crops',    x: 0,    z: 2.0,   label: '🏆 Prize Harvest & Heritage Pedestal Hall' },
+  { id: 'exit_museum',     x: 0,    z: 14.5,  label: '🚪 Lumabas pabalik sa Maligaya Crossing' }
 ];
 
 // Creekside Fishing spots along Maligaya Creek bridges & banks

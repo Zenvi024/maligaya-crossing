@@ -4,13 +4,14 @@
 
 import {
   CROPS, FRUIT_TREES, LIVESTOCK_TYPES, ARTISAN_RECIPES, YARD_DECOR_ITEMS,
-  FISH_SPECIES, BUG_SPECIES, ITEMS
+  FISH_SPECIES, BUG_SPECIES, HERITAGE_ARTIFACTS, ITEMS
 } from '../data.js';
 import {
   ctx, clamp, priceWithMods, unlockAch, gainXP, addHeart,
   recordAlmanac, countMuseumDonations, saveGame
 } from '../state.js';
 import { mountShopVignette } from './vignettes.js';
+import { openHomeDecorModal, openLigawanDateModal, openMuseumHeritageModal } from './endgame_ui.js';
 
 export function attachFarmAndShopsUI(ui) {
   const syncFarm = () => {
@@ -345,8 +346,8 @@ export function attachFarmAndShopsUI(ui) {
     const g = ctx.game;
     const f = g.farm;
     const hasCarabao = f.animals.some(a => a.type === 'kalabaw');
-    const shippableTypes = ['produce', 'fish', 'bug'];
-    const artisanIds = ['salted_egg', 'atchara_jar', 'calamansi_bottle', 'bananacue_pack', 'ube_halaya'];
+    const shippableTypes = ['produce', 'fish', 'bug', 'artifact'];
+    const artisanIds = ['salted_egg', 'atchara_jar', 'calamansi_bottle', 'bananacue_pack', 'ube_halaya', 'kesong_puti', 'aged_bagoong', 'sukang_iloko'];
     const shippable = Object.entries(g.inventory).filter(([id, qty]) => qty > 0 && ITEMS[id] && (shippableTypes.includes(ITEMS[id].type) || artisanIds.includes(id)));
     const queuedVal = (f.shippingBin || []).reduce((s, e) => s + Math.round(e.unitPrice * e.qty * (hasCarabao ? 1.25 : 1)), 0);
 
@@ -481,17 +482,19 @@ export function attachFarmAndShopsUI(ui) {
       addSpecial('fertilizer', 3);
       addSpecial('bug_net', 1);
 
-      // All 10 Bahay Kubo vegetable seeds (1x or 5x bundle!)
+      // All Bahay Kubo + Endgame Mythic Greenhouse Seeds (1x or 5x bundle!)
       Object.values(CROPS).forEach(c => {
         const sid = 'seed_' + c.id;
-        const p1 = priceWithMods(c.seedPrice, 'raw');
-        const p5 = Math.round(p1 * 4.5);
+        const lockedMythic = !!c.mythic && !(g.farm && g.farm.upgrades && g.farm.upgrades.greenhouse) && !g.creativeMode;
+        const p1 = g.creativeMode ? 0 : priceWithMods(c.seedPrice, 'raw');
+        const p5 = g.creativeMode ? 0 : Math.round(p1 * 4.5);
         const r = document.createElement('div'); r.className = 'item-row';
-        r.innerHTML = `<div class="item-info"><div class="item-name">${c.icon} ${c.name} Seeds (Bag: ${g.inventory[sid] || 0})</div>
-          <div class="item-desc">${c.desc} · Grows ${c.growDays}d → Sells ₱${c.sellPrice}</div></div>`;
-        const b1 = document.createElement('button'); b1.className = 'px-btn green'; b1.textContent = `×1 ₱${p1}`; b1.disabled = g.money < p1;
+        if (c.mythic) r.style.borderColor = '#facc15';
+        r.innerHTML = `<div class="item-info"><div class="item-name">${c.icon} ${c.name} Seeds ${c.mythic ? '<span style="color:#fde047;">★ MYTHIC</span>' : ''} (Bag: ${g.inventory[sid] || 0})</div>
+          <div class="item-desc">${lockedMythic ? '🔒 Build Bamboo Shade Greenhouse at Hardware to unlock Mythic Seeds!' : `${c.desc} · Grows ${c.growDays}d → Sells ₱${c.sellPrice}`}</div></div>`;
+        const b1 = document.createElement('button'); b1.className = 'px-btn green'; b1.textContent = lockedMythic ? 'LOCKED' : `×1 ₱${p1}`; b1.disabled = lockedMythic || g.money < p1;
         b1.addEventListener('click', () => { g.money -= p1; g.inventory[sid] = (g.inventory[sid] || 0) + 1; ctx.AudioSys.sfxBuy(); saveGame(); ui.openNurseryShop(); });
-        const b5 = document.createElement('button'); b5.className = 'px-btn primary'; b5.textContent = `×5 ₱${p5}`; b5.disabled = g.money < p5;
+        const b5 = document.createElement('button'); b5.className = 'px-btn primary'; b5.textContent = lockedMythic ? '🔒' : `×5 ₱${p5}`; b5.disabled = lockedMythic || g.money < p5;
         b5.addEventListener('click', () => { g.money -= p5; g.inventory[sid] = (g.inventory[sid] || 0) + 5; ctx.AudioSys.sfxBuy(); saveGame(); ui.openNurseryShop(); });
         r.appendChild(b1); r.appendChild(b5); list.appendChild(r);
       });
@@ -502,21 +505,37 @@ export function attachFarmAndShopsUI(ui) {
     const g = ctx.game;
     const up = g.farm.upgrades;
     const projects = [
-      { k: 'pigpen',        cost: 450, n: '🐷 Build Backyard Pigpen (Kulungan ng Baboy)',      d: 'Unlocks adopting pink Piglets (Biik) that grow into ₱920+ Prize Hogs!' },
-      { k: 'pond',          cost: 480, n: '🦆 Dig Backyard Duck Pond (Itikan)',                d: 'Unlocks swimming Itik Ducks laying Duck Eggs for Salted Eggs & Balut!' },
-      { k: 'pasture',       cost: 650, n: '🐃 Build North Grazing Pasture (Kambing & Kalabaw)',d: 'Unlocks Dairy Goats & Mini Carabao (+25% farm sell bonus!).' },
-      { k: 'expandedPlots', cost: 550, n: '🌾 Expand Crop Beds (18 → 36 Plots!)',               d: 'Doubles your Backyard Farm into a massive 36-plot plantation!' },
-      { k: 'sprinklers',    cost: 720, n: '💦 Install Brass Auto-Sprinklers',                  d: 'Automatically waters ALL 36 crop plots every single morning!' },
-      { k: 'greenhouse',    cost: 850, n: '🏡 Build Typhoon-Proof Bamboo Shade Greenhouse',    d: 'Shields all crops from Typhoon Signal #2 winds & boosts farm prestige!' }
+      { k: 'pigpen',        cost: 450,  n: '🐷 Build Backyard Pigpen (Kulungan ng Baboy)',      d: 'Unlocks adopting pink Piglets (Biik) that grow into ₱920+ Prize Hogs!' },
+      { k: 'pond',          cost: 480,  n: '🦆 Dig Backyard Duck Pond (Itikan)',                d: 'Unlocks swimming Itik Ducks laying Duck Eggs for Salted Eggs & Balut!' },
+      { k: 'pasture',       cost: 650,  n: '🐃 Build North Grazing Pasture (Kambing & Kalabaw)',d: 'Unlocks Dairy Goats & Mini Carabao (+25% farm sell bonus!).' },
+      { k: 'expandedPlots', cost: 550,  n: '🌾 Expand Crop Beds (18 → 36 Plots!)',               d: 'Doubles your Backyard Farm into a massive 36-plot plantation!' },
+      { k: 'sprinklers',    cost: 720,  n: '💦 Install Brass Auto-Sprinklers',                  d: 'Automatically waters ALL 36 crop plots every single morning!' },
+      { k: 'greenhouse',    cost: 850,  n: '🏡 Build Typhoon-Proof Bamboo Shade Greenhouse',    d: 'Shields crops from Typhoons & unlocks 4 Rare MYTHIC Seeds at Nursery!' },
+      { k: 'helperHired',   cost: 1800, n: '👨🏽‍🌾 Hire Kuya Enteng (3D Farm Helper!)',         d: 'Appears in 3D in your Backyard Farm! Auto-waters crops, feeds livestock & ships daily eggs/milk!' }
     ];
     ui.openModal("🔨 KUYA DANNY'S HARDWARE & PANDAY", (body) => {
-      body.innerHTML = `<p style="margin-top:0;">"Boss Jun-Jun! Build real 3D farm structures behind Bahay #14 and upgrade your watering can!"</p><div class="item-list" id="hw-l"></div>`;
+      body.innerHTML = `<p style="margin-top:0;">"Boss Jun-Jun! Build real 3D farm structures behind Bahay #14, grab a Shovel (Pala) for Fossil Dig Spots, or hire Kuya Enteng!"</p><div class="item-list" id="hw-l"></div>`;
       mountShopVignette(body, 'hardware');
       const list = body.querySelector('#hw-l');
 
+      // Barangay Shovel (Pala) for Animal Crossing Star-Crack Dig Spots!
+      const shOwned = !!g.gear.shovel;
+      const shCost = g.creativeMode ? 0 : priceWithMods(ITEMS.shovel.price);
+      const sr = document.createElement('div'); sr.className = 'item-row'; sr.style.borderColor = '#fde047';
+      sr.innerHTML = `<div class="item-info"><div class="item-name">⛏️ ${ITEMS.shovel.name} ${shOwned ? '<span style="color:#4ade80;">✓ OWNED</span>' : ''}</div><div class="item-desc">${ITEMS.shovel.desc}</div></div>`;
+      const sb = document.createElement('button'); sb.className = 'px-btn ' + (shOwned ? '' : 'green');
+      sb.textContent = shOwned ? 'OWNED ✓' : `₱${shCost}`;
+      sb.disabled = shOwned || g.money < shCost;
+      sb.addEventListener('click', () => {
+        g.money -= shCost; g.gear.shovel = true;
+        ctx.AudioSys.sfxGood(); ui.addToast('⛏️ Bought Barangay Shovel (Pala)! Dig glowing Star Cracks for Fossils!', 'gold');
+        syncFarm(); ui.openHardwareShop();
+      });
+      sr.appendChild(sb); list.appendChild(sr);
+
       // Regadera Watering Can Upgrade
       const wcLv = up.waterCanLv || 1;
-      const wcCost = wcLv === 1 ? 240 : 480;
+      const wcCost = g.creativeMode ? 0 : (wcLv === 1 ? 240 : 480);
       const wr = document.createElement('div'); wr.className = 'item-row';
       wr.innerHTML = `<div class="item-info"><div class="item-name">💧 Upgrade Regadera Watering Can (Current: Lv.${wcLv})</div>
         <div class="item-desc">${wcLv >= 3 ? 'MAX GOLD REGADERA! Waters all 36 plots effortlessly!' : 'Waters way more plots per click with less Energy drain!'}</div></div>`;
@@ -532,14 +551,15 @@ export function attachFarmAndShopsUI(ui) {
 
       projects.forEach(pr => {
         const done = !!up[pr.k];
+        const cost = g.creativeMode ? 0 : pr.cost;
         const r = document.createElement('div'); r.className = 'item-row';
         r.innerHTML = `<div class="item-info"><div class="item-name">${done ? '✅' : '🔨'} ${pr.n}</div><div class="item-desc">${pr.d}</div></div>`;
         const b = document.createElement('button'); b.className = 'px-btn ' + (done ? '' : 'primary');
-        b.textContent = done ? 'BUILT ✓' : `₱${pr.cost}`;
-        b.disabled = done || g.money < pr.cost;
+        b.textContent = done ? 'BUILT ✓' : `₱${cost}`;
+        b.disabled = done || g.money < cost;
         b.addEventListener('click', () => {
-          g.money -= pr.cost; up[pr.k] = true; gainXP(40);
-          ctx.AudioSys.sfxGood(); ui.addToast(`🔨 Built ${pr.n} in your Backyard Farm!`, 'gold');
+          g.money -= cost; up[pr.k] = true; gainXP(40);
+          ctx.AudioSys.sfxGood(); ui.addToast(`🔨 Unlocked ${pr.n} in your Backyard Farm!`, 'gold');
           syncFarm(); ui.openHardwareShop();
         });
         r.appendChild(b); list.appendChild(r);
@@ -606,19 +626,25 @@ export function attachFarmAndShopsUI(ui) {
   ui.openFurnitureShop = () => {
     const g = ctx.game;
     const yd = g.farm.yardDecor;
-    ui.openModal('🪑 MUEBLES NI MANG CESAR — 3D YARD & FARM DECOR', (body) => {
-      body.innerHTML = `<p style="margin-top:0;">Animal Crossing style! Every item you buy appears <strong>instantly in 3D</strong> in your Backyard Farm &amp; Bahay front yard!</p><div class="item-list" id="fn-l"></div>`;
+    ui.openModal('🪑 MUEBLES NI MANG CESAR — 3D YARD & INDOOR DECOR', (body) => {
+      body.innerHTML = `<p style="margin-top:0;">Animal Crossing style! Every item you buy appears <strong>instantly in 3D</strong> in your Backyard Farm, Bahay Yard, or inside Bahay #14!</p>
+        <div style="margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="px-btn purple" id="fn-indoor">🛋️ OPEN BAHAY #14 INDOOR DECOR &amp; 3RD-FLOOR MANSION →</button>
+        </div>
+        <div class="item-list" id="fn-l"></div>`;
+      body.querySelector('#fn-indoor').addEventListener('click', () => openHomeDecorModal());
       mountShopVignette(body, 'furniture');
       const list = body.querySelector('#fn-l');
       YARD_DECOR_ITEMS.forEach(it => {
         const owned = !!yd[it.id];
+        const cost = g.creativeMode ? 0 : it.price;
         const r = document.createElement('div'); r.className = 'item-row';
         r.innerHTML = `<div class="item-info"><div class="item-name">${it.name}</div><div class="item-desc">${it.desc}</div></div>`;
         const b = document.createElement('button'); b.className = 'px-btn ' + (owned ? '' : 'primary');
-        b.textContent = owned ? 'PLACED ✓' : `₱${it.price}`;
-        b.disabled = owned || g.money < it.price;
+        b.textContent = owned ? 'PLACED ✓' : `₱${cost}`;
+        b.disabled = owned || g.money < cost;
         b.addEventListener('click', () => {
-          g.money -= it.price; yd[it.id] = true; g.mood = clamp(g.mood + 12, 0, 100); gainXP(25);
+          g.money -= cost; yd[it.id] = true; g.mood = clamp(g.mood + 12, 0, 100); gainXP(25);
           ctx.AudioSys.sfxGood(); ui.addToast(`🌺 Placed ${it.name} in your Backyard Farm & Yard!`, 'gold');
           syncFarm(); ui.openFurnitureShop();
         });
@@ -716,18 +742,27 @@ export function attachFarmAndShopsUI(ui) {
     const donatableIds = [
       ...FISH_SPECIES.map(f => 'fish_' + f.id),
       ...BUG_SPECIES.map(b => 'bug_' + b.id),
-      ...Object.keys(CROPS).slice(0, 6).map(c => 'crop_' + c)
+      ...Object.keys(CROPS).slice(0, 6).map(c => 'crop_' + c),
+      ...HERITAGE_ARTIFACTS.map(a => 'art_' + a.id)
     ];
     const readyToDonate = donatableIds.filter(id => !don[id] && (g.inventory[id] || 0) > 0);
     const totalDon = countMuseumDonations();
 
     ui.openModal(`🏛️ CURATOR ATE CLARA — NATURE MUSEUM (${totalDon}/${donatableIds.length} Donated)`, (body) => {
-      body.innerHTML = `<p style="margin-top:0;">"Mabuhay, Jun-Jun! Donate your first caught Fish, Bugs, or Prize Crops and watch them appear <strong>LIVE in 3D</strong> inside our Aquarium, Butterfly Terrarium &amp; Heritage Hall!"</p>
+      body.innerHTML = `<p style="margin-top:0;">"Mabuhay, Jun-Jun! Donate your caught Fish, Bugs, Crops &amp; unearthed Fossils and watch them appear <strong>LIVE in 3D</strong>!"</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="px-btn primary" id="ms-herit">⛏️ HERITAGE ARTIFACTS WING</button>
+          <button class="px-btn purple" id="ms-gift">🎁 GIFT ATE CLARA (${g.hearts.clara || 1}/5 ❤️)</button>
+          <button class="px-btn green" id="ms-date">💕 LIGAWAN DATE</button>
+        </div>
         <div class="item-list" id="ms-l"></div>`;
+      body.querySelector('#ms-herit').addEventListener('click', () => openMuseumHeritageModal());
+      body.querySelector('#ms-gift').addEventListener('click', () => ui.openGiftModal('clara', 'Curator Ate Clara'));
+      body.querySelector('#ms-date').addEventListener('click', () => openLigawanDateModal('clara'));
       mountShopVignette(body, 'museum');
       const list = body.querySelector('#ms-l');
       if (!readyToDonate.length) {
-        list.innerHTML = `<div style="color:#93c5fd;font-size:17px;">No new specimens in your Bag to donate right now! Catch Fish in Maligaya Creek, swipe Butterflies/Fireflies with your Bug Net, or harvest Backyard Crops!</div>`;
+        list.innerHTML = `<div style="color:#93c5fd;font-size:17px;">No new specimens in your Bag to donate right now! Catch Fish in Maligaya Creek, swipe Butterflies/Fireflies with your Bug Net, dig Star Cracks with your Shovel, or harvest Backyard Crops!</div>`;
       }
       readyToDonate.forEach(id => {
         const it = ITEMS[id];
@@ -740,6 +775,7 @@ export function attachFarmAndShopsUI(ui) {
           if (!g.almanac.donated) g.almanac.donated = {};
           g.almanac.donated[id] = true;
           g.money += grant; g.karma += 2; gainXP(30);
+          addHeart('clara', 'Curator Ate Clara', 1);
           if (countMuseumDonations() >= 3) unlockAch('curator');
           if (ctx.world && ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
           ctx.AudioSys.sfxGood();
@@ -756,7 +792,7 @@ export function attachFarmAndShopsUI(ui) {
   // =======================================================================
   ui.openAlmanacModal = () => {
     const g = ctx.game;
-    const alm = g.almanac || { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} };
+    const alm = g.almanac || { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, artifacts: {}, donated: {} };
     const mkSec = (title, entries, dict) => {
       const got = entries.filter(e => dict && dict[e.id]).length;
       return `<div style="margin:8px 0 4px;font-weight:bold;color:#ffd166;">${title} (${got}/${entries.length})</div>
@@ -765,12 +801,13 @@ export function attachFarmAndShopsUI(ui) {
         </div>`;
     };
     ui.openModal('📖 JUN-JUN ALMANAC & COLLECTION LOG', (body) => {
-      body.innerHTML = mkSec('🌾 Bahay Kubo Crops', Object.values(CROPS), alm.crops)
+      body.innerHTML = mkSec('🌾 Bahay Kubo & Mythic Crops', Object.values(CROPS), alm.crops)
         + mkSec('🥭 Orchard Fruit Trees', Object.values(FRUIT_TREES), alm.trees)
         + mkSec('🐾 Backyard Livestock', Object.values(LIVESTOCK_TYPES), alm.animals)
         + mkSec('🐟 Maligaya Creek Fish', FISH_SPECIES, alm.fish)
         + mkSec('🦋 Barangay Bugs & Butterflies', BUG_SPECIES, alm.bugs)
-        + `<div style="margin-top:8px;padding:8px;background:rgba(56,189,248,0.12);border-radius:6px;font-size:16px;color:#bae6fd;">🏛️ Nature Museum Specimens Donated: <strong>${countMuseumDonations()}/17</strong></div>`;
+        + mkSec('⛏️ Pinoy Fossils & Heritage Artifacts', HERITAGE_ARTIFACTS, alm.artifacts)
+        + `<div style="margin-top:8px;padding:8px;background:rgba(56,189,248,0.12);border-radius:6px;font-size:16px;color:#bae6fd;">🏛️ Nature Museum Specimens Donated: <strong>${countMuseumDonations()}/23</strong></div>`;
     });
   };
 

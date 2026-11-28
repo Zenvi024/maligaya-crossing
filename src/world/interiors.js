@@ -3,11 +3,12 @@
 // Uses InstancedBatcher for repeated pews, classroom desk legs & book rows!
 // =========================================================================
 
-import { MALL_STALLS, FISH_SPECIES, BUG_SPECIES, CROPS } from '../data.js';
+import { MALL_STALLS, FISH_SPECIES, BUG_SPECIES, CROPS, HERITAGE_ARTIFACTS } from '../data.js';
 import { ctx } from '../state.js';
 import { makeTileTex, makeSignTexture, makeRoadTex } from './textures.js';
 import { InstancedBatcher } from '../vfx/instancing.js';
 import { buildBackyardFarm } from './farm.js';
+import { buildGrandBaguio } from './baguio.js';
 
 export function buildAllInteriors(w) {
   const { scene, buildVoxelPerson } = w;
@@ -280,6 +281,88 @@ export function buildAllInteriors(w) {
   hBeam.rotation.x = -Math.PI / 2; hBeam.position.set(-7.6, 0.04, -1.5); w.bahayGroup.add(hBeam);
   const hl = new THREE.PointLight(0xffe4b5, 1.15, 40); hl.position.set(0, 7, 0); w.bahayGroup.add(hl);
 
+  // 6 Placeable 3D Interior Furniture Sets inside Bahay ni Nanay #14!
+  w.bahayDecorGroups = {};
+  const addHomeDecor = (key, fn) => {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    fn(grp);
+    w.bahayGroup.add(grp);
+    w.bahayDecorGroups[key] = grp;
+  };
+
+  // 1. Capiz Shell Chandelier (hanging warmly above the sala)
+  addHomeDecor('capiz_chandy', g => {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.0, 6), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+    rod.position.set(0, 7.6, 1.2); g.add(rod);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.09, 6, 16), new THREE.MeshLambertMaterial({ color: 0xf59e0b }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(0, 6.6, 1.2); g.add(ring);
+    const capizM = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 6), capizM);
+      sh.position.set(Math.cos(a) * 1.25, 6.3, 1.2 + Math.sin(a) * 1.25); g.add(sh);
+    }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    core.position.set(0, 6.45, 1.2); g.add(core);
+  });
+
+  // 2. Sala Tropical Aquarium (East wall, clearly framed inside sala!)
+  addHomeDecor('home_aqua', g => {
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 3.2), darkWood); stand.position.set(9.4, 0.6, 3.6); g.add(stand);
+    const tank = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.55, 3.0), new THREE.MeshPhongMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.48, depthWrite: false, shininess: 100 }));
+    tank.position.set(9.4, 1.98, 3.6); g.add(tank);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 3.1), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+    rim.position.set(9.4, 2.8, 3.6); g.add(rim);
+    [0xfacc15, 0xf97316, 0x38bdf8].forEach((fc, fi) => {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.48), new THREE.MeshBasicMaterial({ color: fc }));
+      f.position.set(9.35, 1.7 + fi * 0.35, 2.8 + fi * 0.8); g.add(f);
+    });
+  });
+
+  // 3. Retro Pixel Arcade Cabinet (East wall)
+  addHomeDecor('home_arcade', g => {
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.6, 1.55), new THREE.MeshLambertMaterial({ color: 0x312e81 }));
+    cab.position.set(9.4, 1.3, -0.8); g.add(cab);
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 1.1), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    scr.position.set(8.64, 1.72, -0.8); g.add(scr);
+    const marq = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 1.25), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    marq.position.set(8.64, 2.42, -0.8); g.add(marq);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 1.4), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+    deck.position.set(8.45, 1.15, -0.8); g.add(deck);
+  });
+
+  // 4. Handwoven Colorful Samar Banig Floor Rug (cleanly clear of center rug!)
+  addHomeDecor('banig_rug', g => {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.05, 3.2), new THREE.MeshLambertMaterial({ color: 0x16a34a }));
+    base.position.set(0, 0.04, -4.6); g.add(base);
+    const mid = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.06, 2.2), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+    mid.position.set(0, 0.045, -4.6); g.add(mid);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.065, 1.2), new THREE.MeshLambertMaterial({ color: 0xe11d48 }));
+    inner.position.set(0, 0.05, -4.6); g.add(inner);
+  });
+
+  // 5. Potted Monstera & Tropical Indoor Palms (4 corners!)
+  addHomeDecor('indoor_palms', g => {
+    const pPot = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+    const pLeaf = new THREE.MeshLambertMaterial({ color: 0x15803d });
+    [[-9.7, -8.5], [9.7, -8.5], [-9.7, 7.2], [9.7, 7.2]].forEach(([px, pz]) => {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.72, 8), pPot); pot.position.set(px, 0.36, pz); g.add(pot);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.4, 6), trunkM); st.position.set(px, 1.15, pz); g.add(st);
+      const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.82, 0), pLeaf); cr.position.set(px, 2.05, pz); g.add(cr);
+    });
+  });
+
+  // 6. Home Platinum Videoke Set (West wall, clearly framed!)
+  addHomeDecor('home_videoke', g => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.5, 1.6), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+    box.position.set(-9.4, 1.25, -1.2); g.add(box);
+    const tv = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 1.2), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+    tv.position.set(-8.65, 1.85, -1.2); g.add(tv);
+    const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 10), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+    spk.rotation.z = Math.PI / 2; spk.position.set(-8.65, 0.78, -1.2); g.add(spk);
+  });
+
   // -----------------------------------------------------------------------
   // 3. PAMANTASAN CLASSROOM & LIBRARY (Instanced Desks, Chairs & Books!)
   // -----------------------------------------------------------------------
@@ -428,96 +511,35 @@ export function buildAllInteriors(w) {
   cbdL.position.set(0, 18, 0);
   w.cbdGroup.add(cbdL);
 
+  // Makati CBD Pop-Up Franchise Branch Site (cbd_branch x:0, z:-14)
+  const cbdBrWrap = new THREE.Group();
+  cbdBrWrap.position.set(0, 0, -15.5);
+  w.cbdBranchLease = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 1.25),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('🏢 MAKATI FRANCHISE LOT · EXPAND HERE!', '#0f172a', '#fde047', '#38bdf8') })
+  );
+  w.cbdBranchLease.position.set(0, 2.5, 0);
+  cbdBrWrap.add(w.cbdBranchLease);
+
+  w.cbdBranchGroup = new THREE.Group();
+  w.cbdBranchGroup.visible = false;
+  const cbdBrBox = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.4, 4.2), new THREE.MeshLambertMaterial({ color: 0xfef08a }));
+  cbdBrBox.position.set(0, 2.2, 0); w.cbdBranchGroup.add(cbdBrBox);
+  const cbdBrRoof = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.55, 4.8), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+  cbdBrRoof.position.set(0, 4.65, 0); w.cbdBranchGroup.add(cbdBrRoof);
+  const cbdBrSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 1.2),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('🧋 JUN-JUN MAKATI CBD POP-UP BRANCH', '#0284c7', '#fde047', '#fff') })
+  );
+  cbdBrSign.position.set(0, 3.6, 2.16); w.cbdBranchGroup.add(cbdBrSign);
+  cbdBrWrap.add(w.cbdBranchGroup);
+  w.cbdGroup.add(cbdBrWrap);
+  w.cbdColliders.push({ minX: -3.8, maxX: 3.8, minZ: -17.8, maxZ: -13.2 });
+
   // -----------------------------------------------------------------------
-  // 5. BAGUIO CITY — BURNHAM PARK & PINE TREES
+  // 5. GRAND 3X BAGUIO CITY (Burnham, Session Road, Cathedral, Mines View & Twinkling Mountains!)
   // -----------------------------------------------------------------------
-  w.baguioGroup = new THREE.Group();
-  w.baguioGroup.visible = false;
-  scene.add(w.baguioGroup);
-
-  const bagGrass = new THREE.Mesh(new THREE.PlaneGeometry(66, 56), new THREE.MeshLambertMaterial({ color: 0x2f6f4e }));
-  bagGrass.rotation.x = -Math.PI / 2;
-  w.baguioGroup.add(bagGrass);
-  w.burnhamLakeMesh = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 0.14, 24), new THREE.MeshPhongMaterial({ color: 0x0284c7, specular: 0xbae6fd, shininess: 110 }));
-  w.burnhamLakeMesh.position.set(0, 0.07, -2);
-  w.baguioGroup.add(w.burnhamLakeMesh);
-  const lakeRim = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.26, 8, 28), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-  lakeRim.rotation.x = Math.PI / 2;
-  lakeRim.position.set(0, 0.14, -2);
-  w.baguioGroup.add(lakeRim);
-  w.baguioColliders.push({ minX: -7.2, maxX: 7.2, minZ: -9.2, maxZ: 5.2 });
-
-  const swWhite = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
-  const swBeak = new THREE.MeshLambertMaterial({ color: 0xf97316 });
-  [0, 2.1, 4.2].forEach((ang, si) => {
-    const sb = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.7), swWhite); hull.position.y = 0.22; sb.add(hull);
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.24), swWhite); neck.position.set(0, 0.72, 0.72); sb.add(neck);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.26, 0.38), swWhite); head.position.set(0, 1.15, 0.84); sb.add(head);
-    const beak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.22), swBeak); beak.position.set(0, 1.12, 1.08); sb.add(beak);
-    w.baguioGroup.add(sb);
-    w.swanBoats.push({ mesh: sb, ang, rad: 4.2 + si * 1.1, speed: 0.32 + si * 0.08 });
-  });
-
-  const mistMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22, depthWrite: false });
-  const mistGeo = new THREE.BoxGeometry(11, 1.4, 5.5);
-  for (let mi = 0; mi < 8; mi++) {
-    const ms = new THREE.Mesh(mistGeo, mistMat);
-    ms.position.set(-28 + mi * 8, 2.8 + (mi % 2) * 1.2, -16 + (mi % 3) * 12);
-    w.baguioGroup.add(ms);
-    w.baguioMist.push({ mesh: ms, speed: 1.4 + (mi % 3) * 0.45 });
-  }
-
-  const bagBatch = new InstancedBatcher(w.baguioGroup);
-  const pMat = new THREE.MeshLambertMaterial({ color: 0x14532d });
-  const ptMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
-  const stLanM = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
-  const lanGlowM = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const padM = new THREE.MeshLambertMaterial({ color: 0x16a34a });
-  const lotM = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
-
-  bagBatch
-    .define('pineTrunk', new THREE.CylinderGeometry(0.3, 0.4, 3.0, 6), ptMat)
-    .define('pineCone1', new THREE.ConeGeometry(2.4, 5.2, 7), pMat)
-    .define('pineCone2', new THREE.ConeGeometry(1.7, 3.8, 7), pMat)
-    .define('lanPost', new THREE.BoxGeometry(0.45, 2.2, 0.45), stLanM)
-    .define('lanGlow', new THREE.BoxGeometry(0.55, 0.55, 0.55), lanGlowM)
-    .define('lanCap', new THREE.ConeGeometry(0.65, 0.45, 4), stLanM)
-    .define('lilyPad', new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), padM)
-    .define('lotus', new THREE.DodecahedronGeometry(0.18, 0), lotM);
-
-  [[-20, -16], [-14, -18], [14, -18], [20, -16], [-20, 0], [20, 0], [-18, 14], [18, 14]].forEach(([px, pz]) => {
-    bagBatch.add('pineTrunk', [px, 1.5, pz]);
-    bagBatch.add('pineCone1', [px, 4.8, pz]);
-    bagBatch.add('pineCone2', [px, 7.2, pz]);
-  });
-  for (let li = 0; li < 6; li++) {
-    const ang = (li / 6) * Math.PI * 2;
-    const lx = Math.cos(ang) * 9.8, lz = -2 + Math.sin(ang) * 9.8;
-    bagBatch.add('lanPost', [lx, 1.1, lz]);
-    bagBatch.add('lanGlow', [lx, 2.35, lz]);
-    bagBatch.add('lanCap', [lx, 2.85, lz]);
-  }
-  for (let lp = 0; lp < 10; lp++) {
-    const a = lp * 1.15, r = 2.0 + (lp % 3) * 2.1;
-    const px = Math.cos(a) * r, pz = -2 + Math.sin(a) * r;
-    bagBatch.add('lilyPad', [px, 0.16, pz]);
-    if (lp % 2 === 0) bagBatch.add('lotus', [px, 0.25, pz]);
-  }
-  bagBatch.build();
-
-  [[-14, -8, 0xe11d48, 'BAGUIO STRAWBERRY STALL'], [14, -8, 0x9333ea, 'BAGUIO NIGHT UKAY']].forEach(([sx, sz, col, txt]) => {
-    const st = new THREE.Mesh(new THREE.BoxGeometry(6, 4.2, 4.5), new THREE.MeshLambertMaterial({ color: col })); st.position.set(sx, 2.1, sz); w.baguioGroup.add(st);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.0), new THREE.MeshBasicMaterial({ map: makeSignTexture(txt, '#111', '#ffd166', '#fff') })); sg.position.set(sx, 3.6, sz + 2.35); w.baguioGroup.add(sg);
-    w.baguioColliders.push({ minX: sx - 3.3, maxX: sx + 3.3, minZ: sz - 2.6, maxZ: sz + 2.6 });
-  });
-  const busBack = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 1.2), new THREE.MeshBasicMaterial({ map: makeSignTexture('BUS BACK TO MANILA', '#b91c1c', '#ffd166', '#fff') }));
-  busBack.position.set(0, 3.8, 18.5);
-  busBack.rotation.y = Math.PI;
-  w.baguioGroup.add(busBack);
-  const bagL = new THREE.PointLight(0xe0f2fe, 1.1, 90);
-  bagL.position.set(0, 16, 0);
-  w.baguioGroup.add(bagL);
+  buildGrandBaguio(w);
 
   // -----------------------------------------------------------------------
   // 6. SIMBAHAN NG SAN ISIDRO — BAROQUE CHURCH INTERIOR (Instanced Pews!)
@@ -746,6 +768,58 @@ export function buildAllInteriors(w) {
     w.museumCropMeshes.push({ id: 'crop_' + ck, mesh: disp });
   });
 
+  // North Wing — Pinoy Fossils & Heritage Artifacts Gallery (6 Velvet Display Cases!)
+  w.museumArtMeshes = [];
+  const artBanner = new THREE.Mesh(
+    new THREE.PlaneGeometry(10.5, 1.05),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('⛏️ PINOY FOSSILS & HERITAGE ARTIFACTS WING', '#78350f', '#fde047', '#f59e0b') })
+  );
+  artBanner.position.set(0, 5.4, -15.85);
+  w.museumGroup.add(artBanner);
+
+  const artCoords = [[-10.2, -14.2], [-7.2, -14.2], [-4.2, -14.2], [4.2, -14.2], [7.2, -14.2], [10.2, -14.2]];
+  const glassCaseM = new THREE.MeshPhongMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22, depthWrite: false, shininess: 100 });
+  HERITAGE_ARTIFACTS.forEach((art, ai) => {
+    const [ax, az] = artCoords[ai];
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 1.55), pewWoodM);
+    ped.position.set(ax, 0.625, az); w.museumGroup.add(ped);
+    const vel = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 1.35), new THREE.MeshLambertMaterial({ color: 0x1e3a8a }));
+    vel.position.set(ax, 1.31, az); w.museumGroup.add(vel);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.35, 1.4), glassCaseM);
+    glass.position.set(ax, 2.02, az); w.museumGroup.add(glass);
+
+    const artMesh = new THREE.Group();
+    const am = new THREE.MeshPhongMaterial({ color: art.color, shininess: 95 });
+    if (art.id === 'galleon_coin') {
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 14), am);
+      coin.rotation.x = Math.PI / 2; artMesh.add(coin);
+    } else if (art.id === 'banga_pot') {
+      const jar = new THREE.Mesh(new THREE.SphereGeometry(0.44, 10, 8), am);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.28, 8), am); rim.position.y = 0.38;
+      artMesh.add(jar, rim);
+    } else if (art.id === 'stegodon_tusk') {
+      const tusk = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.13, 8, 16, Math.PI * 1.15), am);
+      tusk.rotation.z = 0.4; artMesh.add(tusk);
+    } else if (art.id === 'golden_agimat') {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), am);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.07, 6, 14), am);
+      artMesh.add(star, ring);
+    } else if (art.id === 'capiz_reliquary') {
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.52, 0.52), am);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.75, 8, 1, false, 0, Math.PI), new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 100 }));
+      lid.rotation.z = Math.PI / 2; lid.position.y = 0.26;
+      artMesh.add(chest, lid);
+    } else {
+      const loom = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.72, 0.16), am);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.22, 0.18), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+      artMesh.add(loom, stripe);
+    }
+    artMesh.position.set(ax, 1.98, az);
+    artMesh.visible = false;
+    w.museumGroup.add(artMesh);
+    w.museumArtMeshes.push({ id: 'art_' + art.id, mesh: artMesh });
+  });
+
   // Illuminated Museum Exit Threshold
   const musExitMat = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.06, 1.4), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }));
   musExitMat.position.set(0, 0.03, 15.6);
@@ -758,6 +832,7 @@ export function buildAllInteriors(w) {
     w.museumFishMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
     w.museumBugMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
     w.museumCropMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
+    w.museumArtMeshes.forEach(m => { m.mesh.visible = !!don[m.id]; });
   };
 
   // 8. Build the Big 3D Backyard Farm ("Likod-Bahay Bukid") behind Bahay #14!

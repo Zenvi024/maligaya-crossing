@@ -85,11 +85,56 @@
     </div>
   </header>
 
-  <!-- LOCATION, QUEST, ECONOMY & DELIVERY -->
+  <!-- ULTRA-SLIM MOBILE TOP BAR & DRAWER (Shown cleanly on phones & landscape mobile!) -->
+  <div id="mobile-hud" aria-label="Mobile Status Bar">
+    <button id="mob-stats-btn" type="button" aria-label="Toggle Stats Drawer">
+      <span id="mob-money">₱150</span>
+      <span class="mob-minibars">
+        <span class="mb-track"><i id="mob-bar-hunger" style="width:90%;background:#ff922b;"></i></span>
+        <span class="mb-track"><i id="mob-bar-energy" style="width:95%;background:#38d9a9;"></i></span>
+        <span class="mb-track"><i id="mob-bar-mood"   style="width:80%;background:#f06595;"></i></span>
+        <span class="mb-track"><i id="mob-bar-study"  style="width:15%;background:#4dabf7;"></i></span>
+      </span>
+      <span id="mob-chev">▾</span>
+    </button>
+    <div id="mob-right-cluster">
+      <span id="mob-time">D1 5:00P 🌇</span>
+      <button class="mob-ico-btn blue"    id="mob-btn-phone" title="Smartphone & Almanac" aria-label="Phone">📱</button>
+      <button class="mob-ico-btn primary" id="mob-btn-wheel" title="Quick Wheel" aria-label="Quick Wheel">⚡</button>
+      <button class="mob-ico-btn purple"  id="mob-btn-menu"  title="Menu" aria-label="Menu">☰</button>
+    </div>
+  </div>
+  <div id="mobile-subbar">
+    <button id="mob-loc-pill" type="button" title="Open Full GPS Map">📍 North District · 🗺️</button>
+    <span id="mob-fest-pill" style="display:none;">🎉 Fiesta!</span>
+  </div>
+  <div id="mobile-drawer" aria-hidden="true">
+    <div class="mob-drawer-grid">
+      <div class="mob-dstat">🍚 Gutom: <b id="mob-v-hunger">90</b></div>
+      <div class="mob-dstat">⚡ Lakas: <b id="mob-v-energy">95</b></div>
+      <div class="mob-dstat">😊 Saya: <b id="mob-v-mood">80</b></div>
+      <div class="mob-dstat">📚 Aral: <b id="mob-v-study">15%</b></div>
+    </div>
+    <div class="mob-drawer-meta">
+      <span id="mob-d-goal">🎯 Kulang: ₱1,500</span>
+      <span id="mob-d-karma">✨ Karma: 0</span>
+    </div>
+    <div id="mob-d-quest">🎯 Bayaran ang ₱1,500 Tuition/Meralco bago mag-Day 7!</div>
+    <div id="mob-d-econ">📈 Palengke Market: Normal Prices</div>
+    <div class="mob-drawer-actions">
+      <button class="px-btn" id="mob-d-bag">🎒 BAG</button>
+      <button class="px-btn green" id="mob-d-skills">⭐ SKILLS</button>
+      <button class="px-btn" id="mob-d-map">🗺️ MAP</button>
+      <button class="px-btn purple" id="mob-d-save">💾 SAVE</button>
+    </div>
+  </div>
+
+  <!-- LOCATION, QUEST, ECONOMY & DELIVERY (Desktop / Tablet) -->
   <section id="quest-strip" aria-label="Current Location and Objectives">
     <div class="loc-pill" id="loc-name">📍 Maligaya Crossing · North District</div>
     <div class="quest-pill" id="quest-active">🎯 Bayaran ang ₱1,500 Tuition/Meralco &amp; Aral 100% bago mag-Day 7!</div>
     <div class="econ-pill" id="econ-banner">📈 Palengke Market: Normal Prices</div>
+    <div class="fest-pill" id="fest-banner" style="display:none;">🎉 Festival Active!</div>
     <div id="delivery-banner">🛵 ACTIVE DELIVERY: ...</div>
   </section>
 
@@ -128,23 +173,30 @@
   <div id="toast-box"></div>
   <div id="interact-hint">Press [F] or Tap to Interact</div>
 
-  <!-- GTA-STYLE RADIAL QUICK-WHEEL (TAB) -->
+  <!-- GTA-STYLE 10-SLOT RADIAL QUICK-WHEEL (TAB / ⚡) -->
   <div id="radial-overlay">
     <div id="radial-wheel">
-      <button class="radial-center" id="rad-close">⚡ QUICK<br>WHEEL<br><span style="color:#94a3b8;font-size:7px;">[TAB]</span></button>
-      <button class="radial-btn" data-rad="phone"  style="transform: translate(0px, -116px);"><span class="radial-ico">📱</span><span class="radial-txt">Phone</span></button>
-      <button class="radial-btn" data-rad="map"    style="transform: translate(82px, -82px);"><span class="radial-ico">🗺️</span><span class="radial-txt">Full Map</span></button>
-      <button class="radial-btn" data-rad="ride"   style="transform: translate(116px, 0px);"><span class="radial-ico">🚲</span><span class="radial-txt">Ride</span></button>
-      <button class="radial-btn" data-rad="bag"    style="transform: translate(82px, 82px);"><span class="radial-ico">🎒</span><span class="radial-txt">Bag</span></button>
-      <button class="radial-btn" data-rad="skills" style="transform: translate(0px, 116px);"><span class="radial-ico">⭐</span><span class="radial-txt">Skills</span></button>
-      <button class="radial-btn" data-rad="photo"  style="transform: translate(-82px, 82px);"><span class="radial-ico">📸</span><span class="radial-txt">Photo</span></button>
-      <button class="radial-btn" data-rad="gfx"    style="transform: translate(-116px, 0px);"><span class="radial-ico">⚙️</span><span class="radial-txt">GFX</span></button>
-      <button class="radial-btn" data-rad="menu"   style="transform: translate(-82px, -82px);"><span class="radial-ico">☰</span><span class="radial-txt">Menu</span></button>
+      <button class="radial-center" id="rad-close">⚡ QUICK<br>WHEEL<br><span style="color:#94a3b8;font-size:7px;">[CLOSE]</span></button>
+      <button class="radial-btn" data-rad="phone"  style="transform: translate(0px, -124px);"><span class="radial-ico">📱</span><span class="radial-txt">Phone</span></button>
+      <button class="radial-btn" data-rad="map"    style="transform: translate(73px, -100px);"><span class="radial-ico">🗺️</span><span class="radial-txt">Map</span></button>
+      <button class="radial-btn" data-rad="ride"   style="transform: translate(118px, -38px);"><span class="radial-ico">🚙</span><span class="radial-txt">Ride</span></button>
+      <button class="radial-btn" data-rad="bag"    style="transform: translate(118px, 38px);"><span class="radial-ico">🎒</span><span class="radial-txt">Bag</span></button>
+      <button class="radial-btn" data-rad="skills" style="transform: translate(73px, 100px);"><span class="radial-ico">⭐</span><span class="radial-txt">Skills</span></button>
+      <button class="radial-btn" data-rad="story"  style="transform: translate(0px, 124px);"><span class="radial-ico">📜</span><span class="radial-txt">Story</span></button>
+      <button class="radial-btn" data-rad="cam"    style="transform: translate(-73px, 100px);"><span class="radial-ico">🎥</span><span class="radial-txt">Cam</span></button>
+      <button class="radial-btn" data-rad="photo"  style="transform: translate(-118px, 38px);"><span class="radial-ico">📸</span><span class="radial-txt">Photo</span></button>
+      <button class="radial-btn" data-rad="gfx"    style="transform: translate(-118px, -38px);"><span class="radial-ico">⚙️</span><span class="radial-txt">GFX</span></button>
+      <button class="radial-btn" data-rad="save"   style="transform: translate(-73px, -100px);"><span class="radial-ico">💾</span><span class="radial-txt">Save</span></button>
     </div>
   </div>
 
-  <!-- TOUCH / ON-SCREEN 3D CONTROLS -->
+  <!-- TOUCH / ON-SCREEN 3D CONTROLS (Smooth 360° Joystick + D-Pad Option + Smart Contextual Action!) -->
   <div id="touch-controls">
+    <div id="joy-zone" aria-label="Virtual 360 Movement Joystick">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
     <div class="dpad-grid">
       <div></div>
       <button class="ctrl-btn" id="btn-up" aria-label="Move Forward">▲</button>
@@ -154,8 +206,10 @@
       <button class="ctrl-btn" id="btn-right" aria-label="Move Right">▶</button>
     </div>
     <div class="ctrl-group">
-      <button class="ctrl-btn" id="btn-rot-l" title="Rotate Left (Q)" aria-label="Rotate Left">⟲</button>
-      <button class="ctrl-btn" id="btn-rot-r" title="Rotate Right (E)" aria-label="Rotate Right">⟳</button>
+      <button class="ctrl-btn desk-rot-btn" id="btn-rot-l" title="Rotate Left (Q)" aria-label="Rotate Left">⟲</button>
+      <button class="ctrl-btn desk-rot-btn" id="btn-rot-r" title="Rotate Right (E)" aria-label="Rotate Right">⟳</button>
+      <button class="ctrl-btn mob-extra-btn" id="btn-cam-mob" title="Switch Camera" aria-label="Camera">🎥</button>
+      <button class="ctrl-btn mob-extra-btn" id="btn-ride-mob" title="Mount/Dismount Ride" aria-label="Ride" style="display:none;">🚲</button>
       <button class="ctrl-btn jump-btn" id="btn-jump" aria-label="Jump">JMP</button>
       <button class="ctrl-btn action-btn" id="btn-act" aria-label="Interact">ACT</button>
     </div>
@@ -195,9 +249,9 @@
           <img class="title-logo-img" src="./assets/maligaya-crossing-logo.png" alt="Maligaya Crossing - Philippines Simulator Logo" width="390" height="252">
         </picture>
       </div>
-      <p class="title-sub">🇵🇭 Cozy 3D Barangay Life Sim · 7 Playable Maps, 13 Mini-Games &amp; Golden Takipsilim</p>
+      <p class="title-sub">🇵🇭 Grand Cozy 3D Barangay Life Sim · Backyard Farm, 3× Grand Baguio &amp; Endgame Legacy!</p>
       <div class="title-story">
-        Magpatayo ng sariling <strong>Milk Tea &amp; Siomai Business</strong>, i-renovate ang <strong>Bahay ni Nanay</strong> hanggang 2nd Floor, bumisita sa <strong>Simbahan</strong>, <strong>Perya</strong>, <strong>Makati CBD</strong> at <strong>Baguio City</strong>, maglaro ng <strong>Rhythm Videoke</strong>, <strong>3-Point Liga</strong>, <strong>Halo-Halo Rush</strong> &amp; <strong>Sipa</strong>, at mag-adopt kina <strong>Bantay</strong> at <strong>Muning</strong>!
+        Palaguin ang <strong>Likod-Bahay Bukid Farm</strong> at <strong>Multi-City Business Franchise</strong>, manalo bilang <strong>Barangay Captain</strong> para sa <strong>Town Master Plan</strong>, bumuo ng <strong>3-Story Ancestral Mansion</strong>, magmaneho ng sariling <strong>Vespa</strong> o <strong>Owner-Type Jeep</strong>, maghukay ng <strong>Heritage Artifacts</strong>, at mag-roadtrip sa <strong>3× Grand Baguio City</strong> na may kumikislap na ilaw sa kabundukan!
       </div>
 
       <div class="setup-row">

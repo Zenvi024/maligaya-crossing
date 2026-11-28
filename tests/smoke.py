@@ -185,25 +185,35 @@ def run_tests():
         page.keyboard.press("Escape")
         print("   ✓ G GFX Panel + Quality Presets + Audio Mixers verified")
 
-        # Test Esc (Game Menu + Creative Mode + Max Farm Toolkit)
+        # Test Esc (Game Menu + Mobile Controls Toggle + Creative Mode + Max Farm & Master Plan Toolkit)
         page.keyboard.press("Escape")
         time.sleep(0.2)
         assert page.locator("#gm-creative").is_visible(), "Game Menu failed to open on Esc"
+        assert page.locator("#gm-mob-ctrl").is_visible(), "Mobile Controls toggle missing in Game Menu"
         page.click("#gm-creative")
         time.sleep(0.2)
         assert page.evaluate("() => window.__MALIGAYA__.getState().creativeMode === true"), "Creative mode toggle failed"
         page.click("#cr-cash")
+        page.click("#cr-unlock")
+        page.click("#cr-master")
         page.click("#cr-farm-max")
-        time.sleep(0.2)
-        farm_maxed = page.evaluate("""() => {
-            const f = window.__MALIGAYA__.getState().farm;
-            return !!(f && f.upgrades.pigpen && f.upgrades.pond && f.upgrades.pasture && f.upgrades.greenhouse && f.animals.length >= 5);
+        time.sleep(0.25)
+        v21_maxed = page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            const f = g.farm;
+            return !!(
+              f && f.upgrades.pigpen && f.upgrades.pond && f.upgrades.pasture && f.upgrades.greenhouse && f.upgrades.helperHired && f.animals.length >= 5
+              && g.kapitanWon && g.masterPlan.fiesta_stage && g.masterPlan.food_park && g.masterPlan.golden_arch
+              && g.homeReno.thirdFloor && g.homeReno.garage && g.homeDecor.capiz_chandy && g.homeDecor.home_arcade
+              && g.rides.vespa && g.rides.ownerjeep && g.gear.shovel
+              && g.business.cbdBranch && g.business.baguioBranch
+            );
         }""")
-        assert farm_maxed, "Creative Max Farm toolkit failed!"
+        assert v21_maxed, "Creative v21 Endgame & Farm toolkit failed!"
         page.keyboard.press("Escape")
-        print("   ✓ Esc Game Menu + Creative Mode + Max Farm Toolkit verified")
+        print("   ✓ Esc Game Menu + Creative v21 Toolkit (Master Plan, 3F Mansion, Jeep, Farm Helper) verified")
 
-        # Test Complete v8 Save/Load Parity (including Farm + Almanac + Museum!)
+        # Test Complete v9 Save/Load Parity (including v21 Master Plan, Decor, Vehicles, Artifacts & Mobile Control Mode!)
         page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             const acc = window.__MALIGAYA__.getAcc();
@@ -214,16 +224,35 @@ def run_tests():
             g.catAdopted = true;
             g.dailyQuests = { sipa: true, carwash: false, halohalo: true, claimed: { sipa: true } };
             g.homeReno.secondFloor = true;
+            g.homeReno.thirdFloor = true;
+            g.homeReno.garage = true;
+            g.homeDecor.capiz_chandy = true;
+            g.homeDecor.home_aqua = true;
+            g.kapitanWon = true;
+            g.masterPlan.fiesta_stage = true;
+            g.masterPlan.golden_arch = true;
+            g.rides.ownerjeep = true;
+            g.vehiclePaint = 'gold';
+            g.activePetAcc = 'mini_buri';
             g.dailyIncome = 1234;
             g.dailyExpense = 567;
             g.almanac.fish.golden_koi = true;
             g.almanac.bugs.paruparo = true;
+            g.almanac.artifacts.galleon_coin = true;
+            g.almanac.artifacts.banga_pot = true;
+            g.almanac.artifacts.stegodon_tusk = true;
             g.almanac.donated.fish_tilapia = true;
             g.almanac.donated.fish_golden_koi = true;
             g.almanac.donated.bug_paruparo = true;
             g.almanac.donated.bug_alitaptap = true;
             g.almanac.donated.crop_kamatis = true;
             g.almanac.donated.crop_ube = true;
+            g.almanac.donated.art_galleon_coin = true;
+            g.almanac.donated.art_banga_pot = true;
+            g.almanac.donated.art_stegodon_tusk = true;
+            g.almanac.donated.art_golden_agimat = true;
+            g.almanac.donated.art_capiz_reliquary = true;
+            g.almanac.donated.art_cordillera_weave = true;
             g.farm.yardDecor.nipa_kubo = true;
             acc.shades = true; acc.buri = true;
             gfx.preset = 'sunset'; gfx.quality = 'high'; gfx.fov = 56;
@@ -239,14 +268,16 @@ def run_tests():
         assert len(exported_code) > 50, "Base64 Save Code export empty!"
         page.keyboard.press("Escape")
 
-        # Mutate state back to false, then Load Slot 1 and verify EVERY v8 field restored!
+        # Mutate state back to false, then Load Slot 1 and verify EVERY v9 field restored!
         page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             g.creativeMode = false; g.bikeTuned = false; g.bantayUpgraded = false;
-            g.catAdopted = false; g.homeReno.secondFloor = false; g.dailyQuests = { sipa: false, carwash: false, halohalo: false, claimed: {} };
+            g.catAdopted = false; g.homeReno.secondFloor = false; g.homeReno.thirdFloor = false; g.homeReno.garage = false;
+            g.homeDecor = {}; g.kapitanWon = false; g.masterPlan = {}; g.rides.ownerjeep = false; g.vehiclePaint = 'red'; g.activePetAcc = null;
+            g.dailyQuests = { sipa: false, carwash: false, halohalo: false, claimed: {} };
             g.dailyIncome = 0; g.dailyExpense = 0;
-            g.farm.upgrades.greenhouse = false; g.farm.yardDecor.nipa_kubo = false;
-            g.almanac.donated = {};
+            g.farm.upgrades.greenhouse = false; g.farm.upgrades.helperHired = false; g.farm.yardDecor.nipa_kubo = false;
+            g.almanac.donated = {}; g.almanac.artifacts = {};
             window.__MALIGAYA__.getAcc().shades = false;
             window.__MALIGAYA__.getGfx().preset = 'vibrant';
         }""")
@@ -266,11 +297,21 @@ def run_tests():
                 sipaDone: g.dailyQuests.sipa,
                 sipaClaimed: !!(g.dailyQuests.claimed && g.dailyQuests.claimed.sipa),
                 secondFloor: g.homeReno.secondFloor,
+                thirdFloor: g.homeReno.thirdFloor,
+                garage: g.homeReno.garage,
+                capizChandy: !!(g.homeDecor && g.homeDecor.capiz_chandy),
+                kapitanWon: g.kapitanWon,
+                fiestaStage: !!(g.masterPlan && g.masterPlan.fiesta_stage),
+                ownerjeep: !!(g.rides && g.rides.ownerjeep),
+                vehiclePaint: g.vehiclePaint,
+                activePetAcc: g.activePetAcc,
                 dailyIncome: g.dailyIncome,
                 dailyExpense: g.dailyExpense,
                 farmGreenhouse: !!(g.farm && g.farm.upgrades && g.farm.upgrades.greenhouse),
+                farmHelper: !!(g.farm && g.farm.upgrades && g.farm.upgrades.helperHired),
                 farmDecor: !!(g.farm && g.farm.yardDecor && g.farm.yardDecor.nipa_kubo),
                 museumKoi: !!(g.almanac && g.almanac.donated && g.almanac.donated.fish_golden_koi),
+                museumArt: !!(g.almanac && g.almanac.donated && g.almanac.donated.art_stegodon_tusk),
                 shades: acc.shades,
                 buri: acc.buri,
                 preset: gfx.preset,
@@ -281,121 +322,171 @@ def run_tests():
         assert all([
             restored["creativeMode"], restored["bikeTuned"], restored["bantayUpgraded"],
             restored["catAdopted"], restored["sipaDone"], restored["sipaClaimed"],
-            restored["secondFloor"], restored["dailyIncome"] == 1234, restored["dailyExpense"] == 567,
-            restored["farmGreenhouse"], restored["farmDecor"], restored["museumKoi"],
+            restored["secondFloor"], restored["thirdFloor"], restored["garage"], restored["capizChandy"],
+            restored["kapitanWon"], restored["fiestaStage"], restored["ownerjeep"],
+            restored["vehiclePaint"] == "gold", restored["activePetAcc"] == "mini_buri",
+            restored["dailyIncome"] == 1234, restored["dailyExpense"] == 567,
+            restored["farmGreenhouse"], restored["farmHelper"], restored["farmDecor"],
+            restored["museumKoi"], restored["museumArt"],
             restored["shades"], restored["buri"], restored["preset"] == "sunset",
             restored["quality"] == "high", restored["fov"] == 56
-        ]), f"Save/Load parity mismatch: {restored}"
-        print("   ✓ Complete v8 Save/Load parity (Farm + Museum + localStorage + Base64) 100% verified!")
+        ]), f"Save/Load v9 parity mismatch: {restored}"
+        print("   ✓ Complete v9 Save/Load parity (Endgame + Decor + Vehicles + Artifacts + Farm + Museum) 100% verified!")
 
-        # Restore crisp vibrant preset for visual QA screenshots
-        page.evaluate("() => { window.__MALIGAYA__.getGfx().preset = 'vibrant'; window.__MALIGAYA__.getGfx().fov = 50; }")
+        # Restore crisp vibrant preset & re-sync all v21 3D upgrades for visual QA screenshots
+        page.evaluate("""() => {
+            window.__MALIGAYA__.getGfx().preset = 'vibrant';
+            window.__MALIGAYA__.getGfx().fov = 50;
+            const g = window.__MALIGAYA__.getState();
+            g.masterPlan = { fiesta_stage: true, food_park: true, cobble_plaza: true, ejeep_fleet: true, golden_arch: true };
+            g.homeDecor = { capiz_chandy: true, home_aqua: true, home_arcade: true, banig_rug: true, indoor_palms: true, home_videoke: true };
+            g.petAdopted = true;
+            g.riding = 'ownerjeep';
+            window.__MALIGAYA__.syncAll();
+        }""")
 
         # ------------------------------------------------------------------
-        # VISUAL QA SCREENSHOTS OF KEY LANDMARKS & ALL 8 EXTRA SCENES
+        # VISUAL QA SCREENSHOTS OF v21 GRAND SHOWCASE LANDMARKS!
         # ------------------------------------------------------------------
         # Hide HUD briefly (Zen mode) for clean architectural inspection of landmarks!
         page.keyboard.press("KeyH")
         time.sleep(0.15)
 
-        # A. Plaza Maligaya at 5:00 PM Sunset (clean landmark framing)
+        # 1. Town Master Plan Plaza (OPM Stage + Night Food Park + Golden Arch + Floating Sky Lanterns!)
         page.evaluate("""() => {
             window.__MALIGAYA__.enterScene('town', 0, 18.5);
-            window.__MALIGAYA__.setTimeMin(17 * 60);
+            window.__MALIGAYA__.setFestival('lanterns');
+            window.__MALIGAYA__.setTimeMin(18.6 * 60);
         }""")
-        time.sleep(0.4)
-        page.evaluate("() => window.__MALIGAYA__.setCamera(0, 14, 34, 0, 3.5, 6)")
-        page.screenshot(path=os.path.join(SHOT_DIR, "03_plaza_maligaya_sunset.png"))
+        time.sleep(0.55)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-6, 12.5, 29, -4, 4.0, 2)")
+        time.sleep(0.2)
+        page.screenshot(path=os.path.join(SHOT_DIR, "23_master_plan_festival.png"))
+        print("   ✓ Captured Town Master Plan Plaza + OPM Stage + Food Park + Sky Lanterns")
 
-        # B. LRT-2 Switchback Staircase Tower
-        page.evaluate("() => window.__MALIGAYA__.setCamera(18, 10, -8, 6, 6.5, -26)")
-        page.screenshot(path=os.path.join(SHOT_DIR, "04_lrt2_switchback_stairs.png"))
+        # 2. Authentic Real-Life Filipino Houses + 3-Story Bahay Ancestral Mansion + Garage + Owner-Type Jeep!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setFestival(null);
+            window.__MALIGAYA__.setTimeMin(10.5 * 60);
+            const g = window.__MALIGAYA__.getState();
+            g.riding = 'ownerjeep';
+            window.__MALIGAYA__.teleport(-60, -13.5, 0);
+            window.__MALIGAYA__.syncAll();
+        }""")
+        time.sleep(0.45)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-60, 10.5, 4, -64, 4.5, -22)")
+        time.sleep(0.2)
+        page.screenshot(path=os.path.join(SHOT_DIR, "22_filipino_houses_jeep.png"))
+        print("   ✓ Captured Real-Life Filipino Houses + 3F Ancestral Mansion + Garage + Owner-Type Jeep")
 
-        # C. Simbahan ng San Isidro Exterior
-        page.evaluate("() => window.__MALIGAYA__.setCamera(-20, 10, 19, -20, 6.5, 41)")
-        page.screenshot(path=os.path.join(SHOT_DIR, "05_simbahan_exterior.png"))
+        # 3. Decorated Bahay Interior (Capiz Chandelier, Aquarium, Arcade, Banig Rug, Palms, Videoke)
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('bahay', 0, 7.5); window.__MALIGAYA__.syncAll(); }")
+        time.sleep(0.45)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(0, 7.6, 13.5, 0, 2.0, -2.5)")
+        time.sleep(0.2)
+        page.screenshot(path=os.path.join(SHOT_DIR, "24_bahay_decor.png"))
+        print("   ✓ Captured Decorated Bahay #14 Interior (6 Placeable 3D Sets)")
 
-        # D. Barangay Perya & Car Wash District
-        page.evaluate("() => window.__MALIGAYA__.setCamera(62, 11, 20, 78, 5, 40)")
-        page.screenshot(path=os.path.join(SHOT_DIR, "06_perya_district.png"))
-        page.evaluate("() => window.__MALIGAYA__.setCamera(-64, 9, 20, -78, 3.5, 38)")
-        page.screenshot(path=os.path.join(SHOT_DIR, "07_carwash_district.png"))
+        # 4. Museum North Heritage Artifact Wing (All 6 Pinoy Relics + Fossils!)
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('museum', 0, 6.0); window.__MALIGAYA__.syncAll(); }")
+        time.sleep(0.45)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(0, 5.6, -2.5, 0, 2.0, -14.2)")
+        time.sleep(0.2)
+        page.screenshot(path=os.path.join(SHOT_DIR, "25_museum_heritage.png"))
+        print("   ✓ Captured Nature Museum North Heritage Artifact Wing")
 
-        # E. NEW v20 Visual Overhaul Landmarks!
-        # 1) Bahay #14 Lush Yard + Bamboo Farm Gate + Mirrored Yard Decor
-        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(10.5 * 60); window.__MALIGAYA__.setCamera(-68, 9.5, -3, -68, 2.5, -24); }")
-        time.sleep(0.3)
-        page.screenshot(path=os.path.join(SHOT_DIR, "18_residential_gardens.png"))
-        print("   ✓ Captured Bahay #14 Lush Gardens & Backyard Farm Gate")
+        # 5. Grand 3x Baguio City — DAYTIME Panorama (Burnham Lagoon, Session Rd, Cathedral, Rolling Stobosa Hillside Villages!)
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setTimeMin(10.5 * 60);
+            window.__MALIGAYA__.enterScene('baguio', 0, 22.0);
+        }""")
+        time.sleep(0.6)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-8, 22, 46, 4, 5.5, -26)")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "13_baguio_burnham.png"))
+        print("   ✓ Captured Grand 3× Baguio City Daytime Panorama")
 
-        # 2) Maligaya Creek Fairy-Light Bridges, Stone Lanterns, Buko & Bait Hut
-        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(17.5 * 60); window.__MALIGAYA__.setCamera(6, 10.5, 66, 8, 2.5, 46); }")
-        time.sleep(0.3)
-        page.screenshot(path=os.path.join(SHOT_DIR, "19_creek_lanterns.png"))
-        print("   ✓ Captured Maligaya Creek Fairy Bridges, Lanterns, Buko & Bait Hut")
+        # 6. Grand 3x Baguio City — NIGHT / MINES VIEW OVERLOOK (550+ Twinkling Faraway Mountain City Lights & Glowing Villages!)
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setTimeMin(20.0 * 60);
+            window.__MALIGAYA__.enterScene('baguio', 0, -47.0);
+        }""")
+        time.sleep(0.6)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(0, 9.5, -36, 0, 14.0, -130)")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "21_baguio_night_lights.png"))
+        print("   ✓ Captured Grand 3× Baguio Mines View Night — Twinkling Mountain Villages & City Lights!")
 
-        # 3) Deep South Agri-Market Strip (Agrivet, Nursery, Hardware, Kakanin, Muebles, Museum) & Night Lamps!
-        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(19.5 * 60); window.__MALIGAYA__.teleport(-54, 62); window.__MALIGAYA__.setCamera(-42, 12, 52, -52, 3.2, 76); }")
-        time.sleep(0.5)
-        page.screenshot(path=os.path.join(SHOT_DIR, "17_agri_strip_lamps.png"))
-        print("   ✓ Captured Deep South Agri-Market Strip & Dynamic Dusk/Night Lamps")
-
-        # 4) Sunday Bagsakan Booth, Dusk Balut Kariton & TODA Terminal Shed!
-        page.evaluate("() => { const g = window.__MALIGAYA__.getState(); g.day = 7; window.__MALIGAYA__.setTimeMin(17.5 * 60); window.__MALIGAYA__.teleport(0, 18.5); window.__MALIGAYA__.setCamera(2, 10, 32, 0, 2.5, 16); }")
-        time.sleep(0.4)
-        page.screenshot(path=os.path.join(SHOT_DIR, "20_plaza_bagsakan_toda.png"))
-        print("   ✓ Captured Sunday Bagsakan, Dusk Balut Kariton & TODA Terminal")
-
-        # F. Walkable Interiors + NEW Big Backyard Farm + NEW Nature Museum!
-        for mode, sx, sz, shot in [
-            ("church", 0, 12.5, "08_simbahan_interior.png"),
-            ("bahay",  0, 7.5,  "09_bahay_interior.png"),
-            ("mall",   0, 14.5, "10_mall_interior.png"),
-            ("campus", 0, 9.5,  "11_campus_interior.png"),
-            ("cbd",    0, 16.0, "12_makati_cbd.png"),
-            ("baguio", 0, 14.0, "13_baguio_burnham.png"),
-            ("museum", 0, 12.2, "16_nature_museum.png"),
-        ]:
-            page.evaluate(f"() => window.__MALIGAYA__.enterScene('{mode}', {sx}, {sz})")
-            time.sleep(0.45)
-            page.keyboard.down("KeyQ")
-            time.sleep(0.35)
-            page.keyboard.up("KeyQ")
-            time.sleep(0.2)
-            page.screenshot(path=os.path.join(SHOT_DIR, shot))
-            print(f"   ✓ Entered & captured {mode}")
-
-        # G. Big Backyard Farm (Hero Panoramic Overview at Sunny Morning!)
+        # 7. Big Backyard Farm with Kuya Enteng Helper, Oak Aging Barrels & Farm Companion Pets!
         page.evaluate("() => { window.__MALIGAYA__.setTimeMin(10 * 60); window.__MALIGAYA__.enterScene('farm', 0, 18.0); }")
         time.sleep(0.5)
         page.evaluate("() => window.__MALIGAYA__.setCamera(0, 22, 34, 0, 1.5, -2)")
         time.sleep(0.25)
         page.screenshot(path=os.path.join(SHOT_DIR, "15_backyard_farm.png"))
-        print("   ✓ Entered & captured Big Backyard Farm (36 Plots, Orchard, Livestock, Greenhouse & Decor)")
+        print("   ✓ Captured Big Backyard Farm (Kuya Enteng, Aging Barrels, Livestock & Companion Pets)")
 
-        # Restore HUD & test Responsive 1440x900 + Mobile 390x844
-        page.keyboard.press("KeyH")
-        page.evaluate("() => window.__MALIGAYA__.enterScene('town', -64, -16.2)")
+        # ------------------------------------------------------------------
+        # RESPONSIVE DESKTOP + MOBILE PORTRAIT (390x844) + MOBILE LANDSCAPE (844x390) ZERO-OVERLAP QA!
+        # ------------------------------------------------------------------
+        page.keyboard.press("KeyH")  # Restore HUD!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setTimeMin(17 * 60);
+            window.__MALIGAYA__.enterScene('town', -64, -15.5);
+        }""")
         page.set_viewport_size({"width": 1440, "height": 900})
         time.sleep(0.35)
         r1440 = page.evaluate("""() => {
-            const get = (s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
+            const get = (s) => { const el = document.querySelector(s); if (!el) return null; const st = getComputedStyle(el); if (st.display === 'none') return null; const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
             return { hud: get('#hud'), quest: get('#quest-strip'), mm: get('#minimap-box') };
         }""")
         assert not boxes_overlap(r1440["hud"], r1440["quest"]), f"1440x900 overlap hud/quest: {r1440}"
         assert not boxes_overlap(r1440["hud"], r1440["mm"]), f"1440x900 overlap hud/mm: {r1440}"
         print("   ✓ Zero HUD overlaps at 1440x900")
 
+        # Mobile Portrait 390x844 — Verify ultra-slim top bar, 360° Joystick, contextual Action pill & ZERO overlaps!
         page.set_viewport_size({"width": 390, "height": 844})
-        time.sleep(0.4)
+        time.sleep(0.45)
         page.screenshot(path=os.path.join(SHOT_DIR, "14_mobile_390.png"))
         r390 = page.evaluate("""() => {
-            const get = (s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
-            return { hud: get('#hud'), quest: get('#quest-strip'), mm: get('#minimap-box') };
+            const get = (s) => { const el = document.querySelector(s); if (!el) return null; const st = getComputedStyle(el); if (st.display === 'none') return null; const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
+            return {
+              deskHud: get('#hud'),
+              deskHint: get('#interact-hint'),
+              mobHud: get('#mobile-hud'),
+              subbar: get('#mobile-subbar'),
+              joy: get('#joy-zone'),
+              act: get('#btn-act'),
+              jmp: get('#btn-jump')
+            };
         }""")
-        assert not boxes_overlap(r390["hud"], r390["quest"]), f"390x844 overlap hud/quest: {r390}"
-        assert not boxes_overlap(r390["hud"], r390["mm"]), f"390x844 overlap hud/mm: {r390}"
-        print("   ✓ Zero HUD overlaps at mobile 390x844")
+        assert r390["deskHud"] is None, f"Desktop #hud must be hidden on mobile 390px: {r390}"
+        assert r390["deskHint"] is None, f"Desktop #interact-hint must be hidden on mobile: {r390}"
+        assert r390["mobHud"] is not None and r390["mobHud"]["height"] <= 56, f"Mobile top bar too tall: {r390['mobHud']}"
+        assert r390["joy"] is not None and r390["joy"]["width"] >= 80, f"360° Joystick not visible: {r390['joy']}"
+        assert not boxes_overlap(r390["mobHud"], r390["subbar"]), f"mobHud overlaps subbar: {r390}"
+        assert not boxes_overlap(r390["joy"], r390["act"]), f"joystick overlaps action pill: {r390}"
+        assert not boxes_overlap(r390["jmp"], r390["act"]), f"jump overlaps action pill: {r390}"
+        # Test tapping stats bar to expand Mobile Drawer, then closing it!
+        page.click("#mob-stats-btn")
+        time.sleep(0.2)
+        assert page.locator("#mobile-drawer.open").count() == 1, "Mobile stats drawer failed to open!"
+        page.screenshot(path=os.path.join(SHOT_DIR, "26_mobile_drawer.png"))
+        page.click("#mob-stats-btn")
+        time.sleep(0.15)
+        print(f"   ✓ Mobile Portrait 390x844 verified! Slim top bar = {r390['mobHud']['height']:.1f}px, 360° Joystick + Smart Action Pill, ZERO overlaps!")
+
+        # Mobile Landscape 844x390 — Verify clean landscape layout & ZERO overlaps!
+        page.set_viewport_size({"width": 844, "height": 390})
+        time.sleep(0.45)
+        page.screenshot(path=os.path.join(SHOT_DIR, "27_mobile_landscape.png"))
+        r844 = page.evaluate("""() => {
+            const get = (s) => { const el = document.querySelector(s); if (!el) return null; const st = getComputedStyle(el); if (st.display === 'none') return null; const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
+            return { mobHud: get('#mobile-hud'), subbar: get('#mobile-subbar'), joy: get('#joy-zone'), act: get('#btn-act') };
+        }""")
+        assert r844["mobHud"] is not None and r844["mobHud"]["height"] <= 56, f"Landscape mobHud too tall: {r844}"
+        assert not boxes_overlap(r844["mobHud"], r844["subbar"]), f"Landscape mobHud overlaps subbar: {r844}"
+        assert not boxes_overlap(r844["joy"], r844["act"]), f"Landscape joystick overlaps action pill: {r844}"
+        print("   ✓ Mobile Landscape 844x390 verified with ZERO overlaps!")
 
         # Also test standalone google-sites-embed.html!
         page2 = context.new_page()

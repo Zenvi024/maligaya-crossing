@@ -1,5 +1,5 @@
 // =========================================================================
-// SHARED RUNTIME CONTEXT, GAME STATE & COMPLETE SAVE/LOAD PARITY (v8 BUKID)
+// SHARED RUNTIME CONTEXT, GAME STATE & COMPLETE SAVE/LOAD PARITY (v9 GRAND)
 // =========================================================================
 
 import {
@@ -12,6 +12,10 @@ export const ctx = {
   selectedDiff: 'normal',
   game: null,
   keys: { left: false, right: false, forward: false, back: false, jump: false, rotL: false, rotR: false },
+  joyVec: { x: 0, y: 0 }, // Smooth 360° mobile analog joystick input
+  mobileControlMode: 'joystick', // 'joystick' | 'dpad'
+  mobileHudExpanded: false,
+  mobileMapOpen: false,
   activeModal: null,
   activeDialogue: null,
   nearbyTarget: null,
@@ -102,6 +106,7 @@ export function defaultFarmState(isSandbox = false) {
       sprinklers: false,
       greenhouse: false,
       expandedPlots: isSandbox,
+      helperHired: false,
       waterCanLv: 1
     },
     shippingBin: [], // { itemId, qty, unitPrice }
@@ -153,33 +158,44 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     xp: 0,
     skillPoints: isSandbox ? 5 : 1,
     skills: { talino: 0, diskarte: 0, karisma: 0, tibay: 0 },
-    hearts: { nanay: 2, bea: 1, kuyaboy: 0, alingnena: 0 },
+    hearts: { nanay: 2, bea: 1, kuyaboy: 0, alingnena: 0, clara: 1 },
     career: null,
     achievements: {},
-    business: { level: 0, pendingProfit: 0, stock: 0, staffHired: false },
+    business: { level: 0, pendingProfit: 0, stock: 0, staffHired: false, cbdBranch: false, baguioBranch: false, autoStaff: false },
+    kapitanWon: false,
+    masterPlan: { fiesta_stage: false, food_park: false, cobble_plaza: false, ejeep_fleet: false, golden_arch: false },
+    homeDecor: { capiz_chandy: false, home_aqua: false, home_arcade: false, banig_rug: false, indoor_palms: false, home_videoke: false },
+    datesDone: {},
+    handaanDay: 0,
+    festivalOverride: null, // null | 'bagsakan' | 'panagbenga' | 'lanterns' | 'pasko'
     petAdopted: false,
     bantayUpgraded: false,
     catAdopted: false,
+    petTricks: { sit: true, spin: false, highfive: false, fetch: false },
+    petAcc: { bandana: false, mini_buri: false, gold_bow: false },
+    activePetAcc: null,
     bikeTuned: false,
+    vehiclePaint: 'chrome',
+    digSpotsDug: {},
     muning: { x: -42, z: 68 },
     dailyQuests: { sipa: false, carwash: false, halohalo: false, claimed: {} },
     garden: { planted: true, ready: true },
     farm: defaultFarmState(isSandbox),
-    almanac: { crops: {}, trees: { calamansi: true }, animals: { manok: true }, fish: {}, bugs: {}, donated: {} },
+    almanac: { crops: {}, trees: { calamansi: true }, animals: { manok: true }, fish: {}, bugs: {}, artifacts: {}, donated: {} },
     farmRequestsDone: {},
     bagsakanWonDay: 0,
     condoOwned: false,
     berMonths: false,
-    homeReno: { bed: false, aircon: false, pc: false, tv: false, secondFloor: false },
+    homeReno: { bed: false, aircon: false, pc: false, tv: false, secondFloor: false, thirdFloor: false, garage: false },
     townProj: { solar: false, garden: false, court: false },
-    rides: { bmx: isSandbox, ebike: false },
+    rides: { bmx: isSandbox, ebike: false, vespa: false, ownerjeep: false },
     riding: null,
     delivery: null,
     deliveryCooldown: 0,
     commuting: null,
     gcMessages: [
       { who: '👩🏽 Nanay Rosa', txt: 'Jun-Jun, may malaking Backyard Farm tayo sa likod ng Bahay #14! May hinog nang Kangkong at si Putak ang manok natin!' },
-      { who: '🌱 Aling Rosa (Nursery)', txt: 'Bukas na ang Agri-Market Strip sa Deep South Looban — Seeds, Agrivet Poultry & Piglets, Hardware, Kakanin at Nature Museum!' }
+      { who: '🌲 Victory Liner Baguio', txt: 'Grand Baguio City is now 3× bigger! Visit Burnham Lagoon, Session Road, Cathedral, Wright Park & Mines View mountain lights!' }
     ],
     inventory: {
       pandesal: 1, kopiko: 1, raw_rice: 1, raw_egg: 1,
@@ -187,7 +203,7 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     },
     gear: {
       payong: false, reviewer: false, scicalc: false, minifan: false,
-      tsinelas: false, powerbank: false, fishing_rod: isSandbox, bug_net: isSandbox
+      tsinelas: false, powerbank: false, fishing_rod: isSandbox, bug_net: isSandbox, shovel: isSandbox
     },
     ownedOutfits: { polo: true },
     outfit: 'polo',
@@ -209,6 +225,8 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
       examScore: 0,
       dogPettedDay: 0,
       endlessMode: isSandbox,
+      baguioMinesViewed: false,
+      baguioSessionVisited: false,
       chatDay: {}
     },
     player: { x: -64, y: 0, z: -16.2, vx: 0, vy: 0, vz: 0, yaw: 0, onGround: true, walkPhase: 0 },
@@ -230,7 +248,7 @@ export function resetPlayerAccessories() {
 
 export function recordAlmanac(cat, id) {
   const g = ctx.game;
-  if (!g.almanac) g.almanac = { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} };
+  if (!g.almanac) g.almanac = { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, artifacts: {}, donated: {} };
   if (!g.almanac[cat]) g.almanac[cat] = {};
   const isNew = !g.almanac[cat][id];
   g.almanac[cat][id] = true;
@@ -249,7 +267,8 @@ export function advanceFarmDay(newWeather) {
   const g = ctx.game;
   if (!g.farm) g.farm = defaultFarmState(g.mode === 'sandbox');
   const f = g.farm;
-  const autoWater = (newWeather === 'rain' || newWeather === 'typhoon' || f.upgrades.sprinklers);
+  const helper = !!f.upgrades.helperHired;
+  const autoWater = (newWeather === 'rain' || newWeather === 'typhoon' || f.upgrades.sprinklers || helper);
   const stormDamage = (newWeather === 'typhoon' && !f.upgrades.greenhouse);
   const hasCarabao = f.animals.some(a => a.type === 'kalabaw');
 
@@ -261,7 +280,7 @@ export function advanceFarmDay(newWeather) {
     }
     const def = CROPS[pl.crop];
     if (!def) { pl.crop = null; return; }
-    if (pl.watered) {
+    if (pl.watered || helper) {
       pl.age += pl.fertilized ? 1.5 : 1;
       if (pl.age >= def.growDays) {
         pl.age = def.growDays;
@@ -287,16 +306,20 @@ export function advanceFarmDay(newWeather) {
     }
   });
 
-  // 3. Advance livestock growth & daily produce
+  // 3. Advance livestock growth & daily produce (Kuya Enteng auto-feeds & ships ready eggs/milk!)
   f.animals.forEach(an => {
     const def = LIVESTOCK_TYPES[an.type];
     if (!def) return;
-    if (an.fed) {
+    if (helper && an.ready && def.produceId) {
+      f.shippingBin.push({ itemId: def.produceId, qty: 1, unitPrice: def.sellValue || 45 });
+      an.ready = false;
+    }
+    if (an.fed || helper) {
       an.age++;
       if (an.age >= def.adultDays) an.ready = true;
-      if (an.petted) an.hearts = Math.min(5, (an.hearts || 0) + 1);
+      if (an.petted || helper) an.hearts = Math.min(5, (an.hearts || 0) + 1);
     }
-    an.fed = false;
+    an.fed = helper;
     an.petted = false;
   });
 
@@ -312,8 +335,10 @@ export function advanceFarmDay(newWeather) {
   f.lastFarmPayout = farmPayout;
   if (farmPayout > 0) g.money += farmPayout;
 
-  // Reset daily farm requests
+  // Reset daily farm requests & daily glowing star-crack dig spots!
   g.farmRequestsDone = {};
+  g.digSpotsDug = {};
+  if (ctx.world && ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
 
   if (ctx.world && ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
   return farmPayout;
@@ -388,7 +413,7 @@ export function addHeart(npcKey, npcName, bonus = 0) {
 export function serializeState() {
   const g = ctx.game;
   return {
-    v: 8,
+    v: 9,
     savedAt: new Date().toLocaleString(),
     mode: g.mode,
     difficulty: g.difficulty,
@@ -421,10 +446,21 @@ export function serializeState() {
     career: g.career,
     achievements: { ...g.achievements },
     business: { ...g.business },
+    kapitanWon: !!g.kapitanWon,
+    masterPlan: { ...(g.masterPlan || {}) },
+    homeDecor: { ...(g.homeDecor || {}) },
+    datesDone: { ...(g.datesDone || {}) },
+    handaanDay: g.handaanDay || 0,
+    festivalOverride: g.festivalOverride || null,
     petAdopted: !!g.petAdopted,
     bantayUpgraded: !!g.bantayUpgraded,
     catAdopted: !!g.catAdopted,
+    petTricks: { ...(g.petTricks || {}) },
+    petAcc: { ...(g.petAcc || {}) },
+    activePetAcc: g.activePetAcc || null,
     bikeTuned: !!g.bikeTuned,
+    vehiclePaint: g.vehiclePaint || 'chrome',
+    digSpotsDug: { ...(g.digSpotsDug || {}) },
     muning: g.muning ? { x: g.muning.x, z: g.muning.z } : { x: -42, z: 68 },
     dailyQuests: {
       sipa: !!(g.dailyQuests && g.dailyQuests.sipa),
@@ -434,7 +470,7 @@ export function serializeState() {
     },
     garden: { ...g.garden },
     farm: g.farm ? JSON.parse(JSON.stringify(g.farm)) : defaultFarmState(g.mode === 'sandbox'),
-    almanac: g.almanac ? JSON.parse(JSON.stringify(g.almanac)) : { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} },
+    almanac: g.almanac ? JSON.parse(JSON.stringify(g.almanac)) : { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, artifacts: {}, donated: {} },
     farmRequestsDone: { ...(g.farmRequestsDone || {}) },
     bagsakanWonDay: g.bagsakanWonDay || 0,
     condoOwned: !!g.condoOwned,
@@ -455,6 +491,7 @@ export function serializeState() {
     px: g.player.x,
     pz: g.player.z,
     playerAccState: { ...ctx.playerAccState },
+    mobileControlMode: ctx.mobileControlMode || 'joystick',
     gfxSettings: { ...ctx.gfxSettings },
     audioSettings: ctx.AudioSys ? {
       enabled: !!ctx.AudioSys.enabled,
@@ -483,14 +520,15 @@ export function applyLoadedState(d) {
     shippingBin: Array.isArray(d.farm.shippingBin) ? d.farm.shippingBin : []
   } : baseFarm;
 
-  const baseAlm = { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, donated: {} };
+  const baseAlm = { crops: {}, trees: {}, animals: {}, fish: {}, bugs: {}, artifacts: {}, donated: {} };
   const loadedAlm = d.almanac && typeof d.almanac === 'object' ? {
-    crops:   { ...(d.almanac.crops || {}) },
-    trees:   { ...(d.almanac.trees || {}) },
-    animals: { ...(d.almanac.animals || {}) },
-    fish:    { ...(d.almanac.fish || {}) },
-    bugs:    { ...(d.almanac.bugs || {}) },
-    donated: { ...(d.almanac.donated || {}) }
+    crops:     { ...(d.almanac.crops || {}) },
+    trees:     { ...(d.almanac.trees || {}) },
+    animals:   { ...(d.almanac.animals || {}) },
+    fish:      { ...(d.almanac.fish || {}) },
+    bugs:      { ...(d.almanac.bugs || {}) },
+    artifacts: { ...(d.almanac.artifacts || {}) },
+    donated:   { ...(d.almanac.donated || {}) }
   } : baseAlm;
 
   Object.assign(g, {
@@ -523,10 +561,21 @@ export function applyLoadedState(d) {
     career: d.career || null,
     achievements: { ...(d.achievements || {}) },
     business: { ...g.business, ...(d.business || {}) },
+    kapitanWon: !!d.kapitanWon,
+    masterPlan: { ...g.masterPlan, ...(d.masterPlan || {}) },
+    homeDecor: { ...g.homeDecor, ...(d.homeDecor || {}) },
+    datesDone: { ...(d.datesDone || {}) },
+    handaanDay: d.handaanDay || 0,
+    festivalOverride: d.festivalOverride || null,
     petAdopted: !!d.petAdopted,
     bantayUpgraded: !!d.bantayUpgraded,
     catAdopted: !!d.catAdopted,
+    petTricks: { ...g.petTricks, ...(d.petTricks || {}) },
+    petAcc: { ...g.petAcc, ...(d.petAcc || {}) },
+    activePetAcc: d.activePetAcc || null,
     bikeTuned: !!d.bikeTuned,
+    vehiclePaint: d.vehiclePaint || 'chrome',
+    digSpotsDug: { ...(d.digSpotsDug || {}) },
     muning: d.muning ? { x: d.muning.x ?? -42, z: d.muning.z ?? 68 } : { x: -42, z: 68 },
     dailyQuests: {
       sipa: !!(d.dailyQuests && d.dailyQuests.sipa),
@@ -564,12 +613,15 @@ export function applyLoadedState(d) {
   ctx.displayedMoney = g.money;
   ctx.lastTrackedMoney = g.money;
 
-  // Restore wearable 3D accessories
+  // Restore wearable 3D accessories & mobile control preference
   const acc = d.playerAccState || {};
   ctx.playerAccState.shades = !!acc.shades;
   ctx.playerAccState.buri = !!acc.buri;
   ctx.playerAccState.scarf = !!acc.scarf;
   ctx.playerAccState.sablay = !!acc.sablay;
+  if (d.mobileControlMode === 'dpad' || d.mobileControlMode === 'joystick') {
+    ctx.mobileControlMode = d.mobileControlMode;
+  }
 
   // Restore graphics settings if present
   if (d.gfxSettings && typeof d.gfxSettings === 'object') {
@@ -592,10 +644,13 @@ export function applyLoadedState(d) {
     ctx.world.syncTownUpgrades();
     if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
     if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
+    if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+    if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
     ctx.world.applyPlayerOutfit();
     ctx.world.syncPlayerAccessories();
   }
   if (ctx.ui.applyGfxSettings) ctx.ui.applyGfxSettings();
+  if (ctx.ui.syncMobileControlMode) ctx.ui.syncMobileControlMode();
 }
 
 export function encodeSaveCode(obj) {
@@ -651,6 +706,7 @@ export function saveGfxPrefs() {
   try {
     localStorage.setItem(STORAGE_PREFIX + 'prefs', JSON.stringify({
       gfxSettings: ctx.gfxSettings,
+      mobileControlMode: ctx.mobileControlMode || 'joystick',
       audio: ctx.AudioSys ? {
         musicVol: ctx.AudioSys.musicVol,
         sfxVol: ctx.AudioSys.sfxVol,
@@ -666,6 +722,9 @@ export function loadGfxPrefs() {
     if (!raw) return;
     const p = JSON.parse(raw);
     if (p.gfxSettings) Object.assign(ctx.gfxSettings, p.gfxSettings);
+    if (p.mobileControlMode === 'dpad' || p.mobileControlMode === 'joystick') {
+      ctx.mobileControlMode = p.mobileControlMode;
+    }
     if (p.audio && ctx.AudioSys) {
       if (typeof p.audio.musicVol === 'number') ctx.AudioSys.musicVol = clamp(p.audio.musicVol, 0, 1);
       if (typeof p.audio.sfxVol === 'number') ctx.AudioSys.sfxVol = clamp(p.audio.sfxVol, 0, 1);

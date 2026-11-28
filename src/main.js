@@ -38,6 +38,10 @@ function clearAllKeys() {
   ctx.keys.jump = false;
   ctx.keys.rotL = false;
   ctx.keys.rotR = false;
+  ctx.joyVec.x = 0;
+  ctx.joyVec.y = 0;
+  const knob = document.getElementById('joy-knob');
+  if (knob) knob.style.transform = 'translate(0px, 0px)';
   document.querySelectorAll('.ctrl-btn.pressed').forEach(el => el.classList.remove('pressed'));
 }
 
@@ -142,12 +146,12 @@ function update(dt) {
     if (keys.rotR) g.camAngle += dt * 1.8;
     if (keys.forward) ctx.photoDist = clamp(ctx.photoDist - dt * 12, 6, 38);
     if (keys.back) ctx.photoDist = clamp(ctx.photoDist + dt * 12, 6, 38);
-    if (g.sceneMode === 'town') {
+    if (g.sceneMode === 'town' || g.sceneMode === 'baguio') {
       const ph = g.timeMin / 60;
-      w.updateSkyDome(ph, g.weather);
+      w.updateSkyDome(ph, g.sceneMode === 'baguio' ? 'sunny' : g.weather);
       const sAng = ((ph - 6) / 13) * Math.PI;
       w.sunLight.position.set(g.player.x + Math.cos(sAng) * 35, Math.max(10, Math.sin(sAng) * 45), g.player.z + 20);
-      w.sunMesh.visible = ph >= 6.0 && ph < 18.2;
+      w.sunMesh.visible = g.sceneMode === 'town' && ph >= 6.0 && ph < 18.2;
       w.sunMesh.position.set(g.player.x - Math.cos(sAng) * 65, Math.sin(sAng) * 48 + 4, -58);
       if (w.sunHaloSprite) { w.sunHaloSprite.visible = w.sunMesh.visible; w.sunHaloSprite.position.copy(w.sunMesh.position); }
     }
@@ -209,13 +213,100 @@ function update(dt) {
     w.cbdBeacons.forEach(bc => { bc.visible = bOn; });
   }
   if (g.sceneMode === 'baguio') {
-    if (w.burnhamLakeMesh) w.burnhamLakeMesh.material.color.setHex(Math.sin(tNow * 2.2) > 0 ? 0x0284c7 : 0x0ea5e9);
+    const bh = g.timeMin / 60;
+    const bNight = bh >= 18.0 || bh < 6.0;
+    const bDusk  = bh >= 16.5 && bh < 18.5;
+    if (w.burnhamLakeMesh) {
+      w.burnhamLakeMesh.material.color.setHex(bNight ? 0x0c4a6e : (Math.sin(tNow * 2.2) > 0 ? 0x0284c7 : 0x0ea5e9));
+    }
     w.swanBoats.forEach(sb => {
       sb.ang += dt * sb.speed;
-      sb.mesh.position.set(Math.cos(sb.ang) * sb.rad, 0.08 + Math.sin(tNow * 3 + sb.ang) * 0.04, -2 + Math.sin(sb.ang) * sb.rad);
+      const cz = sb.cz !== undefined ? sb.cz : -6;
+      sb.mesh.position.set(Math.cos(sb.ang) * sb.rad, 0.08 + Math.sin(tNow * 3 + sb.ang) * 0.04, cz + Math.sin(sb.ang) * sb.rad);
       sb.mesh.rotation.y = -sb.ang;
     });
-    w.baguioMist.forEach(ms => { ms.mesh.position.x += ms.speed * dt; if (ms.mesh.position.x > 34) ms.mesh.position.x = -34; });
+    w.baguioMist.forEach(ms => {
+      ms.mesh.position.x += ms.speed * dt;
+      if (ms.mesh.position.x > 74) ms.mesh.position.x = -74;
+    });
+    // Animated White Baguio Taxis looping around Burnham Scenic Loop (x = ±22, z = -28..24)
+    if (w.baguioTaxis) {
+      w.baguioTaxis.forEach(tx => {
+        tx.t = (tx.t + dt * tx.speed) % 1;
+        const t = tx.t;
+        if (t < 0.25) {
+          const f = t / 0.25;
+          tx.mesh.position.set(22, 0, 24 - f * 52);
+          tx.mesh.rotation.y = Math.PI;
+        } else if (t < 0.5) {
+          const f = (t - 0.25) / 0.25;
+          tx.mesh.position.set(22 - f * 44, 0, -28);
+          tx.mesh.rotation.y = -Math.PI / 2;
+        } else if (t < 0.75) {
+          const f = (t - 0.5) / 0.25;
+          tx.mesh.position.set(-22, 0, -28 + f * 52);
+          tx.mesh.rotation.y = 0;
+        } else {
+          const f = (t - 0.75) / 0.25;
+          tx.mesh.position.set(-22 + f * 44, 0, 24);
+          tx.mesh.rotation.y = Math.PI / 2;
+        }
+      });
+    }
+    // Wright Park Ponies gentle trot & graze
+    if (w.baguioPonies) {
+      w.baguioPonies.forEach(pn => {
+        pn.mesh.position.x = pn.baseX + Math.sin(tNow * 0.8 + pn.phase) * 1.4;
+        pn.mesh.position.y = Math.abs(Math.sin(tNow * 4.5 + pn.phase)) * 0.08;
+        pn.mesh.rotation.y = Math.cos(tNow * 0.8 + pn.phase) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      });
+    }
+    // Strolling Sweater-Clad Baguio Tourists
+    if (w.baguioTourists) {
+      w.baguioTourists.forEach(tr => {
+        const s = Math.sin(tNow * 0.45 + tr.phase);
+        const c = Math.cos(tNow * 0.45 + tr.phase);
+        if (tr.path === 'h') {
+          tr.mesh.position.x = tr.bx + s * tr.r;
+          tr.mesh.rotation.y = c >= 0 ? Math.PI / 2 : -Math.PI / 2;
+        } else {
+          tr.mesh.position.z = tr.bz + s * tr.r;
+          tr.mesh.rotation.y = c >= 0 ? 0 : Math.PI;
+        }
+        animateLimbs(tr.mesh, tNow * 6.5 + tr.phase, true);
+      });
+    }
+    // Twinkling Mountain Village Lights, Starry Cordillera Sky & Warm Baguio Streetlamps!
+    if (w.baguioStars) {
+      w.baguioStars.visible = bNight || bDusk;
+      w.baguioStars.rotation.y += dt * 0.005;
+    }
+    if (w.baguioCityLightGroup) {
+      w.baguioCityLightGroup.visible = true;
+      const tw = (bNight || bDusk) ? (1.0 + Math.sin(tNow * 3.8) * 0.04) : 0.78;
+      w.baguioCityLightGroup.scale.set(1, tw, 1);
+    }
+    if (w.baguioLampGlows) {
+      const lScale = (bNight || bDusk) ? (1.15 + Math.sin(tNow * 5) * 0.08) : 0.65;
+      w.baguioLampGlows.forEach(lg => lg.scale.setScalar(lScale));
+    }
+    if (w.baguioNightLights) {
+      w.baguioNightLights.forEach(nl => { nl.intensity = bNight ? 1.25 : (bDusk ? 0.85 : 0.32); });
+    }
+    // Dynamic Cordillera Sky, Fog & Pine Sun!
+    w.updateSkyDome(bh, 'sunny');
+    w.skyDome.position.set(g.player.x, 0, g.player.z);
+    w.skyDome.visible = true;
+    const sunAng = ((bh - 6) / 13) * Math.PI;
+    w.sunLight.position.set(g.player.x + Math.cos(sunAng) * 40, Math.max(12, Math.sin(sunAng) * 50), g.player.z + 25);
+    w.sunLight.target.position.set(g.player.x, 0, g.player.z);
+    w.sunLight.intensity = bNight ? 0.22 : (bDusk ? 0.78 : 1.02);
+    w.sunLight.color.setHex(bNight ? 0x6384c8 : (bDusk ? 0xff9f68 : 0xfff7ed));
+    w.hemiLight.intensity = bNight ? 0.22 : (bDusk ? 0.42 : 0.58);
+    w.ambientLight.intensity = bNight ? 0.14 : 0.22;
+    const bagFog = bNight ? 0x0b132b : (bDusk ? 0x5c3758 : 0x93c5fd);
+    w.scene.background.setHex(bagFog);
+    if (w.scene.fog) w.scene.fog.color.setHex(bagFog);
   }
   if (g.sceneMode === 'farm') {
     if (w.farmSprinklers) w.farmSprinklers.forEach(sp => { sp.rotation.y += dt * 4.5; });
@@ -239,6 +330,31 @@ function update(dt) {
         an.mesh.rotation.y = -an.ang;
       }
     }
+    // Kuya Enteng Farm Helper cheerful idle sway + Farm Companion Mode pets!
+    if (w.kuyaEntengMesh && w.farmStructureGroups && w.farmStructureGroups.helper && w.farmStructureGroups.helper.visible) {
+      w.kuyaEntengMesh.rotation.y = Math.sin(tNow * 0.9) * 0.55;
+      if (w.kuyaEntengMesh.userData.limbs) w.kuyaEntengMesh.userData.limbs.armR.rotation.x = -0.5 + Math.sin(tNow * 3.5) * 0.25;
+    }
+    if (w.farmBantay && w.farmBantay.visible) {
+      const tx = g.player.x - 1.9, tz = g.player.z + 1.4;
+      const dx = tx - w.farmBantay.position.x, dz = tz - w.farmBantay.position.z, d = Math.hypot(dx, dz);
+      if (d > 1.1) {
+        w.farmBantay.position.x += (dx / d) * Math.min(d, 8.5 * dt);
+        w.farmBantay.position.z += (dz / d) * Math.min(d, 8.5 * dt);
+        w.farmBantay.rotation.y = Math.atan2(dx, dz) - Math.PI / 2;
+      }
+      if (w.farmBantayTail) w.farmBantayTail.rotation.z = Math.sin(tNow * 14) * 0.45;
+    }
+    if (w.farmMuning && w.farmMuning.visible) {
+      const tx = g.player.x + 1.8, tz = g.player.z + 1.5;
+      const dx = tx - w.farmMuning.position.x, dz = tz - w.farmMuning.position.z, d = Math.hypot(dx, dz);
+      if (d > 1.1) {
+        w.farmMuning.position.x += (dx / d) * Math.min(d, 8.2 * dt);
+        w.farmMuning.position.z += (dz / d) * Math.min(d, 8.2 * dt);
+        w.farmMuning.rotation.y = Math.atan2(dx, dz) - Math.PI / 2;
+      }
+      w.farmMuning.position.y = Math.abs(Math.sin(tNow * 8)) * 0.08;
+    }
   }
   if (g.sceneMode === 'museum') {
     if (w.museumFishMeshes) {
@@ -257,6 +373,19 @@ function update(dt) {
     }
     if (w.museumCropMeshes) {
       w.museumCropMeshes.forEach(cm => { if (cm.mesh.visible) cm.mesh.rotation.y += dt * 1.15; });
+    }
+    if (w.museumArtMeshes) {
+      w.museumArtMeshes.forEach(am => { if (am.mesh.visible) am.mesh.rotation.y += dt * 0.95; });
+    }
+  }
+  // Glowing Star-Crack Dig Spot Sparkle Animation (Town, Farm & Grand Baguio!)
+  if (w.digSpotMeshes) {
+    for (let i = 0; i < w.digSpotMeshes.length; i++) {
+      const ds = w.digSpotMeshes[i];
+      if (ds.scene === g.sceneMode && ds.mesh.visible && ds.spark) {
+        ds.spark.rotation.y += dt * 2.8;
+        ds.spark.position.y = 0.68 + Math.sin(tNow * 4.5 + i) * 0.14;
+      }
     }
   }
 
@@ -473,27 +602,35 @@ function update(dt) {
     }
   }
 
-  // Movement & Physics
+  // Movement & Physics (Analog 360° Joystick + Digital WASD/Arrows)
   if (keys.rotL) g.camAngle -= dt * 2.1;
   if (keys.rotR) g.camAngle += dt * 2.1;
 
+  const canDriveHere = g.sceneMode === 'town' || g.sceneMode === 'baguio';
   let speed = (g.sceneMode === 'town' && g.weather === 'typhoon' && !g.gear.payong) ? 7.5 : 12.2;
   if (g.gear.tsinelas) speed *= 1.2;
   speed *= (1 + g.skills.tibay * 0.08);
   const tuneMult = g.bikeTuned ? 1.2 : 1.0;
-  if (g.sceneMode === 'town' && g.riding === 'bmx') speed *= 1.65 * tuneMult;
-  if (g.sceneMode === 'town' && g.riding === 'ebike') speed *= 2.15 * tuneMult;
+  if (canDriveHere && g.riding === 'bmx') speed *= 1.55 * tuneMult;
+  if (canDriveHere && g.riding === 'ebike') speed *= 1.85 * tuneMult;
+  if (canDriveHere && g.riding === 'vespa') speed *= 2.05 * tuneMult;
+  if (canDriveHere && g.riding === 'ownerjeep') speed *= 2.28 * tuneMult;
 
-  let inX = 0, inZ = 0;
+  let inX = ctx.joyVec.x || 0;
+  let inZ = ctx.joyVec.y || 0;
   if (keys.left) inX -= 1;
   if (keys.right) inX += 1;
   if (keys.forward) inZ -= 1;
   if (keys.back) inZ += 1;
-  if (inX !== 0 || inZ !== 0) {
-    const len = Math.hypot(inX, inZ); inX /= len; inZ /= len;
+  const rawLen = Math.hypot(inX, inZ);
+  if (rawLen > 0.08) {
+    const mag = Math.min(1, rawLen);
+    inX /= rawLen; inZ /= rawLen;
     const cos = Math.cos(g.camAngle), sin = Math.sin(g.camAngle);
     const wx = inX * cos + inZ * sin, wz = -inX * sin + inZ * cos;
-    p.vx = wx * speed; p.vz = wz * speed; p.yaw = Math.atan2(wx, wz); p.walkPhase += dt * 11;
+    p.vx = wx * speed * mag; p.vz = wz * speed * mag;
+    p.yaw = Math.atan2(wx, wz);
+    p.walkPhase += dt * (8 + 4 * mag);
   } else {
     p.vx *= 0.72; p.vz *= 0.72;
     if (Math.abs(p.vx) < 0.1) p.vx = 0;
@@ -506,7 +643,7 @@ function update(dt) {
   else if (g.sceneMode === 'bahay')  { p.x = clamp(p.x + p.vx * dt, -10.5, 10.5); p.z = clamp(p.z + p.vz * dt, -9.5, 9.8); resolveCollisions(p, w.bahayColliders); }
   else if (g.sceneMode === 'campus') { p.x = clamp(p.x + p.vx * dt, -13.5, 13.5); p.z = clamp(p.z + p.vz * dt, -11.5, 11.8); resolveCollisions(p, w.campusColliders); }
   else if (g.sceneMode === 'cbd')    { p.x = clamp(p.x + p.vx * dt, -26, 26); p.z = clamp(p.z + p.vz * dt, -22, 22); resolveCollisions(p, w.cbdColliders); }
-  else if (g.sceneMode === 'baguio') { p.x = clamp(p.x + p.vx * dt, -26, 26); p.z = clamp(p.z + p.vz * dt, -22, 20); resolveCollisions(p, w.baguioColliders); }
+  else if (g.sceneMode === 'baguio') { p.x = clamp(p.x + p.vx * dt, -65, 65); p.z = clamp(p.z + p.vz * dt, -55, 55); resolveCollisions(p, w.baguioColliders); }
   else if (g.sceneMode === 'church') { p.x = clamp(p.x + p.vx * dt, -12.5, 12.5); p.z = clamp(p.z + p.vz * dt, -14.5, 15.2); resolveCollisions(p, w.churchColliders); }
   else if (g.sceneMode === 'farm')   { p.x = clamp(p.x + p.vx * dt, -28.5, 28.5); p.z = clamp(p.z + p.vz * dt, -21.5, 22.5); resolveCollisions(p, w.farmColliders); }
   else if (g.sceneMode === 'museum') { p.x = clamp(p.x + p.vx * dt, -14.8, 14.8); p.z = clamp(p.z + p.vz * dt, -14.8, 15.2); resolveCollisions(p, w.museumColliders); }
@@ -514,18 +651,28 @@ function update(dt) {
   p.y += p.vy * dt;
   if (p.y <= 0) { p.y = 0; p.vy = 0; p.onGround = true; }
 
-  // Player Mesh, Gear & Accessories
+  // Player Mesh, Gear, Vehicles & Accessories
+  const isDriving = !!(g.riding && canDriveHere);
   w.playerMesh.visible = g.camMode !== 3;
-  w.playerMesh.position.set(p.x, p.y + (g.riding && g.sceneMode === 'town' ? 0.35 : 0), p.z);
+  w.playerMesh.position.set(p.x, p.y + (isDriving ? (g.riding === 'ownerjeep' ? 0.52 : 0.35) : 0), p.z);
   w.playerMesh.rotation.y = p.yaw;
-  animateLimbs(w.playerMesh, p.walkPhase, (Math.abs(p.vx) > 0.5 || Math.abs(p.vz) > 0.5) && p.onGround, !!(g.riding && g.sceneMode === 'town'));
-  w.playerUmbrella.visible = ((g.sceneMode === 'town' || g.sceneMode === 'farm') && (g.weather === 'rain' || g.weather === 'typhoon') && g.gear.payong);
+  animateLimbs(w.playerMesh, p.walkPhase, (Math.abs(p.vx) > 0.5 || Math.abs(p.vz) > 0.5) && p.onGround, isDriving);
+  w.playerUmbrella.visible = ((g.sceneMode === 'town' || g.sceneMode === 'farm') && (g.weather === 'rain' || g.weather === 'typhoon') && g.gear.payong && g.riding !== 'ownerjeep');
 
   const pSpd = Math.hypot(p.vx, p.vz);
-  if (g.riding === 'bmx' && pSpd > 0.4) w.bikeWheels.forEach(wh => { wh.rotation.x += pSpd * dt * 2.4; });
-  if (g.riding === 'ebike' && pSpd > 0.4) w.ebikeWheels.forEach(wh => { wh.rotation.x += pSpd * dt * 2.8; });
+  if (isDriving && pSpd > 0.4) {
+    if (g.riding === 'bmx') w.bikeWheels.forEach(wh => { wh.rotation.x += pSpd * dt * 2.4; });
+    if (g.riding === 'ebike') w.ebikeWheels.forEach(wh => { wh.rotation.x += pSpd * dt * 2.8; });
+    if (g.riding === 'vespa' && w.vespaWheels) w.vespaWheels.forEach(wh => { wh.rotation.x += pSpd * dt * 3.0; });
+    if (g.riding === 'ownerjeep' && w.jeepRideWheels) w.jeepRideWheels.forEach(wh => { wh.rotation.x += pSpd * dt * 2.6; });
+  }
+  const curHr = g.timeMin / 60;
+  const darkHeadlights = (curHr >= 17.3 || curHr < 6.2 || g.weather === 'rain' || g.weather === 'typhoon');
+  if (w.playerHeadlightBeam) {
+    w.playerHeadlightBeam.visible = isDriving && (g.riding === 'vespa' || g.riding === 'ownerjeep') && darkHeadlights;
+  }
   if (w.playerGearMeshes.headphones) w.playerGearMeshes.headphones.visible = (ctx.AudioSys.enabled && (ctx.AudioSys.trackMode !== 'auto' || g.outfit === 'hoodie'));
-  if (w.playerGearMeshes.book) w.playerGearMeshes.book.visible = (!!g.gear.reviewer && !g.riding && !ctx.phoneModalOpen);
+  if (w.playerGearMeshes.book) w.playerGearMeshes.book.visible = (!!g.gear.reviewer && !isDriving && !ctx.phoneModalOpen);
   if (w.playerGearMeshes.phone) w.playerGearMeshes.phone.visible = ctx.phoneModalOpen;
 
   const isStorm = g.weather === 'rain' || g.weather === 'typhoon';
@@ -547,7 +694,7 @@ function update(dt) {
     w.scene.fog.color.setHex(isNight ? 0x0f172a : (isStorm ? 0x64748b : 0x93c5fd));
   }
 
-  // TOWN LIGHTING, WEATHER, NPCS & POOLED VFX
+  // TOWN LIGHTING, WEATHER, NPCS, FESTIVALS & POOLED VFX
   if (g.sceneMode === 'town') {
     const h = g.timeMin / 60;
     const isNight = h >= 18.0 || h < 6.2;
@@ -555,11 +702,41 @@ function update(dt) {
     // CRITICAL ANTI-REGRESSION GUARDRAIL: lampsOn & bistroOn hoisted cleanly at top!
     const lampsOn = isNight && (!brownout || g.townProj.solar);
     const bistroOn = (h >= 17.0 || h < 6.4) && !brownout;
+    const activeFest = ui.getActiveFest();
+    const festId = activeFest ? activeFest.id : null;
 
     w.balutMesh.visible = (h >= 17.0 || h < 4.5);
-    if (w.bagsakanGroup) w.bagsakanGroup.visible = (g.day % 7 === 0);
+    if (w.bagsakanGroup) w.bagsakanGroup.visible = (festId === 'bagsakan' || g.day % 7 === 0);
     w.peryaBooth.visible = isNight;
     w.floodWaterMesh.visible = g.weather === 'typhoon';
+
+    // Seasonal Filipino Festival 3D Effects (Sky Lanterns & Panagbenga Petals!)
+    const showLanterns = (festId === 'lanterns' || (festId === 'pasko' && isNight));
+    if (w.skyLanterns) {
+      w.skyLanterns.forEach(lt => {
+        lt.mesh.visible = showLanterns;
+        if (showLanterns) {
+          lt.mesh.position.y += lt.speed * dt;
+          if (lt.mesh.position.y > 29) lt.mesh.position.y = 4.2;
+          lt.mesh.position.x = lt.bx + Math.sin(tNow * 0.8 + lt.phase) * 1.4;
+          lt.mesh.position.z = lt.bz + Math.cos(tNow * 0.6 + lt.phase) * 1.1;
+          lt.mesh.rotation.y += dt * 0.7;
+        }
+      });
+    }
+    const showPetals = (festId === 'panagbenga');
+    if (w.festivalPetals) {
+      w.festivalPetals.forEach(pt => {
+        pt.mesh.visible = showPetals;
+        if (showPetals) {
+          pt.mesh.position.y -= pt.speed * dt;
+          pt.mesh.position.x += Math.sin(tNow * 1.8 + pt.phase) * dt * 2.2;
+          pt.mesh.rotation.x += dt * 2.2;
+          pt.mesh.rotation.z += dt * 1.8;
+          if (pt.mesh.position.y < 0.25) pt.mesh.position.y = 14 + (pt.phase % 5);
+        }
+      });
+    }
 
     for (const c of g.collectibles) {
       if (!c.collected && Math.hypot(p.x - c.x, p.z - c.z) < 1.65) {
@@ -760,7 +937,7 @@ function update(dt) {
         starTimer = 6 + Math.random() * 8;
         w.particles.spawnShootingStar(p.x - 45 + Math.random() * 35, 58 + Math.random() * 16, -68);
       }
-      if (g.day === 6) {
+      if (g.day === 6 || festId === 'pasko' || festId === 'lanterns') {
         fiestaFwTimer -= dt;
         if (fiestaFwTimer <= 0) {
           fiestaFwTimer = 4.5 + Math.random() * 3;
@@ -770,8 +947,8 @@ function update(dt) {
     }
   }
 
-  // Dynamic Bike Speed FOV & Smooth Camera with Interior Wall-Avoidance!
-  const targetFov = ctx.gfxSettings.fov + (g.riding && pSpd > 6 ? Math.min(8, (pSpd - 6) * 0.6) : 0);
+  // Dynamic Ride Speed FOV & Smooth Camera with Interior Wall-Avoidance!
+  const targetFov = ctx.gfxSettings.fov + (isDriving && pSpd > 6 ? Math.min(8, (pSpd - 6) * 0.6) : 0);
   if (Math.abs(w.camera.fov - targetFov) > 0.05) {
     w.camera.fov += (targetFov - w.camera.fov) * Math.min(1, dt * 6);
     w.camera.updateProjectionMatrix();
@@ -780,11 +957,11 @@ function update(dt) {
   if (ctx.debugCamLock) {
     // Hold deterministic inspection camera until enterScene/teleport/clearCameraLock
   } else if (g.camMode === 3) {
-    const eyeY = p.y + 1.85 + (g.riding && g.sceneMode === 'town' ? 0.35 : 0);
+    const eyeY = p.y + 1.85 + (isDriving ? 0.40 : 0);
     w.camera.position.set(p.x, eyeY, p.z);
     w.camera.lookAt(p.x - Math.sin(g.camAngle) * 12, eyeY - 0.35, p.z - Math.cos(g.camAngle) * 12);
   } else {
-    const isOutdoor = g.sceneMode === 'town' || g.sceneMode === 'farm';
+    const isOutdoor = g.sceneMode === 'town' || g.sceneMode === 'farm' || g.sceneMode === 'baguio';
     const baseDist = !isOutdoor ? 12.5 : (g.camMode === 0 ? 18 : (g.camMode === 1 ? 24 : 10));
     const dist = ctx.activeDialogue ? baseDist * 0.68 : baseDist;
     const height = !isOutdoor ? 7.5 : (g.camMode === 0 ? 10.5 : (g.camMode === 1 ? 18 : 4.8));
@@ -813,23 +990,31 @@ function update(dt) {
     pp.el.style.opacity = Math.min(1, pp.life * 1.5);
   }
 
-  // Proximity Interaction Detection
+  // Proximity Interaction Detection (including Glowing Star-Crack Dig Spots across Town, Farm & Baguio!)
   ctx.nearbyTarget = null;
-  if (g.sceneMode === 'mall') {
+  if (w.digSpotMeshes && (g.sceneMode === 'town' || g.sceneMode === 'farm' || g.sceneMode === 'baguio')) {
+    for (const ds of w.digSpotMeshes) {
+      if (ds.scene === g.sceneMode && ds.mesh.visible && Math.hypot(p.x - ds.x, p.z - ds.z) < 3.2) {
+        ctx.nearbyTarget = { type: 'dig_spot', obj: ds, label: '[F] ⛏️ Dig Glowing Star Crack!' };
+        break;
+      }
+    }
+  }
+  if (!ctx.nearbyTarget && g.sceneMode === 'mall') {
     for (const st of MALL_STALLS) { if (Math.hypot(p.x - st.x, p.z - st.z) < Math.max(st.w, st.d) * 0.72 + 2.2) { ctx.nearbyTarget = { type: 'mallstall', obj: st, label: `[F] ${st.action}` }; break; } }
-  } else if (g.sceneMode === 'bahay') {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'bahay') {
     for (const sp of BAHAY_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 3.4) { ctx.nearbyTarget = { type: 'bahayspot', obj: sp, label: `[F] ${sp.label}` }; break; } }
-  } else if (g.sceneMode === 'campus') {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'campus') {
     for (const sp of CAMPUS_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 3.6) { ctx.nearbyTarget = { type: 'campusspot', obj: sp, label: `[F] ${sp.label}` }; break; } }
-  } else if (g.sceneMode === 'cbd') {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'cbd') {
     for (const sp of CBD_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 5.0) { ctx.nearbyTarget = { type: 'cbdspot', obj: sp, label: `[F] ${sp.label}` }; break; } }
-  } else if (g.sceneMode === 'baguio') {
-    for (const sp of BAGUIO_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 5.0) { ctx.nearbyTarget = { type: 'baguiospot', obj: sp, label: `[F] ${sp.label}` }; break; } }
-  } else if (g.sceneMode === 'church') {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'baguio') {
+    for (const sp of BAGUIO_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 5.6) { ctx.nearbyTarget = { type: 'baguiospot', obj: sp, label: `[F] ${sp.label}` }; break; } }
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'church') {
     for (const sp of CHURCH_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 4.4) { ctx.nearbyTarget = { type: 'churchspot', obj: sp, label: `[F] ${sp.label}` }; break; } }
-  } else if (g.sceneMode === 'museum') {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'museum') {
     for (const sp of MUSEUM_SPOTS) { if (Math.hypot(p.x - sp.x, p.z - sp.z) < 4.6) { ctx.nearbyTarget = { type: 'museumspot', obj: sp, label: `[F] ${sp.label}` }; break; } }
-  } else if (g.sceneMode === 'farm') {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'farm') {
     for (const sp of FARM_SPOTS) {
       const r = ['farm_plots', 'farm_orchard', 'farm_pond', 'farm_pasture'].includes(sp.id) ? 5.8 : 4.4;
       if (Math.hypot(p.x - sp.x, p.z - sp.z) < r) { ctx.nearbyTarget = { type: 'farmspot', obj: sp, label: `[F] ${sp.label}` }; break; }
@@ -838,14 +1023,14 @@ function update(dt) {
       const sp = FARM_SPOTS.find(s => s.id === 'farm_plots');
       if (sp) ctx.nearbyTarget = { type: 'farmspot', obj: sp, label: `[F] ${sp.label}` };
     }
-  } else {
+  } else if (!ctx.nearbyTarget && g.sceneMode === 'town') {
     for (const t of w.trikeMeshes) { if (Math.hypot(p.x - t.mesh.position.x, p.z - t.mesh.position.z) < 4.6) { ctx.nearbyTarget = { type: 'vehicle', name: t.name, fare: 15, label: `[F] Para! Ride ${t.name}` }; break; } }
     if (!ctx.nearbyTarget) { for (const j of w.jeepMeshes) { if (Math.hypot(p.x - j.mesh.position.x, p.z - j.mesh.position.z) < 5.6) { ctx.nearbyTarget = { type: 'vehicle', name: j.name, fare: 13, label: `[F] Para! Ride ${j.name}` }; break; } } }
     if (!ctx.nearbyTarget && Math.hypot(p.x - g.taho.x, p.z - g.taho.z) < 3.0) ctx.nearbyTarget = { type: 'taho', label: '[F] Bumili ng Taho (₱20)' };
     else if (!ctx.nearbyTarget && w.farmGatePos && Math.hypot(p.x - w.farmGatePos.x, p.z - w.farmGatePos.z) < 4.4) ctx.nearbyTarget = { type: 'farm_gate', label: '[F] 🌾 Enter Big Backyard Farm (Bukid ni Jun-Jun)!' };
     else if (!ctx.nearbyTarget && w.balutMesh && w.balutMesh.visible && Math.hypot(p.x - (-13.8), p.z - 18.8) < 4.2) ctx.nearbyTarget = { type: 'balut_cart', label: '[F] 🥚 Dusk Balut, Penoy & Chicharon Kariton' };
     else if (!ctx.nearbyTarget && w.bagsakanGroup && w.bagsakanGroup.visible && Math.hypot(p.x - (-9.5), p.z - 15.6) < 4.5) ctx.nearbyTarget = { type: 'bagsakan', label: '[F] 🏆 Sunday Barangay Bagsakan Harvest Contest!' };
-    else if (!ctx.nearbyTarget && Math.hypot(p.x - g.aspin.x, p.z - g.aspin.z) < 2.8) ctx.nearbyTarget = { type: 'aspin', label: g.petAdopted ? '[F] Pet Companion Bantay 🐕' : '[F] Pet / Adopt Bantay the Aspin 🐕' };
+    else if (!ctx.nearbyTarget && Math.hypot(p.x - g.aspin.x, p.z - g.aspin.z) < 2.8) ctx.nearbyTarget = { type: 'aspin', label: g.petAdopted ? '[F] Pet / Tricks & Outfits: Bantay 🐕' : '[F] Pet / Adopt Bantay the Aspin 🐕' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - g.tanod.x, p.z - g.tanod.z) < 3.0) ctx.nearbyTarget = { type: 'tanod', label: '[F] Kausapin si Kuya Tanod 👮🏽' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - (-25.5), p.z - (-17.0)) < 3.0) ctx.nearbyTarget = { type: 'marites', label: '[F] Kausapin si Aling Marites 🗣️' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - w.bulletinBoardPos.x, p.z - w.bulletinBoardPos.z) < 3.6) ctx.nearbyTarget = { type: 'bulletin', label: '[F] 📋 Barangay Side-Quest Bulletin Board & Sipa!' };
@@ -904,15 +1089,32 @@ function update(dt) {
     } else gpsBar.style.display = 'none';
   }
 
-  // Context-Aware Action Card
+  // Context-Aware Desktop Action Card & Smart Mobile Contextual Action Pill!
   const hint = document.getElementById('interact-hint');
+  const actBtn = document.getElementById('btn-act');
+  const isMobileVp = window.innerWidth <= 820 || (window.innerHeight <= 500 && window.innerWidth > window.innerHeight);
   if (ctx.nearbyTarget) {
     hint.style.display = 'block';
     const raw = ctx.nearbyTarget.label.replace(/^\[F\]\s*/, '');
     const title = ctx.nearbyTarget.obj && ctx.nearbyTarget.obj.name ? ctx.nearbyTarget.obj.name : raw;
     const sub = ctx.nearbyTarget.obj && ctx.nearbyTarget.obj.action ? ctx.nearbyTarget.obj.action : 'Press [F] or Tap to interact';
     hint.innerHTML = `<div class="act-card-row"><span class="act-keycap">F</span><div><div class="act-title">${title}</div><div class="act-sub">${sub}</div></div></div>`;
-  } else hint.style.display = 'none';
+    if (actBtn) {
+      actBtn.classList.add('has-target');
+      if (isMobileVp) {
+        const cleanMob = raw.split('—')[0].split('(')[0].trim();
+        actBtn.textContent = cleanMob.length > 16 ? (cleanMob.slice(0, 15) + '…') : cleanMob;
+      } else {
+        actBtn.textContent = 'ACT';
+      }
+    }
+  } else {
+    hint.style.display = 'none';
+    if (actBtn) {
+      actBtn.classList.remove('has-target');
+      actBtn.textContent = 'ACT';
+    }
+  }
 
   // Throttled HUD (~8 FPS) & Minimap (~12 FPS)
   fpsHudAcc += dt; if (fpsHudAcc >= 0.12) { fpsHudAcc = 0; ui.updateHUD(); }
@@ -937,8 +1139,9 @@ function togglePhotoMode() {
   if (!ctx.game.started || ctx.activeModal || ctx.activeDialogue) return;
   ctx.photoMode = !ctx.photoMode;
   clearAllKeys();
+  ctx.ui.toggleMobileDrawer(false);
   const hide = ctx.photoMode ? 'none' : '';
-  ['hud', 'quest-strip', 'minimap-box', 'touch-controls', 'interact-hint'].forEach(id => {
+  ['hud', 'mobile-hud', 'mobile-subbar', 'quest-strip', 'minimap-box', 'touch-controls', 'interact-hint'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = hide;
   });
@@ -977,14 +1180,26 @@ function snapPhotoPostcard() {
 
 function toggleRide() {
   const g = ctx.game;
-  if (g.sceneMode !== 'town') { ctx.ui.addToast('Bawal mag-bike sa loob ng gusali!', 'warn'); return; }
-  if (!g.rides.bmx && !g.rides.ebike) { ctx.ui.addToast('Bumili muna ng BMX/E-Bike kay Mang Tony!', 'warn'); return; }
-  if (g.riding) { g.riding = null; ctx.AudioSys.sfxClick(); }
-  else {
-    g.riding = g.rides.ebike ? 'ebike' : 'bmx';
+  if (g.sceneMode !== 'town' && g.sceneMode !== 'baguio') {
+    ctx.ui.addToast('Bawal magmaneho sa loob ng gusali! Lumabas muna sa kalsada o Baguio.', 'warn');
+    return;
+  }
+  const hasAny = !!(g.rides.bmx || g.rides.ebike || g.rides.vespa || g.rides.ownerjeep);
+  if (!hasAny) {
+    ctx.ui.addToast('Bumili muna ng BMX, E-Bike, Vespa, o Owner-Type Jeep kay Mang Tony!', 'warn');
+    return;
+  }
+  if (g.riding) {
+    g.riding = null;
+    ctx.AudioSys.sfxClick();
+    ctx.ui.addToast('🚶 Dismounted vehicle.', '');
+  } else {
+    g.riding = g.rides.ownerjeep ? 'ownerjeep' : (g.rides.vespa ? 'vespa' : (g.rides.ebike ? 'ebike' : 'bmx'));
     unlockAch('bike_king');
-    ctx.AudioSys.sfxBikeBell();
-    ctx.ui.addToast(`🚲 Riding ${g.riding.toUpperCase()}!`, 'gold');
+    if (g.riding === 'ownerjeep' || g.riding === 'vespa') ctx.AudioSys.sfxHorn();
+    else ctx.AudioSys.sfxBikeBell();
+    const labelMap = { ownerjeep: '🚙 PINOY OWNER-TYPE JEEP', vespa: '🛵 RETRO VESPA SCOOTER', ebike: '🛵 E-BIKE', bmx: '🚲 BMX' };
+    ctx.ui.addToast(`Driving ${labelMap[g.riding]}!`, 'gold');
   }
   ctx.world.syncRideMesh();
 }
@@ -992,6 +1207,19 @@ function toggleRide() {
 function setupControls() {
   const ui = ctx.ui;
   const keys = ctx.keys;
+
+  const openContextualMap = () => {
+    const sm = ctx.game.sceneMode;
+    const reg = sm === 'baguio' ? 'baguio' : (sm === 'farm' ? 'farm' : (sm === 'cbd' ? 'cbd' : 'town'));
+    ui.openFullMap('all', reg);
+  };
+
+  const cycleCamera = () => {
+    ctx.AudioSys.init();
+    ctx.AudioSys.sfxClick();
+    ctx.game.camMode = (ctx.game.camMode + 1) % 4;
+    ui.addToast(`🎥 Camera: ${['Third-Person 360°', 'Isometric', 'Close-Up', 'First-Person POV'][ctx.game.camMode]}`, 'gold');
+  };
 
   window.addEventListener('pointerdown', () => ctx.AudioSys.init(), { passive: true });
   window.addEventListener('keydown', (e) => {
@@ -1024,12 +1252,12 @@ function setupControls() {
     if (k === 'o' && g.started && !ctx.activeModal && !ctx.activeDialogue) { togglePhotoMode(); return; }
     if (k === 'g' && g.started && !ctx.activeDialogue) { if (ctx.activeModal) ui.closeModal(); else ui.openGfxPanel(); return; }
     if (k === 'v' && g.started && !ctx.activeModal) { g.camMode = g.camMode === 3 ? 0 : 3; ui.addToast(g.camMode === 3 ? '👁️ First-Person POV!' : '🎥 Third-Person 360°', 'gold'); }
-    if (k === 'c' && g.started && !ctx.activeModal) { g.camMode = (g.camMode + 1) % 4; ui.addToast(`🎥 Camera: ${['Third-Person 360°', 'Isometric', 'Close-Up', 'First-Person POV'][g.camMode]}`, 'gold'); }
+    if (k === 'c' && g.started && !ctx.activeModal) cycleCamera();
     if ((k === 'i' || k === 'b') && g.started && !ctx.activeDialogue) { if (ctx.activeModal) ui.closeModal(); else ui.openBagMenu(); }
     if (k === 'j' && g.started && !ctx.activeDialogue) { if (ctx.activeModal) ui.closeModal(); else ui.openQuestMenu(); }
     if (['1', '2', '3', '4'].includes(k) && ctx.activeModal) { const b = document.querySelector(`[data-mg-key="${k}"]`); if (b) b.click(); }
     // M stays strictly mapped to Full-Screen GPS Map (never silent mute!)
-    if (k === 'm' && g.started && !ctx.activeDialogue) { if (ctx.activeModal) ui.closeModal(); else ui.openFullMap('all', 'town'); }
+    if (k === 'm' && g.started && !ctx.activeDialogue) { if (ctx.activeModal) ui.closeModal(); else openContextualMap(); }
     if (k === 'escape') {
       if (ctx.photoMode) { togglePhotoMode(); return; }
       if (ctx.radialOpen) { ui.toggleRadialWheel(false); return; }
@@ -1049,11 +1277,70 @@ function setupControls() {
     if (k === ' ') keys.jump = false;
   });
 
-  let dragging = false, lastX = 0;
+  // Independent Multi-Touch Camera Orbit (won't interfere with left-thumb Virtual Joystick!)
+  let camPointerId = null, lastX = 0;
   const cEl = document.getElementById('gameCanvas');
-  cEl.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
-  window.addEventListener('pointermove', (e) => { if (!dragging || !ctx.game.started || ctx.game.paused) return; ctx.game.camAngle -= (e.clientX - lastX) * 0.008; lastX = e.clientX; });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  cEl.addEventListener('pointerdown', (e) => {
+    if (camPointerId !== null) return;
+    camPointerId = e.pointerId;
+    lastX = e.clientX;
+    if (ctx.mobileHudExpanded) ui.toggleMobileDrawer(false);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== camPointerId || !ctx.game.started || ctx.game.paused) return;
+    ctx.game.camAngle -= (e.clientX - lastX) * 0.008;
+    lastX = e.clientX;
+  });
+  const endCamDrag = (e) => { if (e.pointerId === camPointerId) camPointerId = null; };
+  window.addEventListener('pointerup', endCamDrag);
+  window.addEventListener('pointercancel', endCamDrag);
+
+  // Smooth Multi-Touch 360° Virtual Analog Joystick!
+  const joyZone = document.getElementById('joy-zone');
+  const joyKnob = document.getElementById('joy-knob');
+  let joyPointerId = null;
+  let joyCenterX = 0, joyCenterY = 0;
+  const joyMaxR = 36;
+  const updateJoyFromPoint = (clientX, clientY) => {
+    const dx = clientX - joyCenterX;
+    const dy = clientY - joyCenterY;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(joyMaxR, dist);
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 0.5 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(ang) * clamped : 0;
+    if (joyKnob) joyKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+    ctx.joyVec.x = kx / joyMaxR;
+    ctx.joyVec.y = ky / joyMaxR;
+  };
+  if (joyZone) {
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      ctx.AudioSys.init();
+      joyPointerId = e.pointerId;
+      if (joyZone.setPointerCapture) { try { joyZone.setPointerCapture(e.pointerId); } catch (_) {} }
+      const rect = joyZone.getBoundingClientRect();
+      joyCenterX = rect.left + rect.width / 2;
+      joyCenterY = rect.top + rect.height / 2;
+      updateJoyFromPoint(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoyFromPoint(e.clientX, e.clientY);
+    });
+    const endJoy = (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      joyPointerId = null;
+      ctx.joyVec.x = 0;
+      ctx.joyVec.y = 0;
+      if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+    };
+    joyZone.addEventListener('pointerup', endJoy);
+    joyZone.addEventListener('pointercancel', endJoy);
+    window.addEventListener('pointerup', endJoy);
+  }
 
   const bindHold = (id, keyName) => {
     const el = document.getElementById(id); if (!el) return;
@@ -1072,25 +1359,43 @@ function setupControls() {
   document.getElementById('btn-ride').addEventListener('click', () => { ctx.AudioSys.init(); if (ctx.game.started && !ctx.activeModal) toggleRide(); });
   document.getElementById('btn-bag').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openBagMenu(); });
   document.getElementById('btn-quest').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openQuestMenu(); });
-  document.getElementById('btn-map').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openFullMap('all', 'town'); });
-  document.getElementById('minimap-box').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openFullMap('all', 'town'); });
+  document.getElementById('btn-map').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
+  document.getElementById('minimap-box').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
   document.getElementById('btn-wheel').addEventListener('click', () => { ctx.AudioSys.init(); ui.toggleRadialWheel(); });
   document.getElementById('btn-zen').addEventListener('click', () => { ctx.AudioSys.init(); ui.toggleZenHud(); });
   document.getElementById('zen-restore-btn').addEventListener('click', () => { ctx.AudioSys.init(); ui.toggleZenHud(); });
   document.getElementById('btn-help').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openControlsSheet(); });
   document.getElementById('btn-menu').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGameMenu(); });
+
+  // Ultra-Slim Mobile HUD, Drawer & Right-Thumb Extra Buttons!
+  const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+  bindClick('mob-stats-btn', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(); });
+  bindClick('mob-btn-phone', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSmartphone('home'); });
+  bindClick('mob-btn-wheel', () => { ctx.AudioSys.init(); ui.toggleRadialWheel(); });
+  bindClick('mob-btn-menu',  () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGameMenu(); });
+  bindClick('mob-loc-pill',  () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
+  bindClick('mob-d-bag',     () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) ui.openBagMenu(); });
+  bindClick('mob-d-skills',  () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) ui.openSkillsAndHearts(); });
+  bindClick('mob-d-map',     () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
+  bindClick('mob-d-save',    () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) ui.openSaveManager(); });
+  bindClick('btn-cam-mob',   () => { if (ctx.game.started && !ctx.activeModal) cycleCamera(); });
+  bindClick('btn-ride-mob',  () => { ctx.AudioSys.init(); if (ctx.game.started && !ctx.activeModal) toggleRide(); });
+
   document.getElementById('gps-clear').addEventListener('click', () => { ctx.gpsPin = null; ctx.AudioSys.sfxClick(); });
   document.getElementById('rad-close').addEventListener('click', () => ui.toggleRadialWheel(false));
   document.getElementById('radial-overlay').addEventListener('click', (e) => { if (e.target.id === 'radial-overlay') ui.toggleRadialWheel(false); });
   document.querySelectorAll('.radial-btn').forEach(btn => btn.addEventListener('click', () => {
     const act = btn.dataset.rad; ui.toggleRadialWheel(false);
     if (act === 'phone') ui.openSmartphone('home');
-    else if (act === 'map') ui.openFullMap('all', 'town');
+    else if (act === 'map') openContextualMap();
     else if (act === 'ride') toggleRide();
     else if (act === 'bag') ui.openBagMenu();
     else if (act === 'skills') ui.openSkillsAndHearts();
+    else if (act === 'story') ui.openQuestMenu();
+    else if (act === 'cam') cycleCamera();
     else if (act === 'photo') togglePhotoMode();
     else if (act === 'gfx') ui.openGfxPanel();
+    else if (act === 'save') ui.openSaveManager();
     else if (act === 'menu') ui.openGameMenu();
   }));
   document.getElementById('btn-save').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSaveManager(); });
@@ -1101,7 +1406,7 @@ function setupControls() {
   document.getElementById('pm-sun').addEventListener('input', (e) => { ctx.game.timeMin = Number(e.target.value); ui.updateHUD(); });
   document.getElementById('pm-bars').addEventListener('click', () => { ctx.AudioSys.sfxClick(); document.body.classList.toggle('cinema-bars'); });
   document.getElementById('pm-exit').addEventListener('click', () => togglePhotoMode());
-  document.getElementById('btn-cam').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ctx.game.camMode = (ctx.game.camMode + 1) % 4; ui.addToast(`🎥 Camera: ${['Third-Person 360°', 'Isometric', 'Close-Up', 'First-Person POV'][ctx.game.camMode]}`, 'gold'); });
+  document.getElementById('btn-cam').addEventListener('click', () => cycleCamera());
   document.getElementById('btn-weather-toggle').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); const ws = ['sunny', 'rain', 'typhoon', 'brownout']; ctx.game.weather = ws[(ws.indexOf(ctx.game.weather) + 1) % 4]; ui.addToast(`🌦️ Weather: ${ctx.game.weather.toUpperCase()}`, 'gold'); ui.updateHUD(); });
   document.getElementById('btn-audio').addEventListener('click', () => ctx.AudioSys.toggle());
   document.getElementById('btn-skip-commute').addEventListener('click', () => ui.finishCommuterRide());
@@ -1132,13 +1437,16 @@ function setupControls() {
     resetPlayerAccessories();
     ctx.world.syncSceneMode(); ctx.world.syncRideMesh(); ctx.world.syncBahayRenoMeshes();
     ctx.world.syncTownUpgrades(); ctx.world.applyPlayerOutfit(); ctx.world.spawnDailyCollectibles();
+    if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+    if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
     if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
     if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
     document.body.classList.remove('on-title');
     document.getElementById('title-screen').style.display = 'none';
+    ui.syncMobileControlMode();
     ui.updateHUD();
     ui.syncHudLayout();
-    ui.showMessengerPopup('👩🏽', 'Nanay Rosa', 'Magandang hapon, Jun-Jun! Visit your Big Backyard Farm behind Bahay #14, explore the 10 new shops, or press [M] for the GPS Map!');
+    ui.showMessengerPopup('👩🏽', 'Nanay Rosa', 'Magandang hapon, Jun-Jun! Explore the upgraded town, dig glowing Star Cracks, run for Kapitan, or take the bus to Grand 3× Baguio!');
   });
 
   const contBtn = document.getElementById('btn-continue-game');
@@ -1148,10 +1456,13 @@ function setupControls() {
     if (loadFromSlot('auto')) {
       ctx.game.started = true;
       ctx.world.spawnDailyCollectibles();
+      if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+      if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
       if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
       if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
       document.body.classList.remove('on-title');
       document.getElementById('title-screen').style.display = 'none';
+      ui.syncMobileControlMode();
       ui.updateHUD();
       ui.syncHudLayout();
     }
@@ -1176,9 +1487,12 @@ function bootstrap() {
   ctx.world.syncRideMesh();
   ctx.world.syncBahayRenoMeshes();
   ctx.world.syncTownUpgrades();
+  if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+  if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
   if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
   if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
   ui.applyGfxSettings();
+  ui.syncMobileControlMode();
   ui.updateHUD();
   ui.syncHudLayout();
 
@@ -1196,6 +1510,8 @@ function bootstrap() {
     getState: () => ctx.game,
     getGfx: () => ctx.gfxSettings,
     getAcc: () => ctx.playerAccState,
+    getMobileCtrl: () => ctx.mobileControlMode,
+    setMobileCtrl: (mode) => { ctx.mobileControlMode = mode; ui.syncMobileControlMode(); },
     getRenderStats: () => ({
       calls: ctx.world.renderer.info.render.calls,
       triangles: ctx.world.renderer.info.render.triangles,
@@ -1215,11 +1531,23 @@ function bootstrap() {
       ctx.world.syncSceneMode();
       if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
       if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
+      if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
+      ui.updateHUD();
+    },
+    syncAll: () => {
+      ctx.world.syncTownUpgrades();
+      ctx.world.syncBahayRenoMeshes();
+      ctx.world.syncRideMesh();
+      if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+      if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
+      if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+      if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
       ui.updateHUD();
     },
     syncFarm: () => { if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes(); },
     syncMuseum: () => { if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes(); },
     setTimeMin: (m) => { ctx.game.timeMin = m; ui.updateHUD(); },
+    setFestival: (id) => { ctx.game.festivalOverride = id; ui.updateHUD(); },
     setCamera: (x, y, z, lx, ly, lz) => {
       ctx.debugCamLock = true;
       ctx.world.camera.position.set(x, y, z);

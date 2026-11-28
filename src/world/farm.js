@@ -464,11 +464,11 @@ export function buildBackyardFarm(w) {
   wSign.position.set(0, 2.3, 0); wellG.add(wSign);
   w.farmGroup.add(wellG);
 
-  // Artisan Shed (-9.5, 17.5)
+  // Artisan Shed & Endgame Aging Barrels (-9.5, 17.5)
   const artG = new THREE.Group();
   artG.position.set(-9.5, 0, 17.5);
   const aTable = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.0, 1.8), woodM); aTable.position.y = 0.5; artG.add(aTable);
-  const aRoof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.6), nipaM); aRoof.position.y = 2.9; artG.add(aRoof);
+  const aRoof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 2.8), nipaM); aRoof.position.y = 2.9; artG.add(aRoof);
   [[-1.8, -0.8], [1.8, -0.8], [-1.8, 0.8], [1.8, 0.8]].forEach(([ax, az]) => {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.9, 5), bambooM); p.position.set(ax, 1.45, az); artG.add(p);
   });
@@ -477,10 +477,58 @@ export function buildBackyardFarm(w) {
     jar.position.set(jx, 1.28, 0);
     artG.add(jar);
   });
-  const artSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.72), new THREE.MeshBasicMaterial({ map: makeSignTexture('🫙 ARTISAN GAWAAN', '#7c2d12', '#fde047', '#fff'), side: THREE.DoubleSide }));
+  // 3 Oak Artisan Aging Barrels (Kesong Puti, Gourmet Bagoong, Sukang Iloko!)
+  const barrelM = new THREE.MeshLambertMaterial({ color: 0x7c2d12 });
+  const hoopM = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  [-0.7, 0.0, 0.7].forEach((bz) => {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.85, 8), barrelM);
+    br.position.set(-2.5, 0.425, bz); artG.add(br);
+    const hp = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 5, 10), hoopM);
+    hp.rotation.x = Math.PI / 2; hp.position.set(-2.5, 0.62, bz); artG.add(hp);
+  });
+  const artSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.72), new THREE.MeshBasicMaterial({ map: makeSignTexture('🫙 ARTISAN & AGING BARRELS', '#7c2d12', '#fde047', '#fff'), side: THREE.DoubleSide }));
   artSign.position.set(0, 3.4, 0); artG.add(artSign);
   w.farmGroup.add(artG);
-  w.farmColliders.push({ minX: -11.6, maxX: -7.4, minZ: 16.4, maxZ: 18.6 });
+  w.farmColliders.push({ minX: -12.4, maxX: -7.4, minZ: 16.4, maxZ: 18.6 });
+
+  // Kuya Enteng — Hirable 3D Farm Helper NPC (auto-waters, feeds & ships eggs daily!)
+  const helperG = new THREE.Group();
+  if (w.buildVoxelPerson) {
+    const enteng = w.buildVoxelPerson({ shirt: 0x0284c7, pants: 0x334155, skin: 0xb0723b, hair: 0x1f2937 });
+    const hBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.07, 10), new THREE.MeshLambertMaterial({ color: 0xe6c280 }));
+    hBrim.position.set(0, 2.32, 0); enteng.add(hBrim);
+    const hCrown = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.36, 10), new THREE.MeshLambertMaterial({ color: 0xd4a359 }));
+    hCrown.position.set(0, 2.52, 0); enteng.add(hCrown);
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.38, 8), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+    can.position.set(0.55, 0.75, 0.25); enteng.add(can);
+    helperG.add(enteng);
+    w.kuyaEntengMesh = enteng;
+  }
+  helperG.position.set(-11.6, 0, 3.5);
+  helperG.visible = false;
+  w.farmGroup.add(helperG);
+  w.farmStructureGroups.helper = helperG;
+
+  // Farm Companion Mode — Bantay & Muning roam inside your Backyard Farm too!
+  const fbMat = new THREE.MeshLambertMaterial({ color: 0xd4a373 });
+  w.farmBantay = new THREE.Group();
+  const fbB = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.48, 0.48), fbMat); fbB.position.y = 0.56; w.farmBantay.add(fbB);
+  const fbH = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.44), fbMat); fbH.position.set(0.62, 0.82, 0); w.farmBantay.add(fbH);
+  [[-0.36, -0.16], [-0.36, 0.16], [0.36, -0.16], [0.36, 0.16]].forEach(([lx, lz]) => {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.16), fbMat); l.position.set(lx, 0.18, lz); w.farmBantay.add(l);
+  });
+  w.farmBantayTail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.12), fbMat); w.farmBantayTail.position.set(-0.68, 0.72, 0); w.farmBantay.add(w.farmBantayTail);
+  w.farmBantay.position.set(-3.5, 0, 14.5);
+  w.farmBantay.visible = false;
+  w.farmGroup.add(w.farmBantay);
+
+  const fmMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+  w.farmMuning = new THREE.Group();
+  const fmB = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.36, 0.36), fmMat); fmB.position.y = 0.36; w.farmMuning.add(fmB);
+  const fmH = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.34), fmMat); fmH.position.set(0.42, 0.56, 0); w.farmMuning.add(fmH);
+  w.farmMuning.position.set(3.5, 0, 14.5);
+  w.farmMuning.visible = false;
+  w.farmGroup.add(w.farmMuning);
 
   // Palengke Shipping Crate (+9.5, 17.5)
   const shipG = new THREE.Group();
@@ -682,6 +730,7 @@ export function buildBackyardFarm(w) {
       pm.bush.visible = pct >= 0.5;
       pm.fruitGrp.visible = pct >= 1.0;
       pm.readyStar.visible = pct >= 1.0;
+      pm.readyStar.scale.setScalar(def.mythic ? 1.55 : 1.0);
     }
 
     // 2. Sync 5 Fruit Orchard Trees
@@ -702,7 +751,7 @@ export function buildBackyardFarm(w) {
       tm.fruitCluster.visible = mature && !!tr.hasFruit;
     }
 
-    // 3. Sync Farm Buildings & Upgrades
+    // 3. Sync Farm Buildings, Kuya Enteng Helper & Companion Pets!
     w.farmStructureGroups.coop.visible = !!up.coop;
     w.farmStructureGroups.coopEggs.visible = f.animals.some(a => a.type === 'manok' && a.ready);
     w.farmStructureGroups.pigpen.visible = !!up.pigpen;
@@ -713,6 +762,9 @@ export function buildBackyardFarm(w) {
     w.farmStructureGroups.pastureLocked.visible = !up.pasture;
     w.farmStructureGroups.sprinklers.visible = !!up.sprinklers;
     w.farmStructureGroups.greenhouse.visible = !!up.greenhouse;
+    if (w.farmStructureGroups.helper) w.farmStructureGroups.helper.visible = !!up.helperHired;
+    if (w.farmBantay) w.farmBantay.visible = !!g.petAdopted;
+    if (w.farmMuning) w.farmMuning.visible = !!g.catAdopted;
 
     // 4. Sync Placeable Yard Decor (inside Farm + mirrored outside Bahay!)
     Object.entries(w.farmDecorGroups).forEach(([id, grp]) => {

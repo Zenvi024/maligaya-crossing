@@ -6,17 +6,44 @@ import {
   TOWN_MIN_X, TOWN_MAX_X, TOWN_MIN_Z, TOWN_MAX_Z,
   DAYS, CAREERS, OUTFITS, LOCATIONS, MALL_STALLS, BAHAY_SPOTS,
   CAMPUS_SPOTS, CHURCH_SPOTS, CBD_SPOTS, BAGUIO_SPOTS, FARM_SPOTS, MUSEUM_SPOTS,
-  CROPS, FRUIT_TREES, YARD_DECOR_ITEMS, QUALITY_PRESETS
+  CROPS, FRUIT_TREES, YARD_DECOR_ITEMS, QUALITY_PRESETS,
+  MASTER_PLAN_PROJECTS, HOME_DECOR_ITEMS, getActiveFestival
 } from '../data.js';
 import {
   ctx, defaultState, formatTime, saveGame, saveGfxPrefs, resetPlayerAccessories, recordAlmanac
 } from '../state.js';
 import { bumpModalSession, cleanupModalResources } from './vignettes.js';
 
+const FEST_OVERRIDES = {
+  pasko:      { id: 'pasko',      name: '🎄 Pasko & Media Noche Fireworks!', icon: '🎄' },
+  bagsakan:   { id: 'bagsakan',   name: '🏆 Sunday Barangay Bagsakan Contest!', icon: '🏆' },
+  panagbenga: { id: 'panagbenga', name: '🌸 Panagbenga Flower Petal Parade!', icon: '🌸' },
+  lanterns:   { id: 'lanterns',   name: '🏮 Flores de Mayo Sky-Lantern Night!', icon: '🏮' }
+};
+
 export function createHudSystem(clearAllKeys) {
   const ui = {};
   const mmCanvas = document.getElementById('minimapCanvas');
   const mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
+
+  ui.getActiveFest = () => {
+    const g = ctx.game;
+    return (g && g.festivalOverride && FEST_OVERRIDES[g.festivalOverride]) || getActiveFestival(g.day, g.berMonths);
+  };
+
+  ui.syncMobileControlMode = () => {
+    document.body.classList.toggle('mobile-dpad', ctx.mobileControlMode === 'dpad');
+  };
+
+  ui.toggleMobileDrawer = (force = null) => {
+    const dr = document.getElementById('mobile-drawer');
+    const chev = document.getElementById('mob-chev');
+    if (!dr) return;
+    ctx.mobileHudExpanded = force !== null ? !!force : !ctx.mobileHudExpanded;
+    dr.classList.toggle('open', ctx.mobileHudExpanded);
+    dr.setAttribute('aria-hidden', ctx.mobileHudExpanded ? 'false' : 'true');
+    if (chev) chev.textContent = ctx.mobileHudExpanded ? '▴' : '▾';
+  };
 
   // Dynamic responsive anchor measurement — guarantees ZERO overlap at 1280x720, 1440x900 & mobile!
   ui.syncHudLayout = () => {
@@ -60,8 +87,10 @@ export function createHudSystem(clearAllKeys) {
 
   ui.showDialogue = (sp, rl, av, txt, ch = []) => {
     clearAllKeys();
+    ui.toggleMobileDrawer(false);
     ctx.activeDialogue = { sp };
     ctx.game.paused = true;
+    document.body.classList.add('dlg-open');
     document.getElementById('dlg-avatar').textContent = av;
     document.getElementById('dlg-speaker').textContent = sp;
     document.getElementById('dlg-role').textContent = rl;
@@ -85,15 +114,18 @@ export function createHudSystem(clearAllKeys) {
 
   ui.closeDialogue = () => {
     ctx.activeDialogue = null;
+    document.body.classList.remove('dlg-open');
     document.getElementById('dialogue-overlay').classList.remove('open');
     if (!ctx.activeModal && !ctx.radialOpen) ctx.game.paused = false;
   };
 
   ui.openModal = (title, htmlOrFn, canClose = true) => {
     clearAllKeys();
+    ui.toggleMobileDrawer(false);
     bumpModalSession();
     ctx.activeModal = title;
     ctx.game.paused = true;
+    document.body.classList.add('modal-open');
     document.getElementById('modal-title-text').textContent = title;
     document.getElementById('modal-close-btn').style.display = canClose ? 'inline-block' : 'none';
     const body = document.getElementById('modal-body');
@@ -107,6 +139,7 @@ export function createHudSystem(clearAllKeys) {
     cleanupModalResources();
     ctx.activeModal = null;
     ctx.phoneModalOpen = false;
+    document.body.classList.remove('modal-open');
     document.getElementById('modal-backdrop').classList.remove('open');
     if (!ctx.activeDialogue && !ctx.radialOpen) ctx.game.paused = false;
     ui.updateHUD();
@@ -129,15 +162,18 @@ export function createHudSystem(clearAllKeys) {
         ctx.world.renderer.shadowMap.enabled = !!gs.shadows;
       }
       if (ctx.world.scene && ctx.world.scene.fog) {
-        const isTown = ctx.game && (ctx.game.sceneMode === 'town' || ctx.game.sceneMode === 'farm');
-        ctx.world.scene.fog.near = gs.fog ? (isTown ? 58 : 45) : 999;
-        ctx.world.scene.fog.far = gs.fog ? (isTown ? 175 : 135) : 1000;
+        const sm = ctx.game ? ctx.game.sceneMode : 'town';
+        const near = sm === 'baguio' ? 78 : (sm === 'town' ? 58 : (sm === 'farm' ? 52 : 45));
+        const far  = sm === 'baguio' ? 235 : (sm === 'town' ? 175 : (sm === 'farm' ? 148 : 135));
+        ctx.world.scene.fog.near = gs.fog ? near : 999;
+        ctx.world.scene.fog.far  = gs.fog ? far : 1000;
       }
     }
     document.body.classList.remove('ui-compact', 'ui-large');
     if (gs.uiScale === 'compact') document.body.classList.add('ui-compact');
     if (gs.uiScale === 'large') document.body.classList.add('ui-large');
     document.body.classList.toggle('gfx-cinema', !!gs.cinemaGlow);
+    ui.syncMobileControlMode();
     saveGfxPrefs();
     requestAnimationFrame(ui.syncHudLayout);
   };
@@ -158,6 +194,7 @@ export function createHudSystem(clearAllKeys) {
   ui.toggleRadialWheel = (force = null) => {
     if (!ctx.game.started || ctx.activeDialogue) return;
     if (ctx.activeModal && force !== false) return;
+    ui.toggleMobileDrawer(false);
     ctx.radialOpen = force !== null ? force : !ctx.radialOpen;
     document.getElementById('radial-overlay').classList.toggle('open', ctx.radialOpen);
     clearAllKeys();
@@ -174,13 +211,19 @@ export function createHudSystem(clearAllKeys) {
 
   ui.updateHUD = () => {
     const g = ctx.game;
-    document.getElementById('hud-money').textContent = `₱${Math.round(ctx.displayedMoney).toLocaleString()}`;
+    const moneyText = `₱${Math.round(ctx.displayedMoney).toLocaleString()}`;
+    document.getElementById('hud-money').textContent = moneyText;
     const rem = Math.max(0, g.billsTarget - g.billsPaid);
     const car = g.career ? CAREERS.find(c => c.id === g.career) : null;
-    document.getElementById('hud-goal').textContent = g.creativeMode
+    const goalText = g.creativeMode
       ? '✨ CREATIVE MODE'
-      : (car ? `💼 ${car.name}` : (g.mode === 'sandbox' ? '🌴 SANDBOX' : (rem === 0 ? `✅ Bayad ₱${g.billsTarget.toLocaleString()}!` : `Kulang: ₱${rem.toLocaleString()}`)));
-    document.getElementById('hud-karma').textContent = `✨ Karma: ${g.karma >= 0 ? '+' : ''}${g.karma}` + (g.skillPoints > 0 ? ` · ⭐${g.skillPoints} SP` : '');
+      : (g.kapitanWon ? '🎖️ KAPITAN JUN-JUN'
+      : (car ? `💼 ${car.name}`
+      : (g.mode === 'sandbox' ? '🌴 SANDBOX'
+      : (rem === 0 ? `✅ Bayad ₱${g.billsTarget.toLocaleString()}!` : `Kulang: ₱${rem.toLocaleString()}`))));
+    document.getElementById('hud-goal').textContent = goalText;
+    const karmaText = `✨ Karma: ${g.karma >= 0 ? '+' : ''}${g.karma}` + (g.skillPoints > 0 ? ` · ⭐${g.skillPoints} SP` : '');
+    document.getElementById('hud-karma').textContent = karmaText;
 
     const h = Math.round(g.hunger), e = Math.round(g.energy), m = Math.round(g.mood), s = Math.round(g.study);
     document.getElementById('val-hunger').textContent = h; document.getElementById('bar-hunger').style.width = h + '%';
@@ -193,7 +236,8 @@ export function createHudSystem(clearAllKeys) {
     const mb = document.getElementById('bar-mood').closest('.stat-pill');   if (mb) mb.classList.toggle('critical', m < 25 && !g.creativeMode);
 
     document.getElementById('hud-day').textContent = g.mode === 'sandbox' ? `SANDBOX · DAY ${g.day}` : `DAY ${g.day} · ${DAYS[(g.day - 1) % 7]}`;
-    document.getElementById('hud-time').textContent = formatTime(g.timeMin);
+    const timeStr = formatTime(g.timeMin);
+    document.getElementById('hud-time').textContent = timeStr;
 
     const wEl = document.getElementById('hud-weather');
     const sceneWeatherMap = {
@@ -202,19 +246,33 @@ export function createHudSystem(clearAllKeys) {
       campus: '🎓 Campus',
       church: '⛪ Simbahan',
       cbd: '🏙️ Makati CBD',
-      baguio: '🌲 Baguio 16°C',
+      baguio: '🌲 Baguio 15°C',
       museum: '🏛️ Nature Museum'
     };
+    let weatherText = '';
     if (g.sceneMode === 'farm') {
-      wEl.textContent = g.weather === 'typhoon' ? '🌀 Farm Storm!' : (g.weather === 'rain' ? '🌧️ Farm Rain' : '🌾 Bukid Breeze');
-    } else if (g.sceneMode !== 'town') wEl.textContent = sceneWeatherMap[g.sceneMode] || '🏠 Indoors';
-    else if (g.weather === 'typhoon') wEl.textContent = '🌀 TYPHOON #2!';
-    else if (g.weather === 'rain') wEl.textContent = '🌧️ Maulan';
-    else if (g.weather === 'brownout') wEl.textContent = '🕯️ Brownout!';
-    else wEl.textContent = g.timeMin >= 18 * 60 ? '🌙 Night Market' : (g.timeMin >= 16.5 * 60 ? '🌇 Takipsilim' : '☀️ Maaraw');
+      weatherText = g.weather === 'typhoon' ? '🌀 Farm Storm!' : (g.weather === 'rain' ? '🌧️ Farm Rain' : '🌾 Bukid Breeze');
+    } else if (g.sceneMode === 'baguio') {
+      weatherText = g.timeMin >= 18 * 60 ? '✨ Baguio Lights' : (g.timeMin >= 16.5 * 60 ? '🌇 Pine Dusk' : '🌲 Baguio 15°C');
+    } else if (g.sceneMode !== 'town') {
+      weatherText = sceneWeatherMap[g.sceneMode] || '🏠 Indoors';
+    } else if (g.weather === 'typhoon') weatherText = '🌀 TYPHOON #2!';
+    else if (g.weather === 'rain') weatherText = '🌧️ Maulan';
+    else if (g.weather === 'brownout') weatherText = '🕯️ Brownout!';
+    else weatherText = g.timeMin >= 18 * 60 ? '🌙 Night Market' : (g.timeMin >= 16.5 * 60 ? '🌇 Takipsilim' : '☀️ Maaraw');
+    wEl.textContent = weatherText;
 
-    document.getElementById('econ-banner').textContent = `📈 Market: ${g.market.label}`;
+    const econText = `📈 Market: ${g.market.label}`;
+    document.getElementById('econ-banner').textContent = econText;
     document.getElementById('btn-weather-toggle').style.display = g.mode === 'sandbox' ? 'inline-block' : 'none';
+
+    // Seasonal Festival Pill (Desktop & Mobile!)
+    const activeFest = ui.getActiveFest();
+    const fBan = document.getElementById('fest-banner');
+    if (fBan) {
+      if (activeFest) { fBan.style.display = 'block'; fBan.textContent = activeFest.name; }
+      else fBan.style.display = 'none';
+    }
 
     const dBan = document.getElementById('delivery-banner');
     if (g.delivery) {
@@ -231,9 +289,9 @@ export function createHudSystem(clearAllKeys) {
       campus: '🎓 Inside Pamantasan Classroom',
       church: '⛪ Inside Simbahan ng San Isidro',
       cbd: '🏙️ Makati / Cubao CBD (LRT-2)',
-      baguio: '🌲 Baguio City · Burnham Park',
+      baguio: '🌲 Grand Baguio City · Summer Capital',
       farm: '🌾 Bukid ni Jun-Jun (Backyard Farm)',
-      museum: '🏛️ Maligaya Nature Museum & Collector Hall'
+      museum: '🏛️ Maligaya Nature & Heritage Museum'
     };
     let locName = locMap[g.sceneMode] || '📍 Maligaya Crossing · Barangay Town';
     if (g.sceneMode === 'town') {
@@ -243,11 +301,60 @@ export function createHudSystem(clearAllKeys) {
           break;
         }
       }
+    } else if (g.sceneMode === 'baguio') {
+      for (const sp of BAGUIO_SPOTS) {
+        if (Math.hypot(g.player.x - sp.x, g.player.z - sp.z) < 14) {
+          locName = `🌲 Baguio · ${sp.label.split('—')[0].replace(/^[^\w]+/, '').trim()}`;
+          break;
+        }
+      }
     }
     document.getElementById('loc-name').textContent = locName;
-    document.getElementById('quest-active').textContent = g.mode === 'sandbox'
-      ? '🌴 Sandbox: Backyard Farm, 10 Cozy Shops, Fishing, Museum & LRT!'
-      : `🎯 Goal (Day 7): Bayaran ₱${rem.toLocaleString()} pa · Aral ${s}%/100%`;
+    const questText = g.mode === 'sandbox'
+      ? '🌴 Sandbox: Bukid Farm, Master Plan, Grand 3× Baguio & Franchise!'
+      : (g.kapitanWon
+        ? '🎖️ Kapitan Legacy: Build Master Plan, 3F Mansion & Franchise Empire!'
+        : `🎯 Goal (Day 7): Bayaran ₱${rem.toLocaleString()} pa · Aral ${s}%/100%`);
+    document.getElementById('quest-active').textContent = questText;
+
+    // Sync Ultra-Slim Mobile HUD, Subbar & Tap-to-Expand Drawer!
+    const mMoney = document.getElementById('mob-money');
+    if (mMoney) {
+      mMoney.textContent = moneyText;
+      document.getElementById('mob-bar-hunger').style.width = h + '%';
+      document.getElementById('mob-bar-energy').style.width = e + '%';
+      document.getElementById('mob-bar-mood').style.width = m + '%';
+      document.getElementById('mob-bar-study').style.width = s + '%';
+      const wxIcon = (weatherText.match(/^\S+/) || ['☀️'])[0];
+      const shortTime = timeStr.replace(/^0/, '').replace(' AM', 'A').replace(' PM', 'P');
+      document.getElementById('mob-time').textContent = `D${g.day} ${shortTime} ${wxIcon}`;
+
+      const locPill = document.getElementById('mob-loc-pill');
+      if (locPill) {
+        const shortLoc = locName.replace(/^[^\s]+\s*/, '').slice(0, 24);
+        locPill.textContent = `📍 ${shortLoc} · 🗺️`;
+      }
+      const mFest = document.getElementById('mob-fest-pill');
+      if (mFest) {
+        if (g.delivery) {
+          mFest.style.display = 'inline-block';
+          mFest.textContent = g.delivery.phase === 'pickup' ? `📦 ${Math.ceil(g.delivery.timeLeft)}s` : `🛵 ${Math.ceil(g.delivery.timeLeft)}s`;
+        } else if (activeFest) {
+          mFest.style.display = 'inline-block';
+          mFest.textContent = `${activeFest.icon} ${activeFest.id === 'bagsakan' ? 'Bagsakan' : (activeFest.id === 'panagbenga' ? 'Panagbenga' : (activeFest.id === 'lanterns' ? 'Lanterns' : 'Pasko!'))}`;
+        } else {
+          mFest.style.display = 'none';
+        }
+      }
+      document.getElementById('mob-v-hunger').textContent = h;
+      document.getElementById('mob-v-energy').textContent = e;
+      document.getElementById('mob-v-mood').textContent = m;
+      document.getElementById('mob-v-study').textContent = s + '%';
+      document.getElementById('mob-d-goal').textContent = `🎯 ${goalText}`;
+      document.getElementById('mob-d-karma').textContent = karmaText;
+      document.getElementById('mob-d-quest').textContent = questText;
+      document.getElementById('mob-d-econ').textContent = econText;
+    }
   };
 
   function drawMinimapPlayer(px, py) {
@@ -268,12 +375,42 @@ export function createHudSystem(clearAllKeys) {
     if (!mmCtx) return;
     const g = ctx.game;
     const w = mmCanvas.width, h = mmCanvas.height;
-    mmCtx.fillStyle = g.sceneMode === 'farm' ? '#14532d' : (g.sceneMode === 'town' ? (g.weather === 'typhoon' ? '#132a46' : '#182235') : '#1e293b');
+    mmCtx.fillStyle = (g.sceneMode === 'farm' || g.sceneMode === 'baguio')
+      ? '#14532d'
+      : (g.sceneMode === 'town' ? (g.weather === 'typhoon' ? '#132a46' : '#182235') : '#1e293b');
     mmCtx.fillRect(0, 0, w, h);
+
+    if (g.sceneMode === 'baguio') {
+      const toX = (wx) => ((wx + 68) / 136) * (w - 16) + 8;
+      const toY = (wz) => ((wz + 60) / 120) * (h - 16) + 8;
+      mmCtx.strokeStyle = '#4ade80'; mmCtx.lineWidth = 2; mmCtx.strokeRect(8, 8, w - 16, h - 16);
+      // Burnham Loop roads + Session Road + Harrison Road
+      mmCtx.fillStyle = '#475569';
+      mmCtx.fillRect(toX(-26), toY(-30), toX(-18) - toX(-26), toY(26) - toY(-30));
+      mmCtx.fillRect(toX(18), toY(-30), toX(26) - toX(18), toY(26) - toY(-30));
+      mmCtx.fillRect(toX(-26), toY(-31), toX(26) - toX(-26), toY(-25) - toY(-31));
+      mmCtx.fillRect(toX(-26), toY(21), toX(26) - toX(-26), toY(27) - toY(21));
+      mmCtx.fillRect(toX(-4), toY(-50), toX(4) - toX(-4), toY(54) - toY(-50));
+      // Expanded Burnham Lagoon (0, -6)
+      mmCtx.fillStyle = '#0284c7';
+      mmCtx.beginPath(); mmCtx.arc(toX(0), toY(-6), Math.max(10, (13.5 / 136) * (w - 16)), 0, Math.PI * 2); mmCtx.fill();
+      // Landmarks & White Baguio Taxis
+      BAGUIO_SPOTS.forEach(pt => {
+        mmCtx.fillStyle = pt.id === 'bag_bus' ? '#38bdf8' : '#ffd166';
+        mmCtx.fillRect(toX(pt.x) - 3, toY(pt.z) - 3, 6, 6);
+      });
+      if (ctx.world && ctx.world.baguioTaxis) {
+        mmCtx.fillStyle = '#ffffff';
+        ctx.world.baguioTaxis.forEach(tx => mmCtx.fillRect(toX(tx.mesh.position.x) - 2, toY(tx.mesh.position.z) - 2, 4, 4));
+      }
+      drawMinimapPlayer(toX(g.player.x), toY(g.player.z));
+      document.getElementById('mm-zone').textContent = 'GRAND BAGUIO 3×';
+      return;
+    }
 
     if (g.sceneMode !== 'town') {
       const lim = g.sceneMode === 'farm' ? 30
-        : ((g.sceneMode === 'cbd' || g.sceneMode === 'baguio') ? 26
+        : (g.sceneMode === 'cbd' ? 26
         : (g.sceneMode === 'mall' ? 20
         : ((g.sceneMode === 'church' || g.sceneMode === 'museum') ? 17
         : (g.sceneMode === 'campus' ? 14 : 11))));
@@ -292,8 +429,7 @@ export function createHudSystem(clearAllKeys) {
         : (g.sceneMode === 'campus' ? CAMPUS_SPOTS
         : (g.sceneMode === 'church' ? CHURCH_SPOTS
         : (g.sceneMode === 'farm' ? FARM_SPOTS
-        : (g.sceneMode === 'museum' ? MUSEUM_SPOTS
-        : (g.sceneMode === 'cbd' ? CBD_SPOTS : BAGUIO_SPOTS))))));
+        : (g.sceneMode === 'museum' ? MUSEUM_SPOTS : CBD_SPOTS)))));
       pts.forEach(pt => { mmCtx.fillStyle = pt.id && pt.id.includes('exit') ? '#38bdf8' : '#38d9a9'; mmCtx.fillRect(toX(pt.x) - 3, toY(pt.z) - 3, 6, 6); });
       drawMinimapPlayer(toX(g.player.x), toY(g.player.z));
       document.getElementById('mm-zone').textContent = g.sceneMode === 'farm' ? 'BACKYARD BUKID' : g.sceneMode.toUpperCase();
@@ -371,19 +507,19 @@ export function createHudSystem(clearAllKeys) {
       if (['lrt', 'mall'].includes(id)) return 'transit';
       return 'shops';
     };
-    ui.openModal('🗺️ MALIGAYA CROSSING, BUKID & INTERCITY GPS MAP', (body) => {
+    ui.openModal('🗺️ MALIGAYA CROSSING, BUKID & GRAND BAGUIO GPS MAP', (body) => {
       const filters = [['all', '🌐 All'], ['farm', '🌾 Farm & Cozy'], ['jobs', '💼 Jobs'], ['food', '🍛 Food'], ['study', '📚 Study'], ['shops', '🛍️ Shops'], ['transit', '🚆 Transit']];
       body.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
         <button class="px-btn ${region === 'town' ? 'primary' : ''}" id="fm-r-town">🏘️ Town</button>
         <button class="px-btn ${region === 'farm' ? 'primary' : ''}" id="fm-r-farm">🌾 Backyard Farm</button>
         <button class="px-btn ${region === 'cbd' ? 'primary' : ''}" id="fm-r-cbd">🏙️ Makati CBD</button>
-        <button class="px-btn ${region === 'baguio' ? 'primary' : ''}" id="fm-r-baguio">🌲 Baguio</button>
+        <button class="px-btn ${region === 'baguio' ? 'primary' : ''}" id="fm-r-baguio">🌲 Grand Baguio 3×</button>
         <button class="px-btn green" id="fm-ride-btn" style="margin-left:auto;">🚌 Fast Travel (₱13)</button>
       </div>
       ${region === 'town' ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;" id="fm-filters"></div>` : ''}
       <canvas id="fullmap-canvas" width="580" height="320" style="width:100%;height:auto;border:2px solid #38bdf8;border-radius:8px;cursor:crosshair;background:#0f172a;"></canvas>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:15px;color:#93c5fd;">
-        <span>👆 <strong>Click any building</strong> to set a glowing 3D GPS Waypoint + Compass!</span>
+        <span>👆 <strong>${region === 'town' ? 'Click any building' : (region === 'baguio' ? 'Grand 3× Baguio — 10 Cordillera Landmarks!' : 'Explore District Landmarks')}</strong>${region === 'town' ? ' to set a glowing 3D GPS Waypoint + Compass!' : ''}</span>
         ${ctx.gpsPin ? `<button class="px-btn" id="fm-clear-pin">✕ Clear GPS (${ctx.gpsPin.name})</button>` : ''}
       </div>`;
       body.querySelector('#fm-r-town').addEventListener('click', () => ui.openFullMap(filter, 'town'));
@@ -489,18 +625,48 @@ export function createHudSystem(clearAllKeys) {
         });
         mctx.fillStyle = '#86efac'; mctx.font = 'bold 14px VT323, monospace';
         mctx.fillText('🌾 Enter via the Bamboo Farm Gate beside Bahay #14 or through Bahay Back Door!', 18, H - 14);
+      } else if (region === 'baguio') {
+        const toX = (wx) => ((wx + 68) / 136) * (W - 60) + 30;
+        const toY = (wz) => ((wz + 60) / 120) * (H - 54) + 22;
+        // Rolling Cordillera Mountain Ridge border
+        mctx.strokeStyle = '#86efac'; mctx.lineWidth = 2; mctx.strokeRect(20, 14, W - 40, H - 42);
+        // Burnham Loop, Session Road & Harrison Road
+        mctx.fillStyle = '#475569';
+        mctx.fillRect(toX(-26), toY(-30), toX(-18) - toX(-26), toY(26) - toY(-30));
+        mctx.fillRect(toX(18), toY(-30), toX(26) - toX(18), toY(26) - toY(-30));
+        mctx.fillRect(toX(-26), toY(-32), toX(26) - toX(-26), toY(-24) - toY(-32));
+        mctx.fillRect(toX(-26), toY(20), toX(26) - toX(-26), toY(28) - toY(20));
+        mctx.fillRect(toX(-4), toY(-50), toX(4) - toX(-4), toY(54) - toY(-50));
+        // Expanded Burnham Lagoon
+        mctx.fillStyle = '#0284c7';
+        mctx.beginPath(); mctx.arc(toX(0), toY(-6), 34, 0, Math.PI * 2); mctx.fill();
+        mctx.fillStyle = '#bae6fd'; mctx.font = 'bold 11px monospace'; mctx.fillText('BURNHAM', toX(-10), toY(-4));
+        BAGUIO_SPOTS.forEach(pt => {
+          const px = toX(pt.x), py = toY(pt.z);
+          mctx.fillStyle = pt.id === 'bag_bus' ? '#38bdf8' : (pt.id === 'bag_cathedral' ? '#f472b6' : '#ffd166');
+          mctx.fillRect(px - 7, py - 7, 14, 14);
+          mctx.strokeStyle = '#0f172a'; mctx.lineWidth = 1.5; mctx.strokeRect(px - 7, py - 7, 14, 14);
+          mctx.fillStyle = '#fff'; mctx.font = 'bold 12px VT323, monospace';
+          const shortTitle = pt.label.split('—')[0].replace(/^[^\s]+\s*/, '').trim().slice(0, 20);
+          mctx.fillText(shortTitle, Math.max(24, Math.min(W - 125, px - 34)), py - 10);
+        });
+        if (g.sceneMode === 'baguio') {
+          mctx.fillStyle = '#ffd166'; mctx.beginPath(); mctx.arc(toX(g.player.x), toY(g.player.z), 6, 0, Math.PI * 2); mctx.fill();
+          mctx.strokeStyle = '#000'; mctx.lineWidth = 2; mctx.stroke();
+        }
+        mctx.fillStyle = '#fde68a'; mctx.font = 'bold 14px VT323, monospace';
+        mctx.fillText('🌲 Grand 3× Baguio: Burnham, Session Rd, Cathedral, Mines View, Wright Park & Camp John Hay!', 18, H - 10);
       } else {
-        const pts = region === 'cbd' ? CBD_SPOTS : BAGUIO_SPOTS;
+        const pts = CBD_SPOTS;
         const toX = (wx) => ((wx + 26) / 52) * (W - 80) + 40;
         const toY = (wz) => ((wz + 22) / 44) * (H - 60) + 30;
-        if (region === 'baguio') { mctx.fillStyle = '#0284c7'; mctx.beginPath(); mctx.arc(toX(0), toY(-2), 44, 0, Math.PI * 2); mctx.fill(); }
         pts.forEach(pt => {
           const px = toX(pt.x), py = toY(pt.z);
           mctx.fillStyle = '#ffd166'; mctx.fillRect(px - 10, py - 10, 20, 20);
           mctx.fillStyle = '#fff'; mctx.font = 'bold 14px VT323, monospace'; mctx.fillText(pt.label.slice(0, 24), px - 38, py - 14);
         });
         mctx.fillStyle = '#93c5fd'; mctx.font = 'bold 15px VT323, monospace';
-        mctx.fillText(region === 'cbd' ? '🚆 Ride LRT-2 at Maligaya Station (₱25) to visit Makati CBD!' : '🚌 Take the Provincial Bus at LRT-2 Terminal (₱700) to visit Baguio!', 18, H - 14);
+        mctx.fillText('🚆 Ride LRT-2 at Maligaya Station (₱25) to visit Makati CBD & your Makati Franchise!', 18, H - 14);
       }
 
       cv.addEventListener('click', (ev) => {
@@ -545,13 +711,21 @@ export function createHudSystem(clearAllKeys) {
 
   ui.openGameMenu = () => {
     const g = ctx.game;
-    ui.openModal('☰ GAME MENU — PAUSE, RESTART & CREATIVE MODE', (body) => {
+    ui.openModal('☰ GAME MENU — PAUSE, CONTROLS & CREATIVE MODE', (body) => {
       const cr = !!g.creativeMode;
+      const isDpad = ctx.mobileControlMode === 'dpad';
       body.innerHTML = `<div class="item-list">
+        <div class="item-row">
+          <div class="item-info">
+            <div class="item-name">📱 Touch Controls: <strong style="color:#38bdf8;">${isDpad ? 'Classic D-Pad' : '360° Smooth Joystick'}</strong></div>
+            <div class="item-desc">Switch mobile left-thumb movement between smooth 360° analog stick and classic D-Pad!</div>
+          </div>
+          <button class="px-btn blue" id="gm-mob-ctrl">${isDpad ? '🕹️ USE JOYSTICK' : '➕ USE D-PAD'}</button>
+        </div>
         <div class="item-row" style="border:2px solid ${cr ? '#ffd166' : '#334155'};">
           <div class="item-info">
             <div class="item-name">✨ Creative Mode: <strong style="color:${cr ? '#4ade80' : '#94a3b8'};">${cr ? 'ON (Infinite Stats & Cheats)' : 'OFF'}</strong></div>
-            <div class="item-desc">Locks Hunger/Energy/Mood at 100% and unlocks instant cash, time, weather &amp; gear tools!</div>
+            <div class="item-desc">Locks Hunger/Energy/Mood at 100% and unlocks instant cash, time, weather &amp; endgame tools!</div>
           </div>
           <button class="px-btn ${cr ? 'green' : 'primary'}" id="gm-creative">${cr ? 'TURN OFF' : 'ENABLE'}</button>
         </div>
@@ -561,10 +735,12 @@ export function createHudSystem(clearAllKeys) {
             <button class="px-btn green" id="cr-cash">+₱10,000 Cash</button>
             <button class="px-btn blue" id="cr-study">📚 Study 100%</button>
             <button class="px-btn purple" id="cr-sp">⭐ +10 Skill Pts</button>
-            <button class="px-btn primary" id="cr-unlock">🚲 All Rides &amp; Outfits</button>
-            <button class="px-btn green" id="cr-farm-max">🏡 Max Farm &amp; Animals</button>
+            <button class="px-btn primary" id="cr-unlock">🚙 All Rides, Shovel &amp; Gear</button>
+            <button class="px-btn green" id="cr-master">🎖️ Master Plan &amp; 3F Mansion</button>
+            <button class="px-btn green" id="cr-farm-max">🏡 Max Farm &amp; Kuya Enteng</button>
             <button class="px-btn blue" id="cr-farm-grow">🌾 Instant Grow Farm</button>
-            <button class="px-btn purple" id="cr-sunday">🏆 Sunday Bagsakan</button>
+            <button class="px-btn purple" id="cr-fest">🎉 Cycle Festival</button>
+            <button class="px-btn blue" id="cr-baguio">🌲 Grand Baguio 3×</button>
             <button class="px-btn" id="cr-dawn">🌅 Dawn</button>
             <button class="px-btn" id="cr-noon">☀️ Noon</button>
             <button class="px-btn" id="cr-sunset">🌇 Sunset</button>
@@ -590,6 +766,15 @@ export function createHudSystem(clearAllKeys) {
         </div>
       </div>`;
 
+      body.querySelector('#gm-mob-ctrl').addEventListener('click', () => {
+        ctx.mobileControlMode = ctx.mobileControlMode === 'dpad' ? 'joystick' : 'dpad';
+        ui.syncMobileControlMode();
+        saveGfxPrefs();
+        ctx.AudioSys.sfxClick();
+        ui.addToast(`📱 Mobile Controls: ${ctx.mobileControlMode === 'dpad' ? 'Classic D-Pad' : '360° Smooth Joystick'}!`, 'gold');
+        ui.openGameMenu();
+      });
+
       body.querySelector('#gm-creative').addEventListener('click', () => {
         g.creativeMode = !g.creativeMode;
         if (g.creativeMode) {
@@ -604,14 +789,26 @@ export function createHudSystem(clearAllKeys) {
         body.querySelector('#cr-study').addEventListener('click', () => { g.study = 100; ctx.AudioSys.sfxGood(); ui.addToast('📚 Study maxed to 100%!', 'gold'); ui.updateHUD(); });
         body.querySelector('#cr-sp').addEventListener('click', () => { g.skillPoints += 10; ctx.AudioSys.sfxGood(); ui.addToast('⭐ +10 Skill Points!', 'gold'); ui.updateHUD(); });
         body.querySelector('#cr-unlock').addEventListener('click', () => {
-          g.rides.bmx = true; g.rides.ebike = true;
+          g.rides.bmx = true; g.rides.ebike = true; g.rides.vespa = true; g.rides.ownerjeep = true;
+          if (g.sceneMode === 'town' || g.sceneMode === 'baguio') g.riding = 'ownerjeep';
           Object.keys(OUTFITS).forEach(k => g.ownedOutfits[k] = true);
           Object.keys(g.gear).forEach(k => g.gear[k] = true);
-          ctx.world.syncRideMesh(); ctx.AudioSys.sfxGood(); ui.addToast('🚲 Unlocked BMX, E-Bike, Fishing Rod, Bug Net, Outfits & Gear!', 'gold');
+          ctx.world.syncRideMesh(); ctx.AudioSys.sfxGood(); ui.addToast('🚙 Unlocked Owner-Type Jeep, Vespa, BMX, E-Bike, Shovel, Outfits & Gear!', 'gold');
+        });
+        body.querySelector('#cr-master').addEventListener('click', () => {
+          g.kapitanWon = true;
+          MASTER_PLAN_PROJECTS.forEach(p => { g.masterPlan[p.id] = true; });
+          g.townProj = { solar: true, garden: true, court: true };
+          g.homeReno = { bed: true, aircon: true, pc: true, tv: true, secondFloor: true, thirdFloor: true, garage: true };
+          HOME_DECOR_ITEMS.forEach(d => { g.homeDecor[d.id] = true; });
+          g.business.level = 3; g.business.cbdBranch = true; g.business.baguioBranch = true; g.business.autoStaff = true;
+          ctx.world.syncTownUpgrades(); ctx.world.syncBahayRenoMeshes();
+          saveGame(); ui.updateHUD(); ctx.AudioSys.sfxGood();
+          ui.addToast('🎖️ Unlocked Kapitan Master Plan, 3-Story Mansion, Interior Decor & Franchise Empire!', 'gold');
         });
         body.querySelector('#cr-farm-max').addEventListener('click', () => {
           const f = g.farm;
-          f.upgrades = { coop: true, pigpen: true, pond: true, pasture: true, expandedPlots: true, sprinklers: true, greenhouse: true, waterCanLv: 3 };
+          f.upgrades = { coop: true, pigpen: true, pond: true, pasture: true, expandedPlots: true, sprinklers: true, greenhouse: true, helperHired: true, waterCanLv: 3 };
           YARD_DECOR_ITEMS.forEach(yd => { f.yardDecor[yd.id] = true; });
           const treeKeys = Object.keys(FRUIT_TREES);
           f.trees.forEach((tr, i) => { tr.type = treeKeys[i % treeKeys.length]; tr.age = 5; tr.hasFruit = true; recordAlmanac('trees', tr.type); });
@@ -628,7 +825,7 @@ export function createHudSystem(clearAllKeys) {
             if (!pl.crop) { pl.crop = cropKeys[i % cropKeys.length]; pl.age = CROPS[pl.crop].growDays; pl.watered = true; pl.star = i % 3 === 0; }
           });
           if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
-          saveGame(); ctx.AudioSys.sfxGood(); ui.addToast('🏡 Maxed Backyard Farm, all Structures, Animals, Orchard & 3D Yard Decor!', 'gold');
+          saveGame(); ctx.AudioSys.sfxGood(); ui.addToast('🏡 Maxed Backyard Farm, Kuya Enteng Helper, Mythic Crops, Animals & Decor!', 'gold');
         });
         body.querySelector('#cr-farm-grow').addEventListener('click', () => {
           const f = g.farm;
@@ -638,11 +835,19 @@ export function createHudSystem(clearAllKeys) {
           if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
           saveGame(); ctx.AudioSys.sfxGood(); ui.addToast('🌾 Instantly ripened all Farm Crops, Orchard Trees & Livestock!', 'gold');
         });
-        body.querySelector('#cr-sunday').addEventListener('click', () => {
-          g.day = Math.ceil(Math.max(1, g.day) / 7) * 7;
-          g.weather = 'sunny'; g.timeMin = 10 * 60;
+        body.querySelector('#cr-fest').addEventListener('click', () => {
+          const cycle = [null, 'panagbenga', 'lanterns', 'bagsakan', 'pasko'];
+          const next = cycle[(cycle.indexOf(g.festivalOverride || null) + 1) % cycle.length];
+          g.festivalOverride = next;
+          if (next === 'lanterns' || next === 'pasko') g.timeMin = 19.5 * 60;
+          else if (next === 'panagbenga' || next === 'bagsakan') g.timeMin = 10.5 * 60;
           saveGame(); ui.updateHUD(); ctx.AudioSys.sfxGood();
-          ui.addToast(`🏆 Jumped to Sunday Day ${g.day}! Bagsakan Harvest Contest is LIVE in Plaza Maligaya!`, 'gold');
+          const f = ui.getActiveFest();
+          ui.addToast(f ? `🎉 Festival LIVE: ${f.name}` : '📅 Festival returned to normal calendar!', 'gold');
+        });
+        body.querySelector('#cr-baguio').addEventListener('click', () => {
+          ui.closeModal();
+          ui.transitionScene('baguio', 0, 48, '🌲 Welcome to Grand 3× Baguio City!');
         });
         body.querySelector('#cr-dawn').addEventListener('click', () => { g.timeMin = 6.5 * 60; ctx.AudioSys.sfxClick(); ui.updateHUD(); });
         body.querySelector('#cr-noon').addEventListener('click', () => { g.timeMin = 12 * 60; ctx.AudioSys.sfxClick(); ui.updateHUD(); });
@@ -666,6 +871,8 @@ export function createHudSystem(clearAllKeys) {
         ctx.world.particles.clearAll();
         ctx.world.syncSceneMode(); ctx.world.syncRideMesh(); ctx.world.syncBahayRenoMeshes();
         ctx.world.syncTownUpgrades(); ctx.world.applyPlayerOutfit(); ctx.world.spawnDailyCollectibles();
+        if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+        if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
         if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
         if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
         ui.closeModal(); ui.updateHUD(); ctx.AudioSys.sfxGood();
