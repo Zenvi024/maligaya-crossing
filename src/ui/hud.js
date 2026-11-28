@@ -52,8 +52,10 @@ export function createHudSystem(clearAllKeys) {
     const root = document.documentElement;
     if (hud) {
       const r = hud.getBoundingClientRect();
-      const topOffset = Math.max(58, Math.ceil(r.bottom + 8));
-      root.style.setProperty('--hud-bottom', topOffset + 'px');
+      if (r.height > 0) {
+        const topOffset = Math.max(58, Math.ceil(r.bottom + 8));
+        root.style.setProperty('--hud-bottom', topOffset + 'px');
+      }
     }
     if (mm) {
       const mr = mm.getBoundingClientRect();
@@ -206,7 +208,11 @@ export function createHudSystem(clearAllKeys) {
     document.body.classList.toggle('zen-hud');
     const on = document.body.classList.contains('zen-hud');
     ctx.AudioSys.sfxClick();
-    if (!on) ui.addToast('👁️ HUD Restored!', 'gold');
+    if (!on) {
+      ui.syncHudLayout();
+      requestAnimationFrame(() => ui.syncHudLayout());
+      ui.addToast('👁️ HUD Restored!', 'gold');
+    }
   };
 
   ui.updateHUD = () => {

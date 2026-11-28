@@ -425,6 +425,28 @@ def run_tests():
         page.screenshot(path=os.path.join(SHOT_DIR, "15_backyard_farm.png"))
         print("   ✓ Captured Big Backyard Farm (Kuya Enteng, Aging Barrels, Livestock & Companion Pets)")
 
+        # 8. Grand Open-Air Barangay Perya Carnival (4 Animated Rides!) Right Beside the Basketball Court!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.enterScene('town', -77.5, 34.5);
+            window.__MALIGAYA__.setTimeMin(18.5 * 60);
+        }""")
+        time.sleep(0.55)
+        # Verify walking inside Open-Air Perya triggers the Carnival Hub modal with all 4 rides + Color Game!
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        perya_ok = page.evaluate("""() => {
+            const t = document.getElementById('modal-title-text')?.textContent || '';
+            const hasRides = !!(document.getElementById('py-cg') && document.getElementById('py-fw') && document.getElementById('py-car') && document.getElementById('py-vik') && document.getElementById('py-oct'));
+            return t.includes('PERYA') && hasRides;
+        }""")
+        assert perya_ok, "Open-Air Perya Carnival Hub modal did not open with all 4 rides & Color Game!"
+        page.click("#py-fw")
+        time.sleep(0.25)
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(-65.0, 15.0, 15.0, -71.5, 5.5, 40.5); }")
+        time.sleep(1.3)
+        page.screenshot(path=os.path.join(SHOT_DIR, "28_perya_basketball_court.png"))
+        print("   ✓ Verified Open-Air Barangay Perya Carnival Hub + Captured Perya & Basketball Court Side-by-Side!")
+
         # ------------------------------------------------------------------
         # RESPONSIVE DESKTOP + MOBILE PORTRAIT (390x844) + MOBILE LANDSCAPE (844x390) ZERO-OVERLAP QA!
         # ------------------------------------------------------------------

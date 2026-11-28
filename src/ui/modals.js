@@ -936,7 +936,64 @@ export function attachModalsAndInteractions(ui) {
         });
       }
       else if (id === 'bilyaran') mg.startBilyaranMinigame();
-      else if (id === 'perya') mg.startColorGame();
+      else if (id === 'perya') ui.openModal('🎡 BARANGAY PERYA — OPEN-AIR FIESTA CARNIVAL', (b) => {
+        const rideCost = (amt) => g.creativeMode ? 0 : amt;
+        const fwC = rideCost(25), carC = rideCost(20), vikC = rideCost(30), octC = rideCost(30), rtC = rideCost(15), ccC = rideCost(20);
+        b.innerHTML = `<p style="margin-top:0;">Maligayang Piyesta! Walk around all 4 rides next to the Basketball Court, try your luck at the Pinoy Color Game, or grab Cotton Candy! Cash: <strong style="color:#ffd166;">₱${g.money.toLocaleString()}</strong></p><div class="item-list">
+          <div class="item-row" style="border-color:#e879f9;"><div class="item-info"><div class="item-name">🎲 Classic Pinoy Color Game (6-Color Dice Booth)</div><div class="item-desc">Taya na! Pick Red, Blue, Yellow, Green, Pink or White — win up to 3×!</div></div><button class="px-btn purple" id="py-cg">PLAY 🎲</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎡 Ride Giant Ferris Wheel (Tsubibo · ₱${fwC})</div><div class="item-desc">Overlooking Maligaya Crossing &amp; Basketball Court! · +35 Saya (+15 mins)</div></div><button class="px-btn primary" id="py-fw" ${g.money < fwC ? 'disabled' : ''}>RIDE ₱${fwC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎠 Ride Fiesta Carousel (₱${carC})</div><div class="item-desc">Spin on painted festival ponies under glowing lights! · +26 Saya (+10 mins)</div></div><button class="px-btn blue" id="py-car" ${g.money < carC ? 'disabled' : ''}>RIDE ₱${carC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">⛵ Ride Swinging Viking Pirate Ship (₱${vikC})</div><div class="item-desc">Heart-pounding fiesta pendulum swing! · +42 Saya (+15 mins)</div></div><button class="px-btn green" id="py-vik" ${g.money < vikC ? 'disabled' : ''}>RIDE ₱${vikC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🐙 Ride Spinning Fiesta Octopus (₱${octC})</div><div class="item-desc">Whirling, dipping carnival octopus pods! · +40 Saya (+15 mins)</div></div><button class="px-btn blue" id="py-oct" ${g.money < octC ? 'disabled' : ''}>RIDE ₱${octC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎯 Ring Toss &amp; Drop Ball Prize Booth (₱${rtC})</div><div class="item-desc">Toss 3 rings to win ₱45–₱85 cash prize OR a Giant Perya Plushie (+28 Saya)!</div></div><button class="px-btn primary" id="py-rt" ${g.money < rtC ? 'disabled' : ''}>TOSS ₱${rtC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🍭 Cotton Candy &amp; Butter Popcorn Cart (₱${ccC})</div><div class="item-desc">Sweet pink &amp; blue fiesta fluff! · +24 Gutom, +24 Saya</div></div><button class="px-btn green" id="py-cc" ${g.money < ccC ? 'disabled' : ''}>BUY ₱${ccC}</button></div></div>`;
+        const doRide = (cost, saya, mins, popup, toast) => {
+          g.money -= cost;
+          g.mood = clamp(g.mood + saya, 0, 100);
+          gainXP(14);
+          ctx.AudioSys.sfxGood();
+          ui.addPopup3D(g.player.x, 3.2, g.player.z, popup, '#fde047');
+          ui.addToast(toast, 'gold');
+          ui.advanceTime(mins);
+          saveGame();
+          ui.closeModal();
+        };
+        b.querySelector('#py-cg').addEventListener('click', () => { ui.closeModal(); mg.startColorGame(); });
+        b.querySelector('#py-fw').addEventListener('click', () => doRide(fwC, 35, 15, '🎡 TSUBIBO VIEW! +35 Saya!', '🎡 What a view of Maligaya Crossing from the Giant Ferris Wheel! +35 Saya!'));
+        b.querySelector('#py-car').addEventListener('click', () => doRide(carC, 26, 10, '🎠 FIESTA CAROUSEL! +26 Saya!', '🎠 Breezy fiesta spin on the Carousel! +26 Saya!'));
+        b.querySelector('#py-vik').addEventListener('click', () => doRide(vikC, 42, 15, '⛵ VIKING SHIP! +42 Saya!', '⛵ Whoa!! Screaming with laughter on the Swinging Viking Ship! +42 Saya!'));
+        b.querySelector('#py-oct').addEventListener('click', () => doRide(octC, 40, 15, '🐙 OCTOPUS RIDE! +40 Saya!', '🐙 Dizzying fun on the Spinning Fiesta Octopus! +40 Saya!'));
+        b.querySelector('#py-rt').addEventListener('click', () => {
+          g.money -= rtC;
+          const r = Math.random();
+          if (r < 0.42) {
+            const win = 45 + Math.floor(Math.random() * 41);
+            g.money += win; g.mood = clamp(g.mood + 18, 0, 100);
+            ctx.AudioSys.sfxCoin();
+            ui.addPopup3D(g.player.x, 2.8, g.player.z, `🎯 JACKPOT +₱${win}!`, '#4ade80');
+            ui.addToast(`🎯 Bullseye Ring Toss! Won ₱${win} cash prize +18 Saya!`, 'gold');
+          } else if (r < 0.80) {
+            g.mood = clamp(g.mood + 28, 0, 100); g.karma += 1;
+            ctx.AudioSys.sfxGood();
+            ui.addPopup3D(g.player.x, 2.8, g.player.z, '🧸 GIANT PLUSHIE! +28 Saya!', '#f472b6');
+            ui.addToast('🧸 You won a cute Giant Perya Teddy Plushie! +28 Saya, +1 Karma!', 'gold');
+          } else {
+            g.mood = clamp(g.mood + 10, 0, 100);
+            ctx.AudioSys.sfxClick();
+            ui.addToast('🎯 So close! Bounced off the bottle rim — +10 Saya for trying!', '');
+          }
+          gainXP(10); ui.advanceTime(10); saveGame(); ui.closeModal();
+        });
+        b.querySelector('#py-cc').addEventListener('click', () => {
+          g.money -= ccC;
+          g.hunger = clamp(g.hunger + 24, 0, 100);
+          g.mood = clamp(g.mood + 24, 0, 100);
+          ctx.AudioSys.sfxBuy();
+          ui.addPopup3D(g.player.x, 2.6, g.player.z, '🍭 COTTON CANDY! +24 Saya!', '#f9a8d4');
+          ui.addToast('🍭 Sweet pink Cotton Candy & Butter Popcorn! +24 Gutom, +24 Saya!', 'gold');
+          saveGame(); ui.closeModal();
+        });
+      });
       else if (id === 'carwash') ui.openModal("🚿 Mang Ramon's Car Wash & Vulcanizing", (b) => {
         b.innerHTML = `<div class="item-list">
           <div class="item-row"><div class="item-info"><div class="item-name">🚿 Jeepney Car Wash Rush (+₱${workPayBonus(210)})</div><div class="item-desc">Scrub muddy Sarao Jeepneys! · -18 Lakas</div></div><button class="px-btn primary" id="cw-w" ${!g.creativeMode && g.energy < 18 ? 'disabled' : ''}>WASH</button></div>

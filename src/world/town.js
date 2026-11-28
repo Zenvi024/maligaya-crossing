@@ -46,7 +46,9 @@ export function createWorld() {
 
     tahoMesh: null, aspinMesh: null, aspinTail: null, tanodMesh: null,
     maritesMesh: null, balutMesh: null, peryaBooth: null, barberPoleMesh: null,
-    homeFanBlades: null, muningMesh: null, ferrisWheelMesh: null,
+    homeFanBlades: null, muningMesh: null, ferrisWheelMesh: null, ferrisGondolas: [],
+    peryaCarouselMesh: null, peryaCarouselHorses: [], peryaVikingMesh: null,
+    peryaOctopusMesh: null, peryaOctopusArms: [], peryaGlowBulbs: [],
     petAccGroups: [],
     bulletinBoardPos: { x: -35.5, z: 4.2 },
     farmGatePos: { x: -73.8, z: -20.5 },
@@ -321,7 +323,294 @@ export function createWorld() {
   }
   w.buildVoxelPerson = buildVoxelPerson;
 
+  // =========================================================================
+  // GRAND OPEN-AIR BARANGAY PERYA FIESTA CARNIVAL (Walkable Fairground Next to Basketball Court!)
+  // Zero rectangular box building — 4 Animated 3D Rides + 3 Striped Booths + Fiesta Lights!
+  // =========================================================================
+  function buildGrandOpenAirPerya(loc) {
+    const grp = new THREE.Group();
+    const cx = loc.x, cz = loc.z;
+    const redM    = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+    const goldM   = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 95 });
+    const blueM   = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+    const purpM   = new THREE.MeshLambertMaterial({ color: 0x7e22ce });
+    const tealM   = new THREE.MeshLambertMaterial({ color: 0x0d9488 });
+    const whiteM  = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    const steelM  = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const woodM   = new THREE.MeshLambertMaterial({ color: 0x78350f });
+    const stripeTex = makePixelTexture(64, 16, (g) => {
+      for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f8fafc' : '#dc2626'; g.fillRect(i * 8, 0, 8, 16); }
+    });
+    const stripeMat = new THREE.MeshLambertMaterial({ map: stripeTex });
+    const blueStripeTex = makePixelTexture(64, 16, (g) => {
+      for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fef08a' : '#7e22ce'; g.fillRect(i * 8, 0, 8, 16); }
+    });
+    const purpStripeMat = new THREE.MeshLambertMaterial({ map: blueStripeTex });
+    const glowCols = [0xfef08a, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xe879f9];
+    const glowMats = glowCols.map(c => new THREE.MeshBasicMaterial({ color: c }));
+    const bulbGeo = new THREE.SphereGeometry(0.16, 6, 6);
+
+    // 1. Open-Air Festive Carnival Fairground Apron + Striped Perimeter Picket Fence
+    const padTex = makeTileTex('#334155', '#1e293b', 14, 12);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(19.0, 0.12, 16.4), new THREE.MeshLambertMaterial({ map: padTex }));
+    pad.position.set(0, 0.06, 0); pad.receiveShadow = true; grp.add(pad);
+    const walkway = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 15.8), new THREE.MeshLambertMaterial({ map: makeTileTex('#b45309', '#92400e', 6, 14) }));
+    walkway.position.set(0, 0.07, 0); grp.add(walkway);
+    const crossWalk = new THREE.Mesh(new THREE.BoxGeometry(18.2, 0.14, 3.2), new THREE.MeshLambertMaterial({ map: makeTileTex('#b45309', '#92400e', 14, 4) }));
+    crossWalk.position.set(0, 0.07, 0); grp.add(crossWalk);
+
+    // Short carnival rails on West, South & front corners (leaving WIDE open North arch & open East court walkway!)
+    const addRail = (rx, rz, rw, rd) => {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.78, rd), stripeMat);
+      r.position.set(rx, 0.45, rz); grp.add(r);
+    };
+    addRail(-9.4, 0, 0.22, 16.2);      // West rail along West Ave
+    addRail(0, 8.1, 18.8, 0.22);       // South rail along Maligaya Creek
+    addRail(-6.6, -8.1, 5.6, 0.22);    // North-West rail
+    addRail(6.6, -8.1, 5.6, 0.22);     // North-East rail
+    addRail(9.4, -5.6, 0.22, 5.0);     // East-North rail
+    addRail(9.4, 5.6, 0.22, 5.0);      // East-South rail (center lz = -3.1..+3.1 stays wide open straight to Basketball Court!)
+
+    // 2. Glowing Perya Entrance Arch (Facing North onto South Blvd!)
+    [-3.7, 3.7].forEach(px => {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.65, 5.4, 0.65), stripeMat);
+      pil.position.set(px, 2.7, -7.8); grp.add(pil);
+      const topStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), goldM);
+      topStar.position.set(px, 5.8, -7.8); grp.add(topStar);
+    });
+    const archBeam = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.35, 0.72), purpM);
+    archBeam.position.set(0, 5.1, -7.8); grp.add(archBeam);
+    const archSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.0, 1.15),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture('🎡 BARANGAY PERYA · FIESTA CARNIVAL 🎠', '#4c1d95', '#fde047', '#f472b6'), side: THREE.DoubleSide })
+    );
+    archSign.position.set(0, 5.1, -8.18); archSign.rotation.y = Math.PI; grp.add(archSign);
+    const archSignIn = archSign.clone(); archSignIn.position.z = -7.42; archSignIn.rotation.y = 0; grp.add(archSignIn);
+    for (let bi = 0; bi < 9; bi++) {
+      const b = new THREE.Mesh(bulbGeo, glowMats[bi % glowMats.length]);
+      b.position.set(-3.6 + bi * 0.9, 5.88, -7.8); grp.add(b);
+      w.peryaGlowBulbs.push(b);
+    }
+
+    // 4 Tall Corner Carnival String-Light Poles + Overhead Crisscrossing Fiesta Bulbs!
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    [[-9.0, -7.8], [9.0, -7.8], [-9.0, 7.8], [9.0, 7.8]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 6.6, 6), steelM);
+      p.position.set(px, 3.3, pz); grp.add(p);
+    });
+    [[[-9, -7.8], [9, 7.8]], [[9, -7.8], [-9, 7.8]], [[-9, 0], [9, 0]]].forEach(([[x1, z1], [x2, z2]], wi) => {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const wire = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.04), wireMat);
+      wire.position.set((x1 + x2) / 2, 6.3, (z1 + z2) / 2);
+      wire.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+      grp.add(wire);
+      for (let i = 1; i <= 7; i++) {
+        const f = i / 8;
+        const b = new THREE.Mesh(bulbGeo, glowMats[(i + wi) % glowMats.length]);
+        b.position.set(x1 + (x2 - x1) * f, 6.12 - Math.sin(f * Math.PI) * 0.35, z1 + (z2 - z1) * f);
+        grp.add(b);
+        w.peryaGlowBulbs.push(b);
+      }
+    });
+
+    // 3. RIDE #1 — GIANT ILLUMINATED FERRIS WHEEL ("TSUBIBO") (Back-West: lx = -5.4, lz = +3.6)
+    const fwGrp = new THREE.Group();
+    fwGrp.position.set(-5.4, 0, 3.6);
+    [-1.45, 1.45].forEach(ox => {
+      [-0.75, 0.75].forEach(oz => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 9.8, 6), steelM);
+        leg.position.set(ox, 4.7, oz);
+        leg.rotation.z = ox > 0 ? 0.15 : -0.15;
+        fwGrp.add(leg);
+      });
+    });
+    const fwBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.32, 2.6), purpM); fwBase.position.y = 0.16; fwGrp.add(fwBase);
+    w.ferrisWheelMesh = new THREE.Group();
+    w.ferrisWheelMesh.position.set(0, 9.2, 0);
+    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.18, 6, 22), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    const innerRim = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 6, 18), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+    const fwHub = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.75, 12), redM); fwHub.rotation.x = Math.PI / 2;
+    w.ferrisWheelMesh.add(outerRim, innerRim, fwHub);
+    const gonCols = [0xef4444, 0x38bdf8, 0x22c55e, 0xfacc15, 0xec4899, 0xa855f7, 0xf97316, 0x14b8a6];
+    w.ferrisGondolas = [];
+    for (let gi = 0; gi < 8; gi++) {
+      const a = (gi / 8) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.10, 9.8, 0.10), whiteM);
+      sp.rotation.z = a; w.ferrisWheelMesh.add(sp);
+      const gWrap = new THREE.Group();
+      gWrap.position.set(Math.cos(a) * 4.9, Math.sin(a) * 4.9, 0);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.35, 4), goldM); roof.rotation.y = Math.PI / 4; roof.position.y = 0.35;
+      const cab  = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.92, 0.95), new THREE.MeshLambertMaterial({ color: gonCols[gi] })); cab.position.y = -0.22;
+      gWrap.add(roof, cab);
+      w.ferrisWheelMesh.add(gWrap);
+      w.ferrisGondolas.push(gWrap);
+    }
+    fwGrp.add(w.ferrisWheelMesh);
+    grp.add(fwGrp);
+    w.townColliders.push({ minX: cx - 7.8, maxX: cx - 3.0, minZ: cz + 2.0, maxZ: cz + 5.2 });
+
+    // 4. RIDE #2 — SPINNING FIESTA CAROUSEL / MERRY-GO-ROUND (Front-West: lx = -5.4, lz = -3.8)
+    const carBaseG = new THREE.Group();
+    carBaseG.position.set(-5.4, 0, -3.8);
+    const carDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.25, 0.42, 16), goldM); carDeck.position.y = 0.21; carBaseG.add(carDeck);
+    const carSpin = new THREE.Group();
+    const carCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 3.6, 10), goldM); carCenter.position.y = 2.1; carSpin.add(carCenter);
+    const carTent = new THREE.Mesh(new THREE.ConeGeometry(3.35, 1.9, 16), stripeMat); carTent.position.y = 4.75; carSpin.add(carTent);
+    const carTrim = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.35, 0.38, 16), purpM); carTrim.position.y = 3.75; carSpin.add(carTrim);
+    const carSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xfde047 })); carSpire.position.y = 5.9; carSpin.add(carSpire);
+    w.peryaCarouselHorses = [];
+    const horseCols = [0xf8fafc, 0xf472b6, 0x38bdf8, 0xfacc15, 0x4ade80, 0xfb923c];
+    for (let hi = 0; hi < 6; hi++) {
+      const a = (hi / 6) * Math.PI * 2;
+      const hx = Math.cos(a) * 2.15, hz = Math.sin(a) * 2.15;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 5), goldM);
+      pole.position.set(hx, 2.05, hz); carSpin.add(pole);
+      const hg = new THREE.Group();
+      const hm = new THREE.MeshLambertMaterial({ color: horseCols[hi] });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.95), hm);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.46, 0.36), hm); head.position.set(0, 0.34, 0.38);
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.38), redM); saddle.position.y = 0.22;
+      hg.add(body, head, saddle);
+      hg.position.set(hx, 1.45, hz);
+      hg.rotation.y = -a;
+      carSpin.add(hg);
+      w.peryaCarouselHorses.push({ mesh: hg, phase: hi * 1.05 });
+    }
+    w.peryaCarouselMesh = carSpin;
+    carBaseG.add(carSpin);
+    grp.add(carBaseG);
+    w.townColliders.push({ minX: cx - 8.4, maxX: cx - 2.4, minZ: cz - 6.8, maxZ: cz - 0.8 });
+
+    // 5. RIDE #3 — SWINGING VIKING PIRATE SHIP ("ANCHORS AWAY") (Back-East: lx = +5.4, lz = +3.8)
+    const vikBaseG = new THREE.Group();
+    vikBaseG.position.set(5.4, 0, 3.8);
+    const vPad = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.28, 3.2), blueM); vPad.position.y = 0.14; vikBaseG.add(vPad);
+    [-1.25, 1.25].forEach(oz => {
+      [-1.3, 1.3].forEach(ox => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 7.6, 6), blueM);
+        leg.position.set(ox * 0.72, 3.7, oz);
+        leg.rotation.z = ox > 0 ? 0.28 : -0.28;
+        vikBaseG.add(leg);
+      });
+    });
+    const vPivot = new THREE.Group();
+    vPivot.position.set(0, 7.2, 0);
+    const vAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.8, 8), goldM); vAxle.rotation.x = Math.PI / 2; vPivot.add(vAxle);
+    [-0.95, 0.95].forEach(oz => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 5.2, 0.16), goldM);
+      arm.position.set(0, -2.6, oz); vPivot.add(arm);
+    });
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.15, 1.8), woodM); hull.position.y = -5.1; vPivot.add(hull);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 1.9), redM); trim.position.y = -4.5; vPivot.add(trim);
+    [-2.5, 2.5].forEach(px => {
+      const prow = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.55, 4), goldM);
+      prow.position.set(px, -4.15, 0); prow.rotation.z = px > 0 ? -0.45 : 0.45; vPivot.add(prow);
+    });
+    w.peryaVikingMesh = vPivot;
+    vikBaseG.add(vPivot);
+    grp.add(vikBaseG);
+    w.townColliders.push({ minX: cx + 2.2, maxX: cx + 8.6, minZ: cz + 2.0, maxZ: cz + 5.6 });
+
+    // 6. RIDE #4 — SPINNING FIESTA OCTOPUS RIDE (Front-East: lx = +5.4, lz = -3.4)
+    const octBaseG = new THREE.Group();
+    octBaseG.position.set(5.4, 0, -3.4);
+    const oDeck = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.05, 0.34, 14), tealM); oDeck.position.y = 0.17; octBaseG.add(oDeck);
+    const octSpin = new THREE.Group();
+    const oDome = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), purpM); oDome.position.y = 1.65; octSpin.add(oDome);
+    const oCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 0.7, 8), goldM); oCrown.position.y = 2.65; octSpin.add(oCrown);
+    w.peryaOctopusArms = [];
+    const podCols = [0xfacc15, 0x38bdf8, 0xf43f5e, 0x4ade80];
+    for (let oi = 0; oi < 4; oi++) {
+      const ang = (oi / 4) * Math.PI * 2;
+      const armPivot = new THREE.Group();
+      armPivot.position.set(0, 1.6, 0);
+      armPivot.rotation.y = ang;
+      const armBar = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.18, 0.18), tealM);
+      armBar.position.set(1.15, 0, 0); armPivot.add(armBar);
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.85), new THREE.MeshLambertMaterial({ color: podCols[oi] }));
+      pod.position.set(2.3, 0.1, 0); armPivot.add(pod);
+      octSpin.add(armPivot);
+      w.peryaOctopusArms.push({ mesh: armPivot, phase: oi * 1.57 });
+    }
+    w.peryaOctopusMesh = octSpin;
+    octBaseG.add(octSpin);
+    grp.add(octBaseG);
+    w.townColliders.push({ minX: cx + 2.8, maxX: cx + 8.0, minZ: cz - 6.0, maxZ: cz - 0.8 });
+
+    // 7. OPEN-AIR CARNIVAL BOOTHS (Center Promenade: Color Game Tent, Drop Ball Plushies & Cotton Candy!)
+    // 7A. Iconic 6-Color Pinoy Color Game Table & Striped Tent (lx = 0, lz = -1.6)
+    const cgG = new THREE.Group(); cgG.position.set(0, 0, -1.6);
+    const cgRoof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.25, 4), purpStripeMat); cgRoof.rotation.y = Math.PI / 4; cgRoof.position.y = 3.55; cgG.add(cgRoof);
+    [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 5), whiteM); p.position.set(px, 1.5, pz); cgG.add(p);
+    });
+    const cgTbl = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.92, 1.5), woodM); cgTbl.position.y = 0.46; cgG.add(cgTbl);
+    // Authentic 6-Color Betting Squares on top of table!
+    [0xef4444, 0x2563eb, 0xfacc15, 0x22c55e, 0xec4899, 0xf8fafc].forEach((cc, ci) => {
+      const sq = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.56), new THREE.MeshBasicMaterial({ color: cc }));
+      sq.position.set(-0.74 + (ci % 3) * 0.74, 0.96, ci < 3 ? -0.34 : 0.34); cgG.add(sq);
+    });
+    const cgSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.8, 0.56),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture('🎲 COLOR GAME · TAYA NA!', '#7e22ce', '#fde047', '#fff'), side: THREE.DoubleSide })
+    );
+    cgSign.position.set(0, 2.85, -1.15); cgSign.rotation.y = Math.PI; cgG.add(cgSign);
+    const barker = buildVoxelPerson({ shirt: 0xfacc15, pants: 0x1e293b, hat: 0xdc2626 });
+    barker.position.set(0, 0, 1.05); barker.rotation.y = Math.PI; cgG.add(barker);
+    w.livingActionNpcs.push({ mesh: barker, prop: null, phase: 2.1 });
+    grp.add(cgG);
+    w.townColliders.push({ minX: cx - 1.4, maxX: cx + 1.4, minZ: cz - 2.6, maxZ: cz - 0.6 });
+
+    // 7B. Drop Ball / Ring Toss & Hanging Plushies Prize Tent (lx = 0, lz = +5.2)
+    const rtG = new THREE.Group(); rtG.position.set(0, 0, 5.2);
+    const rtRoof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.2, 4), stripeMat); rtRoof.rotation.y = Math.PI / 4; rtRoof.position.y = 3.5; rtG.add(rtRoof);
+    [[-1.35, -1.0], [1.35, -1.0], [-1.35, 1.0], [1.35, 1.0]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 5), whiteM); p.position.set(px, 1.5, pz); rtG.add(p);
+    });
+    const rtTbl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 1.3), blueM); rtTbl.position.y = 0.45; rtG.add(rtTbl);
+    // Hanging Colorful Teddy Plushie Prizes!
+    [0xf472b6, 0x38bdf8, 0xfacc15, 0xa855f7].forEach((pc, pi) => {
+      const toy = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), new THREE.MeshLambertMaterial({ color: pc }));
+      toy.position.set(-0.9 + pi * 0.6, 2.55, -0.95); rtG.add(toy);
+    });
+    const rtSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.8, 0.54),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture('🎯 RING TOSS · PLUSHIES!', '#be123c', '#fef08a', '#fff'), side: THREE.DoubleSide })
+    );
+    rtSign.position.set(0, 2.95, -1.05); rtSign.rotation.y = Math.PI; rtG.add(rtSign);
+    grp.add(rtG);
+    w.townColliders.push({ minX: cx - 1.35, maxX: cx + 1.35, minZ: cz + 4.3, maxZ: cz + 6.1 });
+
+    // 7C. Glowing Pink Cotton Candy & Popcorn Cart right inside the entrance!
+    const ccCart = new THREE.Group(); ccCart.position.set(2.4, 0, -6.2);
+    const ccBox = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 0.9), new THREE.MeshLambertMaterial({ color: 0xec4899 })); ccBox.position.y = 0.48; ccCart.add(ccBox);
+    const ccFluff1 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf9a8d4 })); ccFluff1.position.set(-0.32, 1.25, 0); ccCart.add(ccFluff1);
+    const ccFluff2 = new THREE.Mesh(new THREE.SphereGeometry(0.30, 8, 8), new THREE.MeshBasicMaterial({ color: 0x7dd3fc })); ccFluff2.position.set(0.32, 1.22, 0); ccCart.add(ccFluff2);
+    grp.add(ccCart);
+
+    // 7D. Cheerful Perya Fiesta Fairgoers watching the rides & booths!
+    [
+      { x: -1.8, z: -4.2, ry: 0.6,  shirt: 0x38bdf8, pants: 0x1e293b, phase: 0.4 },
+      { x:  1.9, z:  1.2, ry: -0.9, shirt: 0xf472b6, pants: 0x334155, phase: 1.8 },
+      { x: -2.0, z:  2.2, ry: 1.2,  shirt: 0x4ade80, pants: 0x1f2937, phase: 3.1 },
+      { x:  2.6, z: -5.1, ry: Math.PI, shirt: 0xfb923c, pants: 0x0f172a, phase: 4.5 }
+    ].forEach(fg => {
+      const npc = buildVoxelPerson({ shirt: fg.shirt, pants: fg.pants });
+      npc.position.set(fg.x, 0, fg.z); npc.rotation.y = fg.ry; grp.add(npc);
+      w.livingActionNpcs.push({ mesh: npc, prop: null, phase: fg.phase });
+    });
+
+    // Warm glowing carnival ambient light at night!
+    const peryaLight = new THREE.PointLight(0xfde047, 0.95, 38);
+    peryaLight.position.set(0, 8.8, 0);
+    grp.add(peryaLight);
+
+    grp.position.set(cx, 0, cz);
+    w.townGroup.add(grp);
+  }
+
   function buildSophisticatedBuilding(loc) {
+    if (loc.style === 'perya') { buildGrandOpenAirPerya(loc); return; }
     const grp = new THREE.Group();
     const wallMat = new THREE.MeshLambertMaterial({ map: makeWallTex(loc.wall) });
     const roofMat = new THREE.MeshLambertMaterial({ map: makeRoofTex(loc.roof) });
@@ -641,31 +930,6 @@ export function createWorld() {
       w.bahayGarageGroup.add(gSlab, gRoof, gSign);
       w.bahayGarageGroup.visible = false;
       grp.add(w.bahayGarageGroup);
-    }
-
-    if (loc.id === 'perya') {
-      // SPATIAL FIX: Ferris Wheel positioned cleanly BEHIND Perya (local z = +6.5 -> world z = 44.5), clear of front doorway & creek!
-      const fwMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-      [-1.1, 1.1].forEach(ox => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 9.4, 6), fwMat);
-        leg.position.set(ox, 4.6, 6.2);
-        leg.rotation.z = ox > 0 ? 0.12 : -0.12;
-        grp.add(leg);
-      });
-      w.ferrisWheelMesh = new THREE.Group();
-      w.ferrisWheelMesh.position.set(0, 9.0, 5.7);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.18, 6, 18), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-      w.ferrisWheelMesh.add(rim);
-      const gCols = [0xef4444, 0x38bdf8, 0x22c55e, 0xfacc15, 0xec4899, 0xa855f7];
-      const spMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
-      for (let gi = 0; gi < 6; gi++) {
-        const a = (gi / 6) * Math.PI * 2;
-        const sp = new THREE.Mesh(new THREE.BoxGeometry(0.10, 8.8, 0.10), spMat); sp.rotation.z = a; w.ferrisWheelMesh.add(sp);
-        const gon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.9), new THREE.MeshLambertMaterial({ color: gCols[gi] }));
-        gon.position.set(Math.cos(a) * 4.4, Math.sin(a) * 4.4, 0);
-        w.ferrisWheelMesh.add(gon);
-      }
-      grp.add(w.ferrisWheelMesh);
     }
 
     if (loc.id === 'carwash') {
@@ -1600,15 +1864,15 @@ export function createWorld() {
     [
       // North Blvd & Plaza
       [-79, -17, 'mango'], [-39, -17, 'acacia'], [11.8, -17, 'palm'], [76, -17, 'palm'],
-      [-11, 4, 'acacia'], [11, 4, 'acacia'], [-70, 32, 'palm'], [72, 32, 'mango'],
+      [-11, 4, 'acacia'], [11, 4, 'acacia'], [67, 32, 'palm'], [85, 32, 'mango'],
       [-86, -17, 'acacia'], [-108, -17, 'palm'], [-124, -17, 'mango'], [86, -17, 'acacia'], [108, -17, 'palm'], [124, -17, 'mango'],
       // West & East Avenues & Looban
       [-86, 18, 'palm'], [-102, 18, 'mango'], [-122, 18, 'acacia'],
       [86, 18, 'palm'], [102, 18, 'mango'], [122, 18, 'acacia'],
       [-102, 34, 'acacia'], [-124, 46, 'palm'], [100, 34, 'acacia'], [122, 46, 'palm'],
       [-102, 66, 'mango'], [100, 66, 'mango'],
-      // Maligaya Creek Lush Banks (clear of water & bridges!)
-      [-82, 47.4, 'acacia'], [-68, 55.4, 'mango'], [-48, 55.4, 'palm'], [-28, 55.4, 'acacia'],
+      // Maligaya Creek Lush Banks (clear of water, Perya & bridges!)
+      [-82, 55.4, 'acacia'], [-68, 55.4, 'mango'], [-48, 55.4, 'palm'], [-28, 55.4, 'acacia'],
       [-16, 47.4, 'acacia'], [16, 47.4, 'mango'], [28, 55.4, 'acacia'], [48, 55.4, 'palm'],
       [68, 55.4, 'mango'], [82, 47.4, 'acacia'],
       // Deep South Agri-Market & South Looban Subdivision
@@ -1955,7 +2219,7 @@ export function createWorld() {
 
     const mcWheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.16, 8).rotateX(Math.PI / 2);
     const mcTireMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
-    [[-87, -2], [-87, 34], [87, 12], [87, 46], [-48, 66], [34, 66]].forEach(([mx, mz], mi) => {
+    [[-87, -2], [87, 34], [87, 12], [87, 46], [-48, 66], [34, 66]].forEach(([mx, mz], mi) => {
       const mg = new THREE.Group(); mg.position.set(mx, 0, mz); mg.rotation.y = mi % 2 ? 0.3 : -0.3;
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 0.42), new THREE.MeshLambertMaterial({ color: [0xef4444, 0x2563eb, 0x10b981][mi % 3] })); body.position.y = 0.62; mg.add(body);
       const hb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.72), houseFenceMat); hb.position.set(0.55, 1.0, 0); mg.add(hb);
@@ -2210,7 +2474,7 @@ export function createWorld() {
       { shirt: 0x60a5fa, pants: 0x1f2937, x: 14,  z: 19.5,minX: -40, maxX: 56,  axis: 'x', speed: 2.2 },
       { shirt: 0xa855f7, pants: 0x1e293b, x: -80, z: -16, minX: -115,maxX: -55, axis: 'x', speed: 2.0 },
       { shirt: 0xf97316, pants: 0x334155, x: 82,  z: -16, minX: 55,  maxX: 115, axis: 'x', speed: 2.3 },
-      { shirt: 0x22c55e, pants: 0x1f2937, x: -45, z: 31,  minX: -82, maxX: -8,  axis: 'x', speed: 1.8 },
+      { shirt: 0x22c55e, pants: 0x1f2937, x: -45, z: 29.8, minX: -82, maxX: -8,  axis: 'x', speed: 1.8 },
       { shirt: 0xec4899, pants: 0x475569, x: 38,  z: 31,  minX: 8,   maxX: 82,  axis: 'x', speed: 2.1 },
       { shirt: 0xfde047, pants: 0x1e3a8a, x: -30, z: 65,  minX: -78, maxX: 78,  axis: 'x', speed: 2.2 },
       { shirt: 0x38bdf8, pants: 0x0f172a, x: 42,  z: 65,  minX: -78, maxX: 78,  axis: 'x', speed: 1.9 },

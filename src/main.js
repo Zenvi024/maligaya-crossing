@@ -505,7 +505,36 @@ function update(dt) {
       else b.flyY = Math.max(0, b.flyY - dt * 2.5);
       b.mesh.position.y = 0.22 + b.flyY + (b.flyY > 0.1 ? Math.sin(tNow * 18 + b.phase) * 0.2 : Math.abs(Math.sin(tNow * 4 + b.phase)) * 0.12);
     });
-    if (w.ferrisWheelMesh) w.ferrisWheelMesh.rotation.z += dt * 0.45;
+    if (w.ferrisWheelMesh) {
+      w.ferrisWheelMesh.rotation.z += dt * 0.45;
+      if (w.ferrisGondolas) {
+        for (let gi = 0; gi < w.ferrisGondolas.length; gi++) w.ferrisGondolas[gi].rotation.z = -w.ferrisWheelMesh.rotation.z;
+      }
+    }
+    if (w.peryaCarouselMesh) {
+      w.peryaCarouselMesh.rotation.y += dt * 0.95;
+      if (w.peryaCarouselHorses) {
+        for (let hi = 0; hi < w.peryaCarouselHorses.length; hi++) {
+          const h = w.peryaCarouselHorses[hi];
+          h.mesh.position.y = 1.45 + Math.sin(tNow * 3.8 + h.phase) * 0.32;
+        }
+      }
+    }
+    if (w.peryaVikingMesh) w.peryaVikingMesh.rotation.z = Math.sin(tNow * 1.85) * 0.78;
+    if (w.peryaOctopusMesh) {
+      w.peryaOctopusMesh.rotation.y -= dt * 1.15;
+      if (w.peryaOctopusArms) {
+        for (let oi = 0; oi < w.peryaOctopusArms.length; oi++) {
+          const a = w.peryaOctopusArms[oi];
+          a.mesh.rotation.z = 0.14 + Math.sin(tNow * 3.0 + a.phase) * 0.28;
+        }
+      }
+    }
+    if (w.peryaGlowBulbs && w.peryaGlowBulbs.length) {
+      for (let bi = 0; bi < w.peryaGlowBulbs.length; bi++) {
+        w.peryaGlowBulbs[bi].scale.setScalar(0.95 + Math.sin(tNow * 5.0 + bi * 0.7) * 0.22);
+      }
+    }
     if (w.waterRippleTex) w.waterRippleTex.offset.x = (tNow * 0.12) % 1;
     w.sampaguitaGarlands.forEach((sg, si) => { sg.rotation.x = Math.sin(tNow * 5.2 + si) * 0.28; });
     w.banderitaFlags.forEach((fl, fi) => { fl.rotation.z = Math.sin(tNow * 3.5 + fi * 0.5) * 0.25; });
@@ -1030,7 +1059,6 @@ function update(dt) {
     else if (!ctx.nearbyTarget && w.farmGatePos && Math.hypot(p.x - w.farmGatePos.x, p.z - w.farmGatePos.z) < 4.4) ctx.nearbyTarget = { type: 'farm_gate', label: '[F] 🌾 Enter Big Backyard Farm (Bukid ni Jun-Jun)!' };
     else if (!ctx.nearbyTarget && w.balutMesh && w.balutMesh.visible && Math.hypot(p.x - (-13.8), p.z - 18.8) < 4.2) ctx.nearbyTarget = { type: 'balut_cart', label: '[F] 🥚 Dusk Balut, Penoy & Chicharon Kariton' };
     else if (!ctx.nearbyTarget && w.bagsakanGroup && w.bagsakanGroup.visible && Math.hypot(p.x - (-9.5), p.z - 15.6) < 4.5) ctx.nearbyTarget = { type: 'bagsakan', label: '[F] 🏆 Sunday Barangay Bagsakan Harvest Contest!' };
-    else if (!ctx.nearbyTarget && Math.hypot(p.x - g.aspin.x, p.z - g.aspin.z) < 2.8) ctx.nearbyTarget = { type: 'aspin', label: g.petAdopted ? '[F] Pet / Tricks & Outfits: Bantay 🐕' : '[F] Pet / Adopt Bantay the Aspin 🐕' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - g.tanod.x, p.z - g.tanod.z) < 3.0) ctx.nearbyTarget = { type: 'tanod', label: '[F] Kausapin si Kuya Tanod 👮🏽' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - (-25.5), p.z - (-17.0)) < 3.0) ctx.nearbyTarget = { type: 'marites', label: '[F] Kausapin si Aling Marites 🗣️' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - w.bulletinBoardPos.x, p.z - w.bulletinBoardPos.z) < 3.6) ctx.nearbyTarget = { type: 'bulletin', label: '[F] 📋 Barangay Side-Quest Bulletin Board & Sipa!' };
@@ -1044,11 +1072,16 @@ function update(dt) {
       for (const loc of LOCATIONS) {
         const isStall = ['videoke', 'ihaw', 'mybiz', 'halohalo', 'flowers', 'buko', 'baitshop'].includes(loc.id);
         const doorZ = loc.z + (loc.face === 'south' ? loc.d / 2 + 2.0 : -(loc.d / 2 + 2.0));
-        const hit = isStall
-          ? (Math.hypot(p.x - loc.x, p.z - loc.z) < Math.max(loc.w, loc.d) * 0.72 + 2.6)
-          : (Math.abs(p.x - loc.x) < Math.max(4.0, loc.w * 0.58) && Math.abs(p.z - doorZ) < 3.8);
+        const hit = loc.id === 'perya'
+          ? (Math.abs(p.x - loc.x) < 10.6 && Math.abs(p.z - loc.z) < 10.2)
+          : isStall
+            ? (Math.hypot(p.x - loc.x, p.z - loc.z) < Math.max(loc.w, loc.d) * 0.72 + 2.6)
+            : (Math.abs(p.x - loc.x) < Math.max(4.0, loc.w * 0.58) && Math.abs(p.z - doorZ) < 3.8);
         if (hit) { ctx.nearbyTarget = { type: 'loc', obj: loc, label: `[F] ${loc.action}` }; break; }
       }
+    }
+    if (!ctx.nearbyTarget && Math.hypot(p.x - g.aspin.x, p.z - g.aspin.z) < 2.8) {
+      ctx.nearbyTarget = { type: 'aspin', label: g.petAdopted ? '[F] Pet / Tricks & Outfits: Bantay 🐕' : '[F] Pet / Adopt Bantay the Aspin 🐕' };
     }
     if (!ctx.nearbyTarget && (g.gear.bug_net || g.creativeMode)) {
       if (Math.hypot(p.x, p.z - 10) < 9.5) ctx.nearbyTarget = { type: 'bug_catch', zone: 'plaza', label: '[F] 🦋 Swing Lambat Bug Net (Plaza Butterflies / Fireflies!)' };
