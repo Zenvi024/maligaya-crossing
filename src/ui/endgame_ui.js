@@ -285,10 +285,11 @@ export function openVehicleShowroomModal() {
   const g = ctx.game;
   const ui = ctx.ui;
   const vehicles = [
-    { key: 'bmx',       name: '🚲 Classic Kalye BMX',            price: 450,  speed: '1.38×', desc: 'Agile neighborhood bike for Town & Baguio!' },
-    { key: 'ebike',     name: '🛵 Barangay E-Bike',              price: 950,  speed: '1.65×', desc: 'Silent electric scooter with smooth cruise!' },
-    { key: 'vespa',     name: '🛵 Vintage Pinoy Vespa Scooter',  price: 1650, speed: '1.88×', desc: 'Stylish customizable scooter with working night headlight!' },
-    { key: 'ownerjeep', name: '🚙 Custom Pinoy Owner-Type Jeep', price: 3600, speed: '2.15×', desc: 'Iconic chrome/painted Filipino Owner-Type Jeep! Fastest ride in Town & Baguio!' }
+    { key: 'bmx',       name: '🚲 Classic Kalye BMX',            price: 450,  speed: '1.55×', desc: 'Agile neighborhood bike for Town & Baguio!' },
+    { key: 'ebike',     name: '🛵 Barangay E-Bike',              price: 900,  speed: '1.85×', desc: 'Silent electric scooter with smooth cruise!' },
+    { key: 'tricycle',  name: '🛺 Pinoy TODA Tricycle',          price: 950,  speed: '1.94×', desc: 'Iconic Pinoy sidecar trike! Drive freely & take TODA passenger shifts!' },
+    { key: 'vespa',     name: '🛵 Vintage Pinoy Vespa Scooter',  price: 1650, speed: '2.05×', desc: 'Stylish customizable scooter with working night headlight!' },
+    { key: 'ownerjeep', name: '🚙 Custom Pinoy Owner-Type Jeep', price: 3600, speed: '2.28×', desc: 'Iconic chrome/painted Filipino Owner-Type Jeep! Fastest ride in Town & Baguio!' }
   ];
 
   let html = `<p style="font-size:17px;color:#fde68a;margin-bottom:6px;">🚙 <b>MANG TONY MOTORS · RIDES &amp; CUSTOM PAINT SHOP</b></p><div class="item-list">`;
@@ -327,6 +328,7 @@ export function openVehicleShowroomModal() {
       g.money -= cost; g.dailyExpense += cost;
       g.rides[v.key] = true;
       g.riding = v.key;
+      g.preferredVehicle = v.key;
       unlockAch('bike_king');
       if (v.key === 'ownerjeep') unlockAch('jeep_driver');
       gainXP(45);
@@ -340,6 +342,7 @@ export function openVehicleShowroomModal() {
     btn.onclick = () => {
       const k = btn.dataset.drive;
       g.riding = g.riding === k ? null : k;
+      if (g.riding) g.preferredVehicle = k;
       if (ctx.world) ctx.world.syncRideMesh();
       ui.addToast(g.riding ? `🚙 Now cruising on ${k.toUpperCase()}!` : '🚶 Dismounted vehicle.');
       openVehicleShowroomModal();
@@ -578,7 +581,10 @@ export function openPetTricksModal() {
     btn.onclick = () => {
       const id = btn.dataset.dotrick;
       g.mood = clamp(g.mood + 15, 0, 100);
-      if (id === 'highfive') g.karma += 1;
+      if (id === 'highfive' && g.flags.highFiveDay !== g.day) {
+        g.flags.highFiveDay = g.day;
+        g.karma += 1;
+      }
       if (id === 'fetch') {
         if (g.flags.fetchDay !== g.day) {
           g.flags.fetchDay = g.day;
@@ -705,9 +711,12 @@ export function handleGrandBaguioSpot(id) {
     return true;
   }
   if (id === 'bag_cathedral') {
+    const doneToday = !g.creativeMode && g.flags.bagCathedralDay === g.day;
     ui.showDialogue('Baguio Cathedral Overlook', 'Our Lady of Atonement', '⛪',
       'Mula sa sikat na pink twin-spires ng Baguio Cathedral, tanaw ang buong Session Road at mga bundok ng Cordillera! Gusto mo bang magdasal at humingi ng basbas?', [
-        { label: '🙏 Pray & Admire View (FREE · +30 Saya, +4 Karma)', style: 'green', action: () => {
+        { label: doneToday ? '🙏 Already received daily blessing today' : '🙏 Pray & Admire View (FREE 1×/day · +30 Saya, +4 Karma)', style: 'green', action: () => {
+          if (doneToday) { ui.addToast('⛪ Peace & quiet at Baguio Cathedral (Daily blessing already received).', ''); return; }
+          g.flags.bagCathedralDay = g.day;
           g.mood = clamp(g.mood + 30, 0, 100); g.energy = clamp(g.energy + 20, 0, 100);
           g.karma += 4; g.timeMin += 25; gainXP(25);
           if (ctx.AudioSys) ctx.AudioSys.sfxBell();
@@ -728,7 +737,10 @@ export function handleGrandBaguioSpot(id) {
         : '🌄 Tanaw mula rito ang mga makukulay na terraced hillside villages sa rolling Cordillera mountains! Balik ka pagsapit ng 5:00 PM / gabi para makita ang kumikislap na city lights sa bundok!', [
         { label: '🌙 Toggle Sunset/Night Mountain Lights!', style: 'purple', action: () => {
           g.timeMin = isEvening ? 10 * 60 : 20 * 60;
-          g.mood = clamp(g.mood + 35, 0, 100); gainXP(25);
+          if (g.flags.bagMinesXpDay !== g.day) {
+            g.flags.bagMinesXpDay = g.day;
+            g.mood = clamp(g.mood + 35, 0, 100); gainXP(25);
+          }
           if (ctx.world) ctx.world.syncSceneMode();
           ui.addToast(isEvening ? '☀️ Switched to Crisp Baguio Morning!' : '🌃 Switched to Twinkling Baguio Night Lights!', 'gold');
           ui.updateHUD(); saveGame();
@@ -754,9 +766,12 @@ export function handleGrandBaguioSpot(id) {
     return true;
   }
   if (id === 'bag_johnhay') {
+    const doneToday = !g.creativeMode && g.flags.bagJohnHayDay === g.day;
     ui.showDialogue('Camp John Hay Ranger', 'Yellow Trail Pine Picnic Grove', '🌲',
       'Ang bango ng mga pine needles at malamig ang hamog sa Camp John Hay! Pahinga muna sa red-checkered picnic table — libre ang fresh mountain air!', [
-        { label: '🌲 Pine Mist Picnic & Rest (+45 Lakas, +35 Saya)', style: 'green', action: () => {
+        { label: doneToday ? '🌲 Already rested at Pine Grove today' : '🌲 Pine Mist Picnic & Rest (1×/day · +45 Lakas, +35 Saya)', style: 'green', action: () => {
+          if (doneToday) { ui.addToast('🌲 Already had today’s refreshing Camp John Hay picnic!', ''); return; }
+          g.flags.bagJohnHayDay = g.day;
           g.energy = clamp(g.energy + 45, 0, 100); g.mood = clamp(g.mood + 35, 0, 100);
           g.timeMin += 35; gainXP(20);
           if (ctx.AudioSys) ctx.AudioSys.sfxGood();

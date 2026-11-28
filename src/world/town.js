@@ -29,9 +29,9 @@ export function createWorld() {
     museumGroup: null,
     gardenPlantMeshes: [],
 
-    skyDome: null, skyCanvas: null, skyCtx: null, skyTex: null, lastSkyBucket: -1,
+    skyDome: null, skyShaderMat: null, waterShaderMat: null, rimLight: null, lastSkyBucket: -1,
     sunLight: null, hemiLight: null, ambientLight: null,
-    streetPointLights: [], allLampPositions: [], lampCones: [], lrtTrainGroup: null,
+    streetPointLights: [], allLampPositions: [], lampCones: [], lampGroundPools: [], lrtTrainGroup: null,
     floodWaterMesh: null, plazaGardenGroup: null, proCourtMesh: null,
     myBizSignMesh: null, myBizUpgradeGroup: null,
     bahayFirstRoof: null, bahaySecondFloorGroup: null, bahaySecondRoof: null,
@@ -39,8 +39,8 @@ export function createWorld() {
     renoMeshes: { banig: null, bed: null, aircon: null, pc: null, tv: null, trophies: [] },
 
     playerMesh: null, playerParts: {}, playerUmbrella: null,
-    bikeMesh: null, ebikeMesh: null, vespaMesh: null, jeepRideMesh: null,
-    bikeWheels: [], ebikeWheels: [], vespaWheels: [], jeepRideWheels: [],
+    bikeMesh: null, ebikeMesh: null, vespaMesh: null, tricycleMesh: null, todaSidecarPassenger: null, jeepRideMesh: null,
+    bikeWheels: [], ebikeWheels: [], vespaWheels: [], tricycleWheels: [], jeepRideWheels: [],
     vehiclePaintMats: [], playerHeadlightBeam: null,
     playerGearMeshes: {}, playerAccMeshes: {},
 
@@ -50,6 +50,7 @@ export function createWorld() {
     peryaCarouselMesh: null, peryaCarouselHorses: [], peryaVikingMesh: null,
     peryaOctopusMesh: null, peryaOctopusArms: [], peryaGlowBulbs: [],
     petAccGroups: [],
+    todaBeacon: null, todaPickupNpc: null, ecoPatrolMeshes: [],
     bulletinBoardPos: { x: -35.5, z: 4.2 },
     farmGatePos: { x: -73.8, z: -20.5 },
 
@@ -91,24 +92,22 @@ export function createWorld() {
   };
 
   function updateSkyDome(h, weather) {
-    const bucket = Math.floor(h * 4) + (weather === 'typhoon' ? 200 : (weather === 'rain' ? 100 : 0));
-    if (bucket === w.lastSkyBucket) return;
-    w.lastSkyBucket = bucket;
-    const g = w.skyCtx;
-    const grad = g.createLinearGradient(0, 0, 0, 128);
-    if (weather === 'typhoon') { grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.55, '#334155'); grad.addColorStop(1, '#475569'); }
-    else if (weather === 'rain') { grad.addColorStop(0, '#334155'); grad.addColorStop(0.55, '#64748b'); grad.addColorStop(1, '#94a3b8'); }
-    else if (h < 7.5) { grad.addColorStop(0, '#1e3a8a'); grad.addColorStop(0.45, '#f472b6'); grad.addColorStop(0.75, '#fdba74'); grad.addColorStop(1, '#fef08a'); }
-    else if (h < 16.5) { grad.addColorStop(0, '#0284c7'); grad.addColorStop(0.5, '#38bdf8'); grad.addColorStop(0.85, '#bae6fd'); grad.addColorStop(1, '#e0f2fe'); }
-    else if (h < 18.8) { grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(0.4, '#9d174d'); grad.addColorStop(0.7, '#ea580c'); grad.addColorStop(1, '#fde047'); }
-    else { grad.addColorStop(0, '#050816'); grad.addColorStop(0.6, '#0f172a'); grad.addColorStop(1, '#1e293b'); }
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 256, 128);
-    if ((h >= 18.8 || h < 6.2) && weather !== 'rain' && weather !== 'typhoon') {
-      g.fillStyle = '#fffde7';
-      for (let i = 0; i < 65; i++) g.fillRect((i * 41) % 256, (i * 19) % 68, 2, 2);
+    if (!w.skyShaderMat) return;
+    const u = w.skyShaderMat.uniforms;
+    const isStorm = weather === 'typhoon' || weather === 'rain';
+    if (weather === 'typhoon') {
+      u.uTopColor.value.setHex(0x0f172a); u.uMidColor.value.setHex(0x334155); u.uBotColor.value.setHex(0x475569); u.uStars.value = 0.0;
+    } else if (weather === 'rain') {
+      u.uTopColor.value.setHex(0x2c3e58); u.uMidColor.value.setHex(0x5b6e87); u.uBotColor.value.setHex(0x8fa3ba); u.uStars.value = 0.0;
+    } else if (h < 7.5) {
+      u.uTopColor.value.setHex(0x1e3a8a); u.uMidColor.value.setHex(0xf472b6); u.uBotColor.value.setHex(0xfef08a); u.uStars.value = Math.max(0, (6.4 - h) * 0.8);
+    } else if (h < 16.5) {
+      u.uTopColor.value.setHex(0x0284c7); u.uMidColor.value.setHex(0x38bdf8); u.uBotColor.value.setHex(0xdff4ff); u.uStars.value = 0.0;
+    } else if (h < 18.8) {
+      u.uTopColor.value.setHex(0x1e1b4b); u.uMidColor.value.setHex(0xc2410c); u.uBotColor.value.setHex(0xfde047); u.uStars.value = Math.max(0, (h - 17.8) * 0.65);
+    } else {
+      u.uTopColor.value.setHex(0x040714); u.uMidColor.value.setHex(0x0f172a); u.uBotColor.value.setHex(0x1e293b); u.uStars.value = isStorm ? 0.0 : 1.0;
     }
-    w.skyTex.needsUpdate = true;
   }
 
   function buildCleanGableRoof(bw, bd, pitchH, wallMat, roofMat) {
@@ -141,72 +140,162 @@ export function createWorld() {
     return grp;
   }
 
+  // Shared stylized character geometries (sculpted, rounded, expressive — NOT boxy Roblox cubes!)
+  const charGeo = {
+    head:     new THREE.SphereGeometry(0.35, 14, 12),
+    hairCap:  new THREE.SphereGeometry(0.365, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairTuft: new THREE.SphereGeometry(0.14, 8, 8),
+    ear:      new THREE.SphereGeometry(0.08, 8, 6),
+    eye:      new THREE.SphereGeometry(0.052, 8, 6),
+    glint:    new THREE.SphereGeometry(0.018, 6, 6),
+    cheek:    new THREE.SphereGeometry(0.048, 6, 6),
+    nose:     new THREE.SphereGeometry(0.032, 6, 6),
+    neck:     new THREE.CylinderGeometry(0.11, 0.13, 0.18, 8),
+    torso:    new THREE.CylinderGeometry(0.32, 0.26, 0.78, 12),
+    hipPelv:  new THREE.SphereGeometry(0.27, 10, 8),
+    collar:   new THREE.TorusGeometry(0.20, 0.05, 6, 12),
+    belt:     new THREE.CylinderGeometry(0.275, 0.275, 0.10, 12),
+    sleeve:   new THREE.SphereGeometry(0.13, 8, 8),
+    armUpper: new THREE.CylinderGeometry(0.095, 0.085, 0.34, 8),
+    armLower: new THREE.CylinderGeometry(0.082, 0.072, 0.30, 8),
+    hand:     new THREE.SphereGeometry(0.085, 8, 6),
+    legUpper: new THREE.CylinderGeometry(0.12, 0.105, 0.38, 8),
+    legLower: new THREE.CylinderGeometry(0.10, 0.088, 0.34, 8),
+    shoe:     new THREE.SphereGeometry(0.13, 8, 6),
+    sole:     new THREE.BoxGeometry(0.22, 0.06, 0.34),
+    shadow:   new THREE.CircleGeometry(0.62, 16)
+  };
+  const sharedEyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  const sharedGlintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const sharedCheekMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.48 });
+  const sharedCollarMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+  const sharedBeltMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  const sharedSoleMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+  const sharedShadowMat = new THREE.MeshBasicMaterial({ color: 0x090d1a, transparent: true, opacity: 0.32, depthWrite: false });
+
   function buildVoxelPerson({ shirt = 0xf1faee, pants = 0x2b4570, skin = 0xc68642, hair = 0x1a1a2e, hat = null, pack = null, isPlayer = false }) {
     const grp = new THREE.Group();
+    const bodyRoot = new THREE.Group();
+    grp.add(bodyRoot);
+
     const skinMat = new THREE.MeshLambertMaterial({ color: skin });
     const hairMat = new THREE.MeshLambertMaterial({ color: hair });
     const shirtMat = new THREE.MeshLambertMaterial({ color: shirt });
     const pantsMat = new THREE.MeshLambertMaterial({ color: pants });
-    const shoeMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    const shoeMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
 
-    const legGeo = new THREE.BoxGeometry(0.30, 0.76, 0.30);
-    const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.19, 0.38, 0); legL.castShadow = isPlayer;
-    const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.19, 0.38, 0); legR.castShadow = isPlayer;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.84, 0.42), shirtMat); torso.position.set(0, 1.18, 0); torso.castShadow = isPlayer;
-    const armGeo = new THREE.BoxGeometry(0.22, 0.70, 0.24);
-    const armL = new THREE.Mesh(armGeo, skinMat); armL.position.set(-0.50, 1.14, 0);
-    const armR = new THREE.Mesh(armGeo, skinMat); armR.position.set(0.50, 1.14, 0);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), skinMat); head.position.set(0, 1.92, 0);
-    const hairM = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.22, 0.66), hairMat); hairM.position.set(0, 2.22, -0.02);
-    const shGeo = new THREE.BoxGeometry(0.32, 0.16, 0.40);
-    const shL = new THREE.Mesh(shGeo, shoeMat); shL.position.set(0, -0.34, 0.05); legL.add(shL);
-    const shR = new THREE.Mesh(shGeo, shoeMat); shR.position.set(0, -0.34, 0.05); legR.add(shR);
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.44), new THREE.MeshLambertMaterial({ color: 0xf8fafc })); collar.position.set(0, 1.59, 0.01);
-    grp.add(legL, legR, torso, armL, armR, head, hairM, collar);
+    // Articulated Legs pivoted cleanly at hips (y = 0.78)
+    const makeLeg = (sx) => {
+      const hip = new THREE.Group();
+      hip.position.set(sx, 0.78, 0);
+      const u = new THREE.Mesh(charGeo.legUpper, pantsMat); u.position.y = -0.19; u.castShadow = isPlayer;
+      const knee = new THREE.Group(); knee.position.set(0, -0.36, 0);
+      const l = new THREE.Mesh(charGeo.legLower, pantsMat); l.position.y = -0.17; l.castShadow = isPlayer;
+      const shoe = new THREE.Mesh(charGeo.shoe, shoeMat); shoe.scale.set(0.95, 0.72, 1.35); shoe.position.set(0, -0.34, 0.06);
+      const sole = new THREE.Mesh(charGeo.sole, sharedSoleMat); sole.position.set(0, -0.39, 0.05);
+      knee.add(l, shoe, sole);
+      hip.add(u, knee);
+      hip.userData.knee = knee;
+      return hip;
+    };
+    const legL = makeLeg(-0.17);
+    const legR = makeLeg(0.17);
 
-    if (hat !== null) {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.74), new THREE.MeshLambertMaterial({ color: hat }));
-      cap.position.set(0, 2.34, 0.04);
-      grp.add(cap);
-    }
-    const shDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.58, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.32, depthWrite: false })
-    );
-    shDisc.rotation.x = -Math.PI / 2;
-    shDisc.position.y = 0.03;
-    grp.add(shDisc);
+    // Sculpted Tapered Torso + Pelvis + Collar + Belt
+    const torsoGrp = new THREE.Group();
+    torsoGrp.position.set(0, 1.18, 0);
+    const torso = new THREE.Mesh(charGeo.torso, shirtMat); torso.scale.set(1.05, 1.0, 0.78); torso.castShadow = isPlayer;
+    const pelv = new THREE.Mesh(charGeo.hipPelv, pantsMat); pelv.scale.set(1.08, 0.62, 0.84); pelv.position.y = -0.38;
+    const belt = new THREE.Mesh(charGeo.belt, sharedBeltMat); belt.scale.set(1.04, 1.0, 0.80); belt.position.y = -0.32;
+    const collar = new THREE.Mesh(charGeo.collar, sharedCollarMat); collar.rotation.x = Math.PI / 2; collar.position.y = 0.37;
+    const neck = new THREE.Mesh(charGeo.neck, skinMat); neck.position.y = 0.44;
+    torsoGrp.add(torso, pelv, belt, collar, neck);
 
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-    const eyeGeo = new THREE.BoxGeometry(0.09, 0.09, 0.04);
+    // Articulated Arms pivoted cleanly at rounded shoulders (y = 1.48)
+    const makeArm = (sx) => {
+      const sh = new THREE.Group();
+      sh.position.set(sx, 1.48, 0);
+      const slv = new THREE.Mesh(charGeo.sleeve, shirtMat);
+      const u = new THREE.Mesh(charGeo.armUpper, shirtMat); u.position.y = -0.16;
+      const elbow = new THREE.Group(); elbow.position.set(0, -0.32, 0);
+      const l = new THREE.Mesh(charGeo.armLower, skinMat); l.position.y = -0.15;
+      const hand = new THREE.Mesh(charGeo.hand, skinMat); hand.position.y = -0.32;
+      elbow.add(l, hand);
+      sh.add(slv, u, elbow);
+      sh.userData.elbow = elbow;
+      return sh;
+    };
+    const armL = makeArm(-0.41);
+    const armR = makeArm(0.41);
+
+    // Expressive Sculpted Rounded Head + Hair + Catchlight Eyes + Blush Cheeks + Smile
+    const head = new THREE.Group();
+    head.position.set(0, 1.94, 0);
+    const skull = new THREE.Mesh(charGeo.head, skinMat); skull.scale.set(1.0, 1.03, 0.96); skull.castShadow = isPlayer;
+    const hairCap = new THREE.Mesh(charGeo.hairCap, hairMat); hairCap.position.set(0, 0.04, -0.02); hairCap.rotation.x = -0.18;
+    const tuft1 = new THREE.Mesh(charGeo.hairTuft, hairMat); tuft1.scale.set(1.3, 0.8, 1.0); tuft1.position.set(-0.14, 0.28, 0.16);
+    const tuft2 = new THREE.Mesh(charGeo.hairTuft, hairMat); tuft2.scale.set(1.1, 0.75, 0.9); tuft2.position.set(0.14, 0.27, 0.17);
+    const earL = new THREE.Mesh(charGeo.ear, skinMat); earL.position.set(-0.34, -0.02, 0);
+    const earR = new THREE.Mesh(charGeo.ear, skinMat); earR.position.set(0.34, -0.02, 0);
+    const nose = new THREE.Mesh(charGeo.nose, skinMat); nose.position.set(0, -0.04, 0.34);
+    head.add(skull, hairCap, tuft1, tuft2, earL, earR, nose);
+
     const eyes = [];
-    [-0.14, 0.14].forEach(ex => {
-      const e = new THREE.Mesh(eyeGeo, eyeMat);
-      e.position.set(ex, 0.02, 0.31);
+    [-0.13, 0.13].forEach(ex => {
+      const e = new THREE.Mesh(charGeo.eye, sharedEyeMat);
+      e.scale.set(0.85, 1.15, 0.6);
+      e.position.set(ex, 0.03, 0.31);
+      const gl = new THREE.Mesh(charGeo.glint, sharedGlintMat);
+      gl.position.set(0.018, 0.022, 0.035);
+      e.add(gl);
       head.add(e);
       eyes.push(e);
+
+      const ch = new THREE.Mesh(charGeo.cheek, sharedCheekMat);
+      ch.scale.set(1.2, 0.65, 0.5);
+      ch.position.set(ex * 1.48, -0.06, 0.28);
+      head.add(ch);
     });
+
+    if (hat !== null) {
+      const capMat = new THREE.MeshLambertMaterial({ color: hat });
+      const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), capMat);
+      capDome.position.set(0, 0.08, 0);
+      const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.05, 12, 1, false, -0.9, 1.8), capMat);
+      capBrim.position.set(0, 0.14, 0.22);
+      head.add(capDome, capBrim);
+    }
 
     let packMat = null;
     if (pack !== null) {
       packMat = new THREE.MeshLambertMaterial({ color: pack });
-      const pk = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.26), packMat);
-      pk.position.set(0, 1.18, -0.31);
-      grp.add(pk);
+      const pk = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.24), packMat);
+      pk.position.set(0, 0.02, -0.32);
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.26), sharedBeltMat);
+      flap.position.set(0, 0.22, -0.32);
+      torsoGrp.add(pk, flap);
     }
+
+    bodyRoot.add(legL, legR, torsoGrp, armL, armR, head);
+
+    // Soft Ground Contact Shadow Disc
+    const shDisc = new THREE.Mesh(charGeo.shadow, sharedShadowMat);
+    shDisc.rotation.x = -Math.PI / 2;
+    shDisc.position.y = 0.03;
+    grp.add(shDisc);
 
     if (isPlayer) {
       const umb = new THREE.Group();
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.55, 6), shoeMat); pole.position.set(0.42, 2.0, 0.14);
-      const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.44, 8), new THREE.MeshLambertMaterial({ color: 0x4dabf7 })); canopy.position.set(0.22, 2.84, 0.1);
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.44, 10), new THREE.MeshLambertMaterial({ color: 0x4dabf7 })); canopy.position.set(0.22, 2.84, 0.1);
       umb.add(pole, canopy); umb.visible = false; grp.add(umb); w.playerUmbrella = umb;
 
       const bwGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12); bwGeo.rotateZ(Math.PI / 2);
       const bwMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
       const rimMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
       const spokeGeo = new THREE.BoxGeometry(0.18, 0.62, 0.08);
-      const makeSpokeWheel = (yPos, zPos) => {
-        const wg = new THREE.Group(); wg.position.set(0, yPos, zPos);
+      const makeSpokeWheel = (yPos, zPos, xPos = 0) => {
+        const wg = new THREE.Group(); wg.position.set(xPos, yPos, zPos);
         wg.add(new THREE.Mesh(bwGeo, bwMat), new THREE.Mesh(spokeGeo, rimMat));
         return wg;
       };
@@ -238,6 +327,37 @@ export function createWorld() {
       w.vespaWheels = [vw1, vw2];
       w.vespaMesh.add(vBody, vShield, vSeat, vHandle, vLamp, vw1, vw2);
       w.vespaMesh.visible = false; grp.add(w.vespaMesh);
+
+      // Personal Driveable 3D FILIPINO TODA TRICYCLE WITH SIDECAR & PASSENGER SEAT!
+      w.tricycleMesh = new THREE.Group();
+      const triMotoMat = new THREE.MeshPhongMaterial({ color: 0x16a34a, shininess: 85 });
+      const triCabMat  = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 95 });
+      const triRoofMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+      const triMotoBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 1.85), triMotoMat); triMotoBody.position.set(0, 0.62, 0);
+      const triHandle   = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.10, 0.12), rimMat); triHandle.position.set(0, 1.32, 0.72);
+      const triHeadLamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); triHeadLamp.position.set(0, 1.24, 0.95);
+      const triSideTub  = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.72, 1.72), triCabMat); triSideTub.position.set(0.96, 0.66, -0.05);
+      const triSideWind = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.56, 0.08), new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })); triSideWind.position.set(0.96, 1.28, 0.72);
+      const triRoof     = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 1.98), triRoofMat); triRoof.position.set(0.62, 1.82, -0.06);
+      const triSign     = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.28), new THREE.MeshBasicMaterial({ map: makeSignTexture('MALIGAYA TODA #14', '#14532d', '#fde047', '#fff'), side: THREE.DoubleSide }));
+      triSign.position.set(0.96, 1.98, 0.85);
+      [[0.36, 0.75], [1.48, 0.75], [0.36, -0.88], [1.48, -0.88]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 5), rimMat);
+        post.position.set(px, 1.35, pz); w.tricycleMesh.add(post);
+      });
+      const tw1 = makeSpokeWheel(0.38, 0.78, 0), tw2 = makeSpokeWheel(0.38, -0.78, 0), tw3 = makeSpokeWheel(0.38, -0.15, 1.56);
+      w.tricycleWheels = [tw1, tw2, tw3];
+      // Visible 3D Passenger riding inside the TODA Sidecar when picked up!
+      const pax = new THREE.Group();
+      const paxTorso = new THREE.Mesh(charGeo.torso, new THREE.MeshLambertMaterial({ color: 0xf472b6 })); paxTorso.scale.set(0.85, 0.78, 0.75); paxTorso.position.set(0.96, 1.02, -0.12);
+      const paxHead  = new THREE.Mesh(charGeo.head, new THREE.MeshLambertMaterial({ color: 0xc68642 })); paxHead.scale.set(0.85, 0.85, 0.85); paxHead.position.set(0.96, 1.48, -0.12);
+      const paxHair  = new THREE.Mesh(charGeo.hairCap, new THREE.MeshLambertMaterial({ color: 0x1a1a2e })); paxHair.scale.set(0.86, 0.86, 0.86); paxHair.position.set(0.96, 1.52, -0.14);
+      pax.add(paxTorso, paxHead, paxHair);
+      pax.visible = false;
+      w.todaSidecarPassenger = pax;
+      w.tricycleMesh.add(triMotoBody, triHandle, triHeadLamp, triSideTub, triSideWind, triRoof, triSign, tw1, tw2, tw3, pax);
+      w.tricycleMesh.visible = false;
+      grp.add(w.tricycleMesh);
 
       // Personal Custom Pinoy Owner-Type Jeep (Stainless/Painted + Roll Bar + Spare Tire + Headlights!)
       const jeepPaintM = new THREE.MeshPhongMaterial({ color: 0xdbeafe, shininess: 110 });
@@ -273,7 +393,7 @@ export function createWorld() {
       w.jeepRideMesh.add(jTub, jHood, jGrille, jBumper, jWind, jRoll1, jSpare);
       w.jeepRideMesh.visible = false; grp.add(w.jeepRideMesh);
 
-      // Night Headlight Beam for Vespa & Owner-Type Jeep!
+      // Night Headlight Beam for Vespa, TODA Tricycle & Owner-Type Jeep!
       w.playerHeadlightBeam = new THREE.Mesh(
         new THREE.ConeGeometry(1.5, 7.5, 10, 1, true),
         new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })
@@ -283,40 +403,41 @@ export function createWorld() {
       w.playerHeadlightBeam.visible = false;
       grp.add(w.playerHeadlightBeam);
 
-      // Visible Equipped 3D Gear
+      // Visible Equipped 3D Gear (attached cleanly to articulated head/body)
       const hpGrp = new THREE.Group();
       const hpMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
       const hpDark = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-      const hpBand = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.08, 0.12), hpDark); hpBand.position.set(0, 2.34, 0);
-      const hpL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.24), hpMat); hpL.position.set(-0.36, 1.96, 0);
-      const hpR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.24), hpMat); hpR.position.set(0.36, 1.96, 0);
-      hpGrp.add(hpBand, hpL, hpR); hpGrp.visible = false; grp.add(hpGrp);
+      const hpBand = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.045, 6, 14, Math.PI), hpDark); hpBand.position.set(0, 0.04, 0);
+      const hpL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.10, 10), hpMat); hpL.rotation.z = Math.PI / 2; hpL.position.set(-0.37, 0.0, 0);
+      const hpR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.10, 10), hpMat); hpR.rotation.z = Math.PI / 2; hpR.position.set(0.37, 0.0, 0);
+      hpGrp.add(hpBand, hpL, hpR); hpGrp.visible = false; head.add(hpGrp);
 
-      const bookMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.30), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
-      bookMesh.position.set(-0.62, 0.85, 0.12); bookMesh.visible = false; grp.add(bookMesh);
+      const bookMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.28), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+      bookMesh.position.set(-0.56, 0.92, 0.14); bookMesh.visible = false; bodyRoot.add(bookMesh);
 
       const phoneGrp = new THREE.Group();
       const phBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.05), hpDark);
       const phScr = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.21), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); phScr.position.z = 0.03;
-      phoneGrp.add(phBody, phScr); phoneGrp.position.set(0.45, 1.32, 0.42); phoneGrp.rotation.x = -0.5; phoneGrp.visible = false; grp.add(phoneGrp);
+      phoneGrp.add(phBody, phScr); phoneGrp.position.set(0.45, 1.32, 0.42); phoneGrp.rotation.x = -0.5; phoneGrp.visible = false; bodyRoot.add(phoneGrp);
       w.playerGearMeshes = { headphones: hpGrp, book: bookMesh, phone: phoneGrp };
 
       // Wearable 3D Accessories
-      const shadesM = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.12), new THREE.MeshBasicMaterial({ color: 0x090d1e })); shadesM.position.set(0, 0.02, 0.31); shadesM.visible = false; head.add(shadesM);
+      const shadesM = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.13, 0.12), new THREE.MeshBasicMaterial({ color: 0x090d1e })); shadesM.position.set(0, 0.04, 0.32); shadesM.visible = false; head.add(shadesM);
       const buriGrp = new THREE.Group();
-      const bBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.80, 0.06, 10), new THREE.MeshLambertMaterial({ color: 0xe6c280 })); bBrim.position.set(0, 0.36, 0);
-      const bCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.24, 10), new THREE.MeshLambertMaterial({ color: 0xd4a359 })); bCrown.position.set(0, 0.50, 0);
+      const bBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.80, 0.06, 12), new THREE.MeshLambertMaterial({ color: 0xe6c280 })); bBrim.position.set(0, 0.34, 0);
+      const bCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.42, 0.24, 12), new THREE.MeshLambertMaterial({ color: 0xd4a359 })); bCrown.position.set(0, 0.48, 0);
       buriGrp.add(bBrim, bCrown); buriGrp.visible = false; head.add(buriGrp);
-      const scarfM = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.18, 0.48), new THREE.MeshLambertMaterial({ color: 0xdc2626 })); scarfM.position.set(0, 1.56, 0.02); scarfM.visible = false; grp.add(scarfM);
-      const sablayM = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.92, 0.48), new THREE.MeshLambertMaterial({ color: 0x7f1d1d })); sablayM.position.set(0.18, 1.22, 0.02); sablayM.rotation.z = 0.42; sablayM.visible = false; grp.add(sablayM);
+      const scarfM = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.09, 8, 14), new THREE.MeshLambertMaterial({ color: 0xdc2626 })); scarfM.rotation.x = Math.PI / 2; scarfM.position.set(0, 1.56, 0.02); scarfM.visible = false; bodyRoot.add(scarfM);
+      const sablayM = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.88, 0.44), new THREE.MeshLambertMaterial({ color: 0x7f1d1d })); sablayM.position.set(0.16, 1.20, 0.02); sablayM.rotation.z = 0.40; sablayM.visible = false; bodyRoot.add(sablayM);
       w.playerAccMeshes = { shades: shadesM, buri: buriGrp, scarf: scarfM, sablay: sablayM };
 
-      w.playerParts = { legL, legR, armL, armR, shirtMat, pantsMat, packMat };
+      w.playerParts = { legL, legR, armL, armR, shirtMat, pantsMat, packMat, bodyRoot };
     }
 
     grp.userData.limbs = { legL, legR, armL, armR };
     grp.userData.head = head;
-    grp.userData.torso = torso;
+    grp.userData.torso = torsoGrp;
+    grp.userData.bodyRoot = bodyRoot;
     grp.userData.eyes = eyes;
     w.livingPersons.push(grp);
     return grp;
@@ -609,8 +730,65 @@ export function createWorld() {
     w.townGroup.add(grp);
   }
 
+  // =========================================================================
+  // OPEN-AIR 3D MALIGAYA TODA TRICYCLE TERMINAL (South Blvd!)
+  // =========================================================================
+  function buildTodaTerminal(loc) {
+    const grp = new THREE.Group();
+    const grnM = new THREE.MeshLambertMaterial({ color: 0x15803d });
+    const ylwM = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 90 });
+    const steelM = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const concM = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(loc.w, 0.20, loc.d), concM);
+    pad.position.y = 0.10; pad.receiveShadow = true; grp.add(pad);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(loc.w - 0.3, 0.22, 0.45), ylwM);
+    stripe.position.set(0, 0.11, loc.d / 2 - 0.35); grp.add(stripe);
+
+    // Steel Canopy Roof + Posts
+    [[-3.8, -1.8], [3.8, -1.8], [-3.8, 1.8], [3.8, 1.8]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.6, 6), steelM);
+      p.position.set(px, 1.8, pz); grp.add(p);
+    });
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(loc.w + 0.6, 0.26, loc.d + 0.6), grnM);
+    roof.position.set(0, 3.7, 0); roof.rotation.x = 0.08; roof.castShadow = true; grp.add(roof);
+    const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(loc.w + 0.7, 0.18, loc.d + 0.7), ylwM);
+    roofTrim.position.set(0, 3.55, 0); roofTrim.rotation.x = 0.08; grp.add(roofTrim);
+
+    // Glowing TODA Signboard facing South Blvd
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 1.05),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture('🛺 MALIGAYA TODA · SAKAY NA!', '#14532d', '#fde047', '#fff'), side: THREE.DoubleSide })
+    );
+    sign.position.set(0, 4.35, loc.d / 2 + 0.18); grp.add(sign);
+
+    // Waiting Bench + Fare Matrix Board
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.48, 0.65), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+    bench.position.set(-2.2, 0.34, -1.3); grp.add(bench);
+    const fareBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 1.35),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture('TODA FARE MATRIX · ₱95–₱180', '#0f172a', '#4ade80', '#fde047'), side: THREE.DoubleSide })
+    );
+    fareBoard.position.set(-2.2, 1.85, -1.95); grp.add(fareBoard);
+
+    // Parked 3D Tricycle on the East Bay
+    const parkedTri = build3DTricycle(0x16a34a, 'TODA #01');
+    parkedTri.position.set(1.8, 0.12, 0.1); parkedTri.rotation.y = -0.35;
+    grp.add(parkedTri);
+
+    // Waving Kuya Bert TODA Dispatcher NPC
+    const bert = buildVoxelPerson({ shirt: 0x16a34a, pants: 0x1e293b, hat: 0xfacc15 });
+    bert.position.set(-0.3, 0.15, 0.4); grp.add(bert);
+    w.livingActionNpcs.push({ mesh: bert, prop: null, phase: 0.9 });
+
+    grp.position.set(loc.x, 0, loc.z);
+    w.townGroup.add(grp);
+    w.townColliders.push({ minX: loc.x - loc.w / 2, maxX: loc.x + loc.w / 2, minZ: loc.z - loc.d / 2, maxZ: loc.z + loc.d / 2 - 0.5 });
+  }
+
   function buildSophisticatedBuilding(loc) {
     if (loc.style === 'perya') { buildGrandOpenAirPerya(loc); return; }
+    if (loc.style === 'toda') { buildTodaTerminal(loc); return; }
     const grp = new THREE.Group();
     const wallMat = new THREE.MeshLambertMaterial({ map: makeWallTex(loc.wall) });
     const roofMat = new THREE.MeshLambertMaterial({ map: makeRoofTex(loc.roof) });
@@ -1160,23 +1338,30 @@ export function createWorld() {
     w.bikeMesh.visible = out === 'bmx';
     w.ebikeMesh.visible = out === 'ebike';
     if (w.vespaMesh) w.vespaMesh.visible = out === 'vespa';
+    if (w.tricycleMesh) w.tricycleMesh.visible = out === 'tricycle';
+    if (w.todaSidecarPassenger) {
+      w.todaSidecarPassenger.visible = !!(out === 'tricycle' && g.todaShift && g.todaShift.phase === 'dropoff');
+    }
     if (w.jeepRideMesh) w.jeepRideMesh.visible = out === 'ownerjeep';
 
     // Apply selected custom vehicle paint finish!
     const paintDef = VEHICLE_COLORS.find(c => c.id === g.vehiclePaint) || VEHICLE_COLORS[0];
     w.vehiclePaintMats.forEach(m => m.color.setHex(paintDef.hex));
 
-    const hasAnyRide = !!(g.rides.bmx || g.rides.ebike || g.rides.vespa || g.rides.ownerjeep);
-    const bestIcon = g.rides.ownerjeep ? '🚙 JEEP' : (g.rides.vespa ? '🛵 VESPA' : (g.rides.ebike ? '🛵 E-BIKE' : '🚲 BMX'));
+    const hasAnyRide = !!(g.rides.bmx || g.rides.ebike || g.rides.vespa || g.rides.tricycle || g.rides.ownerjeep || g.todaShift);
+    const activePref = (g.preferredVehicle && g.rides[g.preferredVehicle]) ? g.preferredVehicle
+      : (g.rides.ownerjeep ? 'ownerjeep' : (g.rides.tricycle ? 'tricycle' : (g.rides.vespa ? 'vespa' : (g.rides.ebike ? 'ebike' : 'bmx'))));
+    const iconLabels = { ownerjeep: '🚙 JEEP', tricycle: '🛺 TRIKE', vespa: '🛵 VESPA', ebike: '🛵 E-BIKE', bmx: '🚲 BMX' };
+    const mobIcons = { ownerjeep: '🚙', tricycle: '🛺', vespa: '🛵', ebike: '🛵', bmx: '🚲' };
     const rBtn = document.getElementById('btn-ride');
     if (rBtn) {
       rBtn.style.display = hasAnyRide ? 'inline-block' : 'none';
-      rBtn.textContent = g.riding ? '🚶 WALK' : bestIcon;
+      rBtn.textContent = g.riding ? '🚙 GARAGE' : (iconLabels[activePref] || '🚲 RIDE');
     }
     const rMob = document.getElementById('btn-ride-mob');
     if (rMob) {
       rMob.style.display = (hasAnyRide && canDrive) ? 'flex' : 'none';
-      rMob.textContent = g.riding ? '🚶' : (g.rides.ownerjeep ? '🚙' : (g.rides.vespa ? '🛵' : '🚲'));
+      rMob.textContent = g.riding ? '🚶' : (mobIcons[activePref] || '🚲');
     }
   }
 
@@ -1367,34 +1552,91 @@ export function createWorld() {
 
     w.camera = new THREE.PerspectiveCamera(ctx.gfxSettings.fov, window.innerWidth / window.innerHeight, 0.25, 290);
 
-    w.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x2d4a32, 0.52); w.scene.add(w.hemiLight);
-    w.ambientLight = new THREE.AmbientLight(0xffe8cc, 0.14); w.scene.add(w.ambientLight);
-    w.sunLight = new THREE.DirectionalLight(0xfff1c9, 1.05);
+    w.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x2d4a32, 0.56); w.scene.add(w.hemiLight);
+    w.ambientLight = new THREE.AmbientLight(0xffe8cc, 0.16); w.scene.add(w.ambientLight);
+    w.sunLight = new THREE.DirectionalLight(0xfff1c9, 1.08);
     w.sunLight.position.set(25, 45, 22);
     w.sunLight.castShadow = true;
-    w.sunLight.shadow.mapSize.width = 512;
-    w.sunLight.shadow.mapSize.height = 512;
+    w.sunLight.shadow.mapSize.width = 1024;
+    w.sunLight.shadow.mapSize.height = 1024;
+    w.sunLight.shadow.bias = -0.0005;
     w.sunLight.shadow.camera.near = 5;
-    w.sunLight.shadow.camera.far = 135;
-    const sd = 55;
+    w.sunLight.shadow.camera.far = 145;
+    const sd = 58;
     w.sunLight.shadow.camera.left = -sd; w.sunLight.shadow.camera.right = sd;
     w.sunLight.shadow.camera.top = sd; w.sunLight.shadow.camera.bottom = -sd;
     w.scene.add(w.sunLight, w.sunLight.target);
+
+    // Subtle Rim Backlight (warm golden-hour rim / cool moonlight silhouette!)
+    w.rimLight = new THREE.DirectionalLight(0xffb77a, 0.32);
+    w.rimLight.position.set(-34, 24, -38);
+    w.scene.add(w.rimLight);
 
     w.townGroup = new THREE.Group();
     w.scene.add(w.townGroup);
     w.particles = new ParticlePools(w.townGroup);
 
-    // Sky Dome, Sun, Moon, Halos, Stars & Dust Motes
-    w.skyCanvas = document.createElement('canvas'); w.skyCanvas.width = 256; w.skyCanvas.height = 128;
-    w.skyCtx = w.skyCanvas.getContext('2d');
-    w.skyTex = new THREE.CanvasTexture(w.skyCanvas);
-    w.skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 20, 14), new THREE.MeshBasicMaterial({ map: w.skyTex, side: THREE.BackSide, fog: false }));
+    // Advanced Three.js Procedural Atmospheric Sky Dome ShaderMaterial (Rayleigh gradient + Sun Glow + Twinkling Stars!)
+    w.skyShaderMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTopColor: { value: new THREE.Color(0x0284c7) },
+        uMidColor: { value: new THREE.Color(0x38bdf8) },
+        uBotColor: { value: new THREE.Color(0xdff4ff) },
+        uSunDir:   { value: new THREE.Vector3(0.4, 0.4, -0.8).normalize() },
+        uTime:     { value: 0.0 },
+        uStars:    { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uBotColor;
+        uniform vec3 uSunDir;
+        uniform float uTime;
+        uniform float uStars;
+        varying vec3 vWorldDir;
+        float hash31(vec3 p) {
+          p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        void main() {
+          vec3 d = normalize(vWorldDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(uBotColor, uMidColor, smoothstep(0.0, 0.34, h));
+          col = mix(col, uTopColor, smoothstep(0.28, 0.88, h));
+          // Atmospheric Sun Glow Corona
+          float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+          col += vec3(1.0, 0.86, 0.58) * pow(sunDot, 16.0) * 0.28 * (1.0 - uStars * 0.85);
+          // Procedural Twinkling Starfield at Dusk & Night
+          if (uStars > 0.01 && h > 0.08) {
+            vec3 cell = floor(d * 145.0);
+            float n = hash31(cell);
+            if (n > 0.992) {
+              float tw = 0.65 + 0.35 * sin(uTime * 3.5 + n * 120.0);
+              col += vec3(0.95, 0.97, 1.0) * uStars * tw * smoothstep(0.08, 0.28, h);
+            }
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    w.skyDome = new THREE.Mesh(new THREE.SphereGeometry(195, 28, 18), w.skyShaderMat);
     w.townGroup.add(w.skyDome);
     updateSkyDome(17.0, 'sunny');
 
-    w.sunMesh = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), new THREE.MeshBasicMaterial({ color: 0xffe066, fog: false }));
-    w.moonMesh = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 4), new THREE.MeshBasicMaterial({ color: 0xf8f9fa, fog: false }));
+    w.sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe885, fog: false }));
+    w.moonMesh = new THREE.Mesh(new THREE.SphereGeometry(2.5, 12, 10), new THREE.MeshBasicMaterial({ color: 0xf8fafc, fog: false }));
     w.townGroup.add(w.sunMesh, w.moonMesh);
 
     const hCan = document.createElement('canvas'); hCan.width = 64; hCan.height = 64;
@@ -1690,21 +1932,30 @@ export function createWorld() {
     });
 
     // =====================================================================
-    // FULL-TOWN STREETLAMP NETWORK (Main, South, Deep South, Avenues & Creek!)
+    // FULL-TOWN ALL-AT-ONCE STREETLAMP NETWORK (Main, South, Deep South, Avenues & Creek!)
     // =====================================================================
-    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffe494, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const gPoolCan = document.createElement('canvas'); gPoolCan.width = 64; gPoolCan.height = 64;
+    const gpCtx = gPoolCan.getContext('2d');
+    const gpGrad = gpCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gpGrad.addColorStop(0, 'rgba(255, 232, 140, 0.52)');
+    gpGrad.addColorStop(0.45, 'rgba(255, 200, 90, 0.22)');
+    gpGrad.addColorStop(1, 'rgba(255, 180, 60, 0)');
+    gpCtx.fillStyle = gpGrad; gpCtx.fillRect(0, 0, 64, 64);
+    const groundPoolGeo = new THREE.CircleGeometry(6.4, 14);
+    const groundPoolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gPoolCan), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const mothGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
     const mothMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const coneGeo = new THREE.ConeGeometry(3.8, 7.8, 12, 1, true);
+    const coneGeo = new THREE.ConeGeometry(4.0, 7.8, 10, 1, true);
     const flagCols = [0xe63946, 0xffd166, 0x2a9d8f, 0x4dabf7, 0xf77f00];
     const flagGeo = new THREE.ConeGeometry(0.32, 0.65, 3);
     const flagMats = flagCols.map(c => new THREE.MeshLambertMaterial({ color: c }));
-    const haloSpriteMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true, opacity: 0.55, depthWrite: false });
+    const haloSpriteMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true, opacity: 0.62, depthWrite: false });
     const cctvGeo = new THREE.SphereGeometry(0.22, 8, 8);
     const cctvMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
 
-    // Helper to add a modern Barangay streetlamp anywhere (instanced pole/arm/bulb + optional halo/cone!)
-    const addStreetLamp = (lx, lz, armDirX, armDirZ, withCone = false) => {
+    // Helper: EVERY streetlamp illuminates its bulb, halo, volumetric beam, and warm street light pool ALL AT ONCE!
+    const addStreetLamp = (lx, lz, armDirX, armDirZ) => {
       staticBatch.add('streetLampPost', [lx, 3.8, lz]);
       const bx = lx + armDirX * 1.1;
       const bz = lz + armDirZ * 1.1;
@@ -1713,29 +1964,31 @@ export function createWorld() {
       staticBatch.add('streetLampBulb', [bx, 7.35, bz]);
       w.allLampPositions.push({ x: bx, z: bz });
       const lHalo = new THREE.Sprite(haloSpriteMat);
-      lHalo.scale.set(4.2, 4.2, 1); lHalo.position.set(bx, 7.2, bz); lHalo.visible = false;
+      lHalo.scale.set(4.5, 4.5, 1); lHalo.position.set(bx, 7.2, bz); lHalo.visible = false;
       w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
-      if (withCone) {
-        const cone = new THREE.Mesh(coneGeo, coneMat);
-        cone.position.set(bx, 3.6, bz); cone.visible = false;
-        w.townGroup.add(cone); w.lampCones.push(cone);
-      }
+      const cone = new THREE.Mesh(coneGeo, coneMat);
+      cone.position.set(bx, 3.6, bz); cone.visible = false;
+      w.townGroup.add(cone); w.lampCones.push(cone);
+      const gPool = new THREE.Mesh(groundPoolGeo, groundPoolMat);
+      gPool.rotation.x = -Math.PI / 2; gPool.position.set(bx, 0.045, bz); gPool.visible = false;
+      w.townGroup.add(gPool); w.lampGroundPools.push(gPool);
     };
 
-    // 1. Main Blvd Meralco Line (extended West & East to cover full 2x town!)
+    // 1. Main Blvd Meralco Line (ALL 14 streetlamps illuminate simultaneously across the entire boulevard!)
     [-114, -96, -74, -56, -39, -23, -11, 12, 26, 41, 58, 75, 96, 114].forEach((x, idx, arr) => {
       staticBatch.add('meralcoPole', [x, 4.2, -14.8]);
       staticBatch.add('meralcoXArm', [x, 7.95, -14.8]);
       if (idx % 2 === 0) staticBatch.add('meralcoTrans', [x + 0.52, 6.2, -14.8]);
       staticBatch.add('streetLampBulb', [x, 8.2, -13.8]);
       w.allLampPositions.push({ x, z: -13.8 });
-      const lHalo = new THREE.Sprite(haloSpriteMat); lHalo.scale.set(4.5, 4.5, 1); lHalo.position.set(x, 8.0, -13.8); lHalo.visible = false; w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
+      const lHalo = new THREE.Sprite(haloSpriteMat); lHalo.scale.set(4.8, 4.8, 1); lHalo.position.set(x, 8.0, -13.8); lHalo.visible = false; w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
+      const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 4.0, -13.8); cone.visible = false; w.townGroup.add(cone); w.lampCones.push(cone);
+      const gPool = new THREE.Mesh(groundPoolGeo, groundPoolMat); gPool.rotation.x = -Math.PI / 2; gPool.position.set(x, 0.045, -13.8); gPool.visible = false; w.townGroup.add(gPool); w.lampGroundPools.push(gPool);
       if (idx >= 2 && idx <= 11) {
         for (let mi = 0; mi < 2; mi++) {
           const mt = new THREE.Mesh(mothGeo, mothMat); mt.visible = false; w.townGroup.add(mt);
           w.gamugamoMoths.push({ mesh: mt, cx: x, cz: -13.8, ang: Math.random() * 6, rad: 0.7 + Math.random() * 0.6 });
         }
-        const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 4.0, -13.8); cone.visible = false; w.townGroup.add(cone); w.lampCones.push(cone);
       }
       if (idx === 6 || idx === 7) { const cctv = new THREE.Mesh(cctvGeo, cctvMat); cctv.position.set(x, 6.8, -14.4); w.townGroup.add(cctv); }
       if (idx < arr.length - 1) {
@@ -2287,9 +2540,45 @@ export function createWorld() {
     w.courtKids.push(k1, k2);
     w.courtBall = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 })); w.courtBall.position.set(-58, 1.0, 39); w.townGroup.add(w.courtBall);
 
-    // Maligaya Creek, Stone Footbridges & Warm Fairy-Light Arches
+    // Maligaya Creek — Advanced Three.js Procedural GLSL Water Shader (ripples, sun/moon sparkles & foam banks!)
     w.waterRippleTex = makeWaterRippleTex();
-    w.maligayaCreekMesh = new THREE.Mesh(new THREE.PlaneGeometry(280, 5.2), new THREE.MeshPhongMaterial({ map: w.waterRippleTex, color: 0xffffff, specular: 0xfde047, shininess: 110 }));
+    w.waterShaderMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0.0 },
+        uDeepColor: { value: new THREE.Color(0x0369a1) },
+        uShallowColor: { value: new THREE.Color(0x38bdf8) },
+        uSpecColor: { value: new THREE.Color(0xfef08a) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uSpecColor;
+        varying vec2 vUv;
+        void main() {
+          float bankDist = min(vUv.y, 1.0 - vUv.y);
+          float w1 = sin(vUv.x * 165.0 + uTime * 2.6 + sin(vUv.y * 14.0)) * 0.5 + 0.5;
+          float w2 = sin(vUv.x * 92.0 - uTime * 1.9 + vUv.y * 18.0) * 0.5 + 0.5;
+          float wave = w1 * 0.55 + w2 * 0.45;
+          vec3 col = mix(uDeepColor, uShallowColor, smoothstep(0.0, 0.35, bankDist) * 0.5 + wave * 0.45);
+          // Sparkling sun/moon water glints
+          float glint = pow(max(0.0, sin(vUv.x * 230.0 + uTime * 3.8) * sin(vUv.y * 28.0 - uTime * 2.2)), 6.0);
+          col += uSpecColor * glint * 0.72;
+          // Soft rippling foam along both stone embankments
+          float foam = smoothstep(0.11, 0.0, bankDist + sin(vUv.x * 80.0 + uTime * 2.0) * 0.02);
+          col = mix(col, vec3(0.92, 0.98, 1.0), foam * 0.65);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    w.maligayaCreekMesh = new THREE.Mesh(new THREE.PlaneGeometry(280, 5.2), w.waterShaderMat);
     w.maligayaCreekMesh.rotation.x = -Math.PI / 2; w.maligayaCreekMesh.position.set(0, 0.028, 51.5); w.townGroup.add(w.maligayaCreekMesh);
     [48.8, 54.2].forEach(ez => { const emb = new THREE.Mesh(new THREE.BoxGeometry(280, 0.36, 0.45), bolMat); emb.position.set(0, 0.18, ez); w.townGroup.add(emb); });
     const bridgeDeckM = new THREE.MeshLambertMaterial({ color: 0xd6c3a5 });
@@ -2318,18 +2607,35 @@ export function createWorld() {
       w.creekDragonflies.push({ mesh: df, homeX: bx, phase: di * 1.1 });
     }
 
-    // TODA Tricycle Terminal Shed (South-East Plaza Edge) with Waiting Bench & Parked Trike!
-    const todaG = new THREE.Group();
-    todaG.position.set(15.5, 0, 19.6);
-    const tRoof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.22, 2.4), new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })); tRoof.position.y = 3.0; todaG.add(tRoof);
-    [[-2.6, -1.0], [2.6, -1.0], [-2.6, 1.0], [2.6, 1.0]].forEach(([px, pz]) => {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 5), ovConc); p.position.set(px, 1.5, pz); todaG.add(p);
-    });
-    const tSign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.62), new THREE.MeshBasicMaterial({ map: makeSignTexture('🛺 TODA MALIGAYA TERMINAL', '#facc15', '#1e3a8a', '#1e3a8a'), side: THREE.DoubleSide }));
-    tSign.position.set(0, 3.35, 1.24); todaG.add(tSign);
-    const parkedTrike = build3DTricycle(0x16a34a, 'TODA #01'); parkedTrike.position.set(0.4, 0, -0.1); parkedTrike.scale.setScalar(0.85); todaG.add(parkedTrike);
-    w.townGroup.add(todaG);
-    w.townColliders.push({ minX: 12.5, maxX: 18.5, minZ: 18.2, maxZ: 20.6 });
+    // Live 3D TODA Passenger Beacon + Waving Waiting Passenger NPC!
+    const tBeacGrp = new THREE.Group();
+    const tBeamMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide });
+    const tBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 18, 12, 1, true), tBeamMat);
+    tBeam.position.y = 9.0;
+    const tRing = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 20), new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+    tRing.rotation.x = -Math.PI / 2; tRing.position.y = 0.08;
+    tBeacGrp.add(tBeam, tRing);
+    tBeacGrp.userData.beamMat = tBeamMat;
+    tBeacGrp.visible = false;
+    w.todaBeacon = tBeacGrp;
+    w.townGroup.add(tBeacGrp);
+
+    w.todaPickupNpc = buildVoxelPerson({ shirt: 0xf472b6, pants: 0x1e293b, hat: 0xfde047 });
+    w.todaPickupNpc.visible = false;
+    w.townGroup.add(w.todaPickupNpc);
+
+    // 6 Spinning Glowing 3D Eco-Patrol Cleanup Hotspots (for Physical Barangay Eco-Patrol Shift!)
+    w.ecoPatrolMeshes = [];
+    const ecoGeo = new THREE.OctahedronGeometry(0.65, 0);
+    const ecoRingGeo = new THREE.RingGeometry(0.85, 1.25, 14);
+    for (let ei = 0; ei < 6; ei++) {
+      const eg = new THREE.Group();
+      const gem = new THREE.Mesh(ecoGeo, new THREE.MeshBasicMaterial({ color: 0x4ade80 })); gem.position.y = 1.25;
+      const er = new THREE.Mesh(ecoRingGeo, new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })); er.rotation.x = -Math.PI / 2; er.position.y = 0.08;
+      eg.add(gem, er); eg.visible = false;
+      w.townGroup.add(eg);
+      w.ecoPatrolMeshes.push(eg);
+    }
 
     // Patintero Chalk Grid painted on quiet Deep South street (x = -68, z = 67)
     const patTex = makePixelTexture(64, 96, (g) => {

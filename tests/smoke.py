@@ -93,7 +93,23 @@ def run_tests():
 
         # Click Start Game
         page.click("#btn-start-game")
-        time.sleep(0.6)
+        time.sleep(0.55)
+
+        # Verify Opening Animated Circular NPC Cutscene Bubble (Nanay Rosa Reyes!)
+        bubble_open = page.locator("#npc-bubble-dock.open").count() == 1
+        assert bubble_open, "Nanay Rosa opening circular NPC cutscene bubble did not open!"
+        page.screenshot(path=os.path.join(SHOT_DIR, "33_nanay_cutscene_bubble.png"))
+        # Step through cutscene via NEXT / SKIP cleanly
+        if page.locator("#npc-sp-actions button:has-text('NEXT')").count() > 0:
+            page.locator("#npc-sp-actions button:has-text('NEXT')").first.click()
+            time.sleep(0.15)
+        if page.locator("#npc-sp-actions button:has-text('SKIP')").count() > 0:
+            page.locator("#npc-sp-actions button:has-text('SKIP')").first.click()
+            time.sleep(0.15)
+        elif page.locator("#npc-sp-actions button").count() > 0:
+            page.locator("#npc-sp-actions button").first.click()
+            time.sleep(0.15)
+        print("   ✓ Opening Nanay Rosa animated circular NPC cutscene bubble verified!")
 
         # Verify frame advancement (no freeze!) and inspect render stats
         stats1 = page.evaluate("() => window.__MALIGAYA__.getRenderStats()")
@@ -102,6 +118,18 @@ def run_tests():
         t2 = page.evaluate("() => window.__MALIGAYA__.getState().timeMin")
         assert t2 > t1, f"Game loop frozen! timeMin stuck at {t1}"
         print(f"   ✓ Game loop running smoothly! Draw calls: {stats1['calls']}, Triangles: {stats1['triangles']}, Time advanced {t1:.2f}->{t2:.2f}")
+
+        # Verify Mouse Up/Down Vertical Camera Pitch Look!
+        pitch0 = page.evaluate("() => window.__MALIGAYA__.getState().camPitch")
+        page.mouse.move(640, 360)
+        page.mouse.down()
+        page.mouse.move(680, 240, steps=6)
+        page.mouse.up()
+        time.sleep(0.15)
+        pitch1 = page.evaluate("() => window.__MALIGAYA__.getState().camPitch")
+        assert abs(pitch1 - pitch0) > 0.15, f"Mouse vertical pitch did not change! {pitch0} -> {pitch1}"
+        page.evaluate("() => { window.__MALIGAYA__.getState().camPitch = 0.34; }")
+        print(f"   ✓ Mouse vertical look (sky/ground camPitch) verified: {pitch0:.2f} -> {pitch1:.2f}")
 
         # Move in all 4 directions + rotate
         p0 = page.evaluate("() => ({x: window.__MALIGAYA__.getState().player.x, z: window.__MALIGAYA__.getState().player.z})")
@@ -446,6 +474,156 @@ def run_tests():
         time.sleep(1.3)
         page.screenshot(path=os.path.join(SHOT_DIR, "28_perya_basketball_court.png"))
         print("   ✓ Verified Open-Air Barangay Perya Carnival Hub + Captured Perya & Basketball Court Side-by-Side!")
+
+        # ------------------------------------------------------------------
+        # v23 MEGA-RELEASE VERIFICATION: ALL-AT-ONCE STREETLIGHTS, GLSL SHADERS,
+        # FISHING SPACEBAR, BILYARAN 2D POOL TABLE, CONYO KYLE QUIZ DUEL,
+        # LIVE STAT PREVIEW PANEL, TODA TRICYCLE SHIFT, 6-ACT STORY & SCULPTED NPCS!
+        # ------------------------------------------------------------------
+        page.keyboard.press("KeyH")  # Restore HUD for UI & minigame verification!
+        time.sleep(0.2)
+
+        # 9. Verify ALL Streetlights light up SIMULTANEOUSLY at night + GLSL Sky & Water Shaders!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.enterScene('town', 31, 20.0);
+            window.__MALIGAYA__.setTimeMin(20.0 * 60);
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.35)
+        lamp_stats = page.evaluate("() => window.__MALIGAYA__.getLampStats()")
+        assert lamp_stats["hasSkyShader"] and lamp_stats["hasWaterShader"], f"GLSL shaders missing: {lamp_stats}"
+        assert lamp_stats["totalPools"] >= 20 and lamp_stats["litPools"] == lamp_stats["totalPools"], f"Not all streetlight pools lit simultaneously: {lamp_stats}"
+        assert lamp_stats["totalCones"] >= 20 and lamp_stats["litCones"] == lamp_stats["totalCones"], f"Not all streetlight cones lit simultaneously: {lamp_stats}"
+        print(f"   ✓ ALL {lamp_stats['litPools']}/{lamp_stats['totalPools']} Streetlights + GLSL Sky/Water Shaders lit simultaneously at night!")
+
+        # 10. Verify Maligaya TODA Terminal -> Start Physical 3D TODA Tricycle Shift + Capture Night Streetlights & Trike!
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        assert page.locator("#td-go").is_visible(), f"Maligaya TODA Terminal modal did not open! nearby={page.evaluate('() => window.__MALIGAYA__.getNearby()')}"
+        page.click("#td-go")
+        time.sleep(0.35)
+        page.evaluate("() => window.__MALIGAYA__.stepOnce()")
+        toda_ok = page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            const ls = window.__MALIGAYA__.getLampStats();
+            return !!(g.todaShift && g.riding === 'tricycle' && ls.todaBeaconVis && ls.todaNpcVis);
+        }""")
+        assert toda_ok, "Physical 3D TODA Tricycle Shift failed to start or spawn beacon/NPC!"
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(23.5, 9.2, 32.5, 31, 2.5, 17.5); }")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "29_toda_night_streetlights.png"))
+        # Clear active shift before other tests
+        page.evaluate("() => { window.__MALIGAYA__.getState().todaShift = null; window.__MALIGAYA__.syncAll(); }")
+        print("   ✓ Physical 3D TODA Tricycle Shift + All-At-Once Night Streetlights verified!")
+
+        # 11. Verify Bakal Gym + Live Side Stat-Effect Preview Panel + Enlarged 480x148 Shop Vignette!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setTimeMin(11.0 * 60);
+            window.__MALIGAYA__.enterScene('town', -11, 69.2);
+            const g = window.__MALIGAYA__.getState();
+            g.creativeMode = false; g.money = 1200; g.hunger = 65; g.energy = 70; g.mood = 65;
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.3)
+        page.keyboard.press("KeyF")
+        time.sleep(0.3)
+        preview_ok = page.evaluate("""() => {
+            const sh = document.getElementById('modal-shell');
+            const vig = document.querySelector('.shop-vignette-wrap canvas');
+            const chips = document.querySelectorAll('.fx-chip').length;
+            return !!(sh && sh.classList.contains('has-preview') && vig && vig.width >= 480 && chips >= 3);
+        }""")
+        assert preview_ok, "Shop Live Side Stat-Effect Preview Panel or 480x148 vignette missing!"
+        page.hover("#modal-body .item-row:nth-child(3)")
+        time.sleep(0.15)
+        page.screenshot(path=os.path.join(SHOT_DIR, "30_shop_preview_vignette.png"))
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+        print("   ✓ Shop Live Stat-Effect Preview Panel, Stat Chips & 480×148 Vignette verified!")
+
+        # 12. Verify Fishing Spacebar Bug is 100% FIXED!
+        page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            g.gear.fishing_rod = true; g.energy = 85;
+            window.__MALIGAYA__.enterScene('town', 0, 48.2);
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.3)
+        page.keyboard.press("KeyF")
+        time.sleep(0.3)
+        assert page.locator("#fs-reel").is_visible() and page.locator("#fs-cv").is_visible(), "Fishing modal / 2D creek canvas did not open!"
+        page.keyboard.press("Space")
+        time.sleep(0.25)
+        assert page.locator("#modal-backdrop.open").count() == 0, "Fishing Spacebar did NOT trigger #fs-reel!"
+        print("   ✓ Fishing Spacebar (#fs-reel) + Animated 2D Creek Canvas 100% verified!")
+
+        # 13. Verify Kanto Bilyaran 2D Pool Table + Winnable Timing + Spacebar!
+        page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            g.energy = 90; g.money = 800; g.flags.bilyaranWinsCnt = 0;
+            window.__MALIGAYA__.enterScene('town', -38, 34.0);
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.3)
+        page.keyboard.press("KeyF")
+        time.sleep(0.35)
+        assert page.locator("#bl-cv").is_visible() and page.locator("#bl-hit").is_visible(), "Kanto Bilyaran 2D Pool Table did not open!"
+        page.screenshot(path=os.path.join(SHOT_DIR, "31_bilyaran_2d_table.png"))
+        for _ in range(3):
+            page.keyboard.press("Space")
+            time.sleep(0.65)
+        time.sleep(0.6)
+        assert page.locator("#modal-backdrop.open").count() == 0, "Kanto Bilyaran did not complete cleanly after 3 Spacebar shots!"
+        print("   ✓ Kanto Bilyaran 480×210 2D Pool Table + Fair Spacebar Shots verified!")
+
+        # 14. Verify Conyo Kyle Real 3-Question Quiz Duel + 1x/day Anti-Exploit Lock!
+        page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            g.creativeMode = false; g.energy = 90; g.money = 600; g.flags.kyleDuelDay = 0;
+            window.__MALIGAYA__.enterScene('cbd', 0, -4);
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.3)
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        page.locator("#dlg-choices button").first.click()
+        time.sleep(0.3)
+        assert page.locator("#kd-vs-cv").is_visible(), "Conyo Kyle real 3-Question Quiz Duel VS canvas did not open!"
+        for _ in range(3):
+            page.locator("#kqd-opts button").first.click()
+            time.sleep(0.2)
+        kyle_locked = page.evaluate("() => window.__MALIGAYA__.getState().flags.kyleDuelDay === window.__MALIGAYA__.getState().day")
+        assert kyle_locked, "Conyo Kyle 1x/day cooldown did not lock (infinite money risk)!"
+        print("   ✓ Conyo Kyle 3-Question Academic Quiz Duel + 1×/day anti-exploit lock verified!")
+
+        # 15. Verify 6-Act Overarching Storyline Modal (J), Vehicle Garage Switcher (R) & Sculpted Articulated 3D Character Close-Up!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.enterScene('town', 0, 14.0);
+            window.__MALIGAYA__.setTimeMin(10.5 * 60);
+            const g = window.__MALIGAYA__.getState();
+            g.riding = null;
+            g.rides.bmx = true; g.rides.tricycle = true; g.rides.ownerjeep = true;
+            window.__MALIGAYA__.syncAll();
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.35)
+        page.keyboard.press("KeyJ")
+        time.sleep(0.25)
+        acts_cnt = page.locator("#story-acts-list .item-row").count()
+        assert acts_cnt == 6, f"Expected 6 Story Acts in [J] Story modal, got {acts_cnt}"
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+        page.keyboard.press("KeyR")
+        time.sleep(0.25)
+        assert "VEHICLE GARAGE" in (page.locator("#modal-title-text").inner_text().upper()), "Vehicle Garage Switcher modal did not open on [R]!"
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+        page.keyboard.press("KeyH")  # Clean Zen close-up of our sculpted character + Plaza!
+        time.sleep(0.15)
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(0, 2.5, 19.8, 0, 1.45, 14.0); }")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "32_new_characters_closeup.png"))
+        print("   ✓ 6-Act Multi-Month Storyline [J], Vehicle Garage Switcher [R] & Sculpted Character Close-Up verified!")
 
         # ------------------------------------------------------------------
         # RESPONSIVE DESKTOP + MOBILE PORTRAIT (390x844) + MOBILE LANDSCAPE (844x390) ZERO-OVERLAP QA!

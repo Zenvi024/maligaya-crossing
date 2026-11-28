@@ -43,6 +43,8 @@ export function attachModalsAndInteractions(ui) {
       g.sceneMode = mode;
       g.player.x = sx; g.player.z = sz; g.player.y = 0; g.player.yaw = Math.PI;
       if (mode === 'mall') unlockAch('mall_rat');
+      if (mode === 'farm') g.flags.visitedFarm = true;
+      if (mode === 'baguio') g.flags.baguioVisited = true;
       ctx.world.syncSceneMode();
       ctx.AudioSys.sfxGood();
       ui.addToast(msg, 'gold');
@@ -88,9 +90,10 @@ export function attachModalsAndInteractions(ui) {
 
         const farmIds = Object.keys(g.inventory).filter(k => (g.inventory[k] || 0) > 0 && ITEMS[k] && ITEMS[k].type === 'produce');
         const totalFarmQty = farmIds.reduce((s, k) => s + (g.inventory[k] || 0), 0);
+        const suppliedToday = !g.creativeMode && g.flags.bizSupplyDay === g.day;
         const fr = document.createElement('div'); fr.className = 'item-row'; fr.style.borderColor = '#4ade80';
-        fr.innerHTML = `<div class="item-info"><div class="item-name">🌾 Supply Fresh Backyard Farm Produce (${totalFarmQty} in bag)</div><div class="item-desc">Trade 2 farm crops/eggs for +2 Stock Crates + instant ₱140 Farm-to-Table Bonus!</div></div>`;
-        const fb = document.createElement('button'); fb.className = 'px-btn green'; fb.textContent = 'SUPPLY 2'; fb.disabled = totalFarmQty < 2;
+        fr.innerHTML = `<div class="item-info"><div class="item-name">🌾 Supply Fresh Backyard Farm Produce (${totalFarmQty} in bag · 1×/day)</div><div class="item-desc">Trade 2 farm crops/eggs for +1 Stock Crate + ₱90 Farm-to-Table Bonus!</div></div>`;
+        const fb = document.createElement('button'); fb.className = 'px-btn green'; fb.textContent = suppliedToday ? 'DONE TODAY' : 'SUPPLY 2'; fb.disabled = suppliedToday || totalFarmQty < 2;
         fb.addEventListener('click', () => {
           let need = 2;
           for (const fk of farmIds) {
@@ -98,9 +101,10 @@ export function attachModalsAndInteractions(ui) {
             g.inventory[fk] -= take; need -= take;
             if (need <= 0) break;
           }
-          g.business.stock = (g.business.stock || 0) + 2;
-          g.money += 140;
-          ctx.AudioSys.sfxGood(); ui.addToast('🌾 Farm-to-Table Restock! +2 Crates & +₱140!', 'gold');
+          g.flags.bizSupplyDay = g.day;
+          g.business.stock = (g.business.stock || 0) + 1;
+          g.money += 90; g.dailyIncome = (g.dailyIncome || 0) + 90;
+          ctx.AudioSys.sfxGood(); ui.addToast('🌾 Farm-to-Table Restock! +1 Crate & +₱90! (1×/day)', 'gold');
           saveGame(); ui.closeModal(); ui.openMyBusinessMenu();
         });
         fr.appendChild(fb); list.appendChild(fr);
@@ -131,10 +135,25 @@ export function attachModalsAndInteractions(ui) {
   ui.openHomeKitchen = () => {
     const g = ctx.game;
     ui.openModal('🍳 Bahay Kitchen — FREE Home-Cooked Meals!', (body) => {
+      const hasEspresso = !!(g.gear && g.gear.espresso_maker);
+      const espUsed = !g.creativeMode && g.flags.espressoDay === g.day;
       body.innerHTML = `<p style="margin-top:0;">Magluto nang <strong>LIBRE</strong> gamit ang raw ingredients mula sa Palengke! Mas nakakabusog kaysa fastfood!</p>
         <div style="font-size:16px;color:#8ce99a;margin-bottom:8px;">Pantry: 🌾 Bigas (${g.inventory.raw_rice || 0}) · 🥚 Itlog (${g.inventory.raw_egg || 0}) · 🥩 Pork (${g.inventory.raw_pork || 0}) · 🥬 Gulay (${g.inventory.raw_veg || 0})</div>
         <div class="item-list" id="cook-list"></div>`;
       const list = body.querySelector('#cook-list');
+      if (hasEspresso) {
+        const er = document.createElement('div'); er.className = 'item-row'; er.style.borderColor = '#fbbf24';
+        er.innerHTML = `<div class="item-info"><div class="item-name">☕ Fresh Barako Espresso Shot (1×/day FREE!)</div><div class="item-desc">From your GadjetHub Espresso Machine! +35 Lakas · +15 Saya · 10 mins</div></div>`;
+        const eb = document.createElement('button'); eb.className = 'px-btn primary'; eb.textContent = espUsed ? 'BREWED ✓' : 'BREW FREE'; eb.disabled = espUsed;
+        eb.addEventListener('click', () => {
+          g.flags.espressoDay = g.day;
+          g.energy = clamp(g.energy + 35, 0, 100); g.mood = clamp(g.mood + 15, 0, 100);
+          ctx.AudioSys.sfxGood(); ui.closeModal();
+          ui.addToast('☕ Fresh Barako Espresso! +35 Lakas & +15 Saya!', 'gold');
+          ui.advanceTime(10); saveGame();
+        });
+        er.appendChild(eb); list.appendChild(er);
+      }
       HOME_RECIPES.forEach(rc => {
         const canCook = Object.entries(rc.req).every(([k, v]) => (g.inventory[k] || 0) >= v);
         const r = document.createElement('div'); r.className = 'item-row';
@@ -189,7 +208,7 @@ export function attachModalsAndInteractions(ui) {
   ui.openCareerSelector = () => {
     const g = ctx.game;
     ui.openModal('🎓 CHOOSE YOUR POST-GRADUATION CAREER PATH!', (body) => {
-      body.innerHTML = `<p style="margin-top:0;">Congrats, Graduate! Piliin ang career track mo para sa Semester 2 &amp; Endless Town:</p><div class="item-list" id="car-list"></div>`;
+      body.innerHTML = `<p style="margin-top:0;">Congrats, Graduate! Piliin ang career track mo — simula na ng Act III–VI Multi-Month Storyline!</p><div class="item-list" id="car-list"></div>`;
       const list = body.querySelector('#car-list');
       CAREERS.forEach(c => {
         const r = document.createElement('div'); r.className = 'item-row';
@@ -199,8 +218,9 @@ export function attachModalsAndInteractions(ui) {
           g.career = c.id;
           if (c.id === 'councilor') g.karma += 5;
           unlockAch('graduate'); ctx.AudioSys.sfxGood();
-          ui.addToast(`🎓 Career Path: ${c.name}!`, 'gold');
+          ui.addToast(`🎓 Career Path: ${c.name}! Welcome to Act III!`, 'gold');
           saveGame(); ui.closeModal();
+          setTimeout(() => { if (ui.playActCutscene) ui.playActCutscene(3, 'intro'); }, 350);
         });
         r.appendChild(b); list.appendChild(r);
       });
@@ -392,13 +412,11 @@ export function attachModalsAndInteractions(ui) {
 
       if (isNight) {
         const pR = document.createElement('div'); pR.className = 'item-row'; pR.style.borderColor = '#f06595';
-        pR.innerHTML = `<div class="item-info"><div class="item-name">🎲 Night Perya Color Game (Bet ₱50)</div><div class="item-desc">Win ₱150 (35%) or lose ₱50 (-1 Karma)</div></div>`;
-        const pB = document.createElement('button'); pB.className = 'px-btn purple'; pB.textContent = 'BET ₱50'; pB.disabled = g.money < 50;
+        pR.innerHTML = `<div class="item-info"><div class="item-name">🎲 Night Market Color Game Table</div><div class="item-desc">Play the fair 3-Dice Filipino Perya Color Game! Pick a color &amp; roll!</div></div>`;
+        const pB = document.createElement('button'); pB.className = 'px-btn purple'; pB.textContent = 'PLAY 🎲';
         pB.addEventListener('click', () => {
-          g.money -= 50; g.karma -= 1;
-          if (Math.random() < 0.35) { g.money += 150; ctx.AudioSys.sfxGood(); ui.addToast('🎲 JACKPOT +₱150!', 'gold'); }
-          else { ctx.AudioSys.sfxBad(); ui.addToast('💸 Talo -₱50!', 'warn'); }
-          saveGame(); ui.closeModal(); ui.openPalengkeMenu();
+          ui.closeModal();
+          if (ctx.minigames && ctx.minigames.startColorGame) ctx.minigames.startColorGame();
         });
         pR.appendChild(pB); list.appendChild(pR);
       }
@@ -411,6 +429,7 @@ export function attachModalsAndInteractions(ui) {
     ui.openModal('🏛️ Barangay Maligaya Hall — Civic & Beautification Projects', (body) => {
       const canS = !g.flags.stipendClaimed && g.study >= 50;
       const canE = g.flags.barangayErrandDay !== g.day;
+      const canEco = !g.ecoPatrol && (g.creativeMode || g.flags.ecoPatrolDay !== g.day);
       const canFlood = g.weather === 'typhoon' && g.flags.floodRescueDay !== g.day;
       body.innerHTML = `<p style="margin-top:0;">Kapitan Tiago · Cash: <strong style="color:#ffd166;">₱${g.money.toLocaleString()}</strong></p><div class="item-list" id="bh-l"></div>`;
       mountShopVignette(body, 'barangay');
@@ -426,6 +445,13 @@ export function attachModalsAndInteractions(ui) {
         });
         r.appendChild(b); list.appendChild(r);
       }
+      const rEco = document.createElement('div'); rEco.className = 'item-row'; rEco.style.borderColor = '#4ade80';
+      rEco.innerHTML = `<div class="item-info"><div class="item-name">♻️ Physical Barangay Eco-Patrol Cleanup Run (1×/day)</div><div class="item-desc">Physically collect 6 glowing street hotspots across town! Earn +₱160 · +3 Karma · -14 Lakas · 35 mins</div></div>`;
+      const bEco = document.createElement('button'); bEco.className = 'px-btn green'; bEco.textContent = g.ecoPatrol ? 'ACTIVE' : (canEco ? 'START RUN' : 'DONE');
+      bEco.disabled = !canEco || (!g.creativeMode && g.energy < 14);
+      bEco.addEventListener('click', () => { ui.closeModal(); ui.startEcoPatrol(); });
+      rEco.appendChild(bEco); list.appendChild(rEco);
+
       const r0 = document.createElement('div'); r0.className = 'item-row'; r0.style.borderColor = '#ffd166';
       r0.innerHTML = `<div class="item-info"><div class="item-name">🗳️ ${g.kapitanWon ? 'Kapitan Jun-Jun Town Master Plan (5 3D Mega-Projects!)' : 'Run for Barangay Captain Election!'}</div><div class="item-desc">Build Fiesta Concert Stage, Night Food Park, Solar E-Jeep Fleet &amp; Golden Welcome Arches in 3D!</div></div>`;
       const b0 = document.createElement('button'); b0.className = 'px-btn primary'; b0.textContent = g.kapitanWon ? 'MASTER PLAN' : 'CAMPAIGN';
@@ -439,7 +465,7 @@ export function attachModalsAndInteractions(ui) {
       r1.appendChild(b1); list.appendChild(r1);
 
       const r2 = document.createElement('div'); r2.className = 'item-row';
-      r2.innerHTML = `<div class="item-info"><div class="item-name">🧹 Linis-Kalsada Errand (+₱${workPayBonus(130, false, true)})</div></div>`;
+      r2.innerHTML = `<div class="item-info"><div class="item-name">🧹 Linis-Kalsada Errand (+₱${workPayBonus(130, false, true)})</div><div class="item-desc">-18 Lakas · +1 Karma · 90 mins</div></div>`;
       const b2 = document.createElement('button'); b2.className = 'px-btn primary'; b2.textContent = canE ? 'TULONG' : 'DONE'; b2.disabled = !canE || (!g.creativeMode && g.energy < 18);
       b2.addEventListener('click', () => {
         const pay = workPayBonus(130, false, true);
@@ -649,6 +675,14 @@ export function attachModalsAndInteractions(ui) {
       ui.showMessengerPopup('👩🏽', 'Nanay Rosa', `Anak! Kumita ang Franchise Empire mo ng +₱${earned.toLocaleString()}! I-collect mo sa G-Cash!`);
     }
 
+    if (g.day > 7 && (g.day - 1) % 7 === 0 && g.mode !== 'sandbox') {
+      const baseWeekly = Math.min(1200, 600 + Math.floor(g.day / 14) * 150);
+      const solarMult = g.gear && g.gear.solar_panels ? 0.5 : 1.0;
+      const addedBill = Math.round(baseWeekly * solarMult);
+      g.billsTarget += addedBill;
+      ui.showMessengerPopup('⚡', 'Meralco & Household Bill', `New weekly household bill: +₱${addedBill.toLocaleString()}${solarMult < 1 ? ' (50% OFF via Solar Panels!)' : ''}! Pay anytime via G-Cash or Nanay!`);
+    }
+
     if (g.day === 4 || (g.day > 7 && Math.random() < 0.2)) {
       g.weather = 'typhoon'; ctx.AudioSys.sfxThunder();
       ui.showMessengerPopup('👮🏽', 'Kuya Tanod', 'TYPHOON SIGNAL #2! Baha sa kalsada — may Flood Rescue mission sa Barangay Hall!');
@@ -695,7 +729,8 @@ export function attachModalsAndInteractions(ui) {
     const df = DIFFICULTIES[g.difficulty] || DIFFICULTIES.normal;
     g.timeMin += minutes;
     if (g.mode !== 'sandbox' && !g.creativeMode) {
-      g.hunger = clamp(g.hunger - minutes * 0.075 * df.drainMult * (1 - g.skills.tibay * 0.12), 0, 100);
+      const gymMult = g.gymMember ? 0.85 : 1.0;
+      g.hunger = clamp(g.hunger - minutes * 0.075 * df.drainMult * gymMult * (1 - g.skills.tibay * 0.12), 0, 100);
     }
     if (g.creativeMode) { g.hunger = 100; g.energy = 100; g.mood = 100; }
     if (!g.creativeMode && (g.hunger <= 0 || g.energy <= 0)) { ui.sleepToNextDay(true); return; }
@@ -703,14 +738,14 @@ export function attachModalsAndInteractions(ui) {
     ui.updateHUD();
   };
 
-  // ---- BAG & QUEST ----
+  // ---- BAG & 6-ACT OVERARCHING MULTI-MONTH STORYLINE ----
   ui.openBagMenu = () => {
     const g = ctx.game;
-    ui.openModal('🎒 Bayong / Pantry', (body) => {
+    ui.openModal('🎒 Bayong / Pantry & Gear', (body) => {
       const gList = Object.keys(g.gear).filter(k => g.gear[k] && ITEMS[k]).map(k => `${ITEMS[k].icon} ${ITEMS[k].name}`);
       body.innerHTML = `<div style="margin-bottom:8px;padding:8px;background:rgba(255,255,255,0.05);border-radius:6px;"><strong>Gear:</strong> ${gList.length ? gList.join(' · ') : 'None'} · <strong>Kalakal:</strong> ${g.kalakal}</div><div class="item-list" id="bg-l"></div>`;
       const ks = Object.keys(g.inventory).filter(k => g.inventory[k] > 0 && ITEMS[k]);
-      if (!ks.length) { body.querySelector('#bg-l').innerHTML = '<div class="item-row"><div class="item-info">Empty! Visit Panaderia, Sari-Sari, Nursery, or Palengke.</div></div>'; return; }
+      if (!ks.length) { body.querySelector('#bg-l').innerHTML = '<div class="item-row"><div class="item-info">Empty! Visit Panaderia, Sari-Sari, GadjetHub, Boutique, or Palengke.</div></div>'; return; }
       ks.forEach(id => {
         const it = ITEMS[id], r = document.createElement('div'); r.className = 'item-row';
         r.innerHTML = `<div class="item-info"><div class="item-name">${it.icon} ${it.name} (x${g.inventory[id]})</div><div class="item-desc">${it.desc}</div></div>`;
@@ -724,6 +759,19 @@ export function attachModalsAndInteractions(ui) {
             ctx.AudioSys.sfxBuy(); saveGame(); ui.closeModal(); ui.openBagMenu();
           });
           r.appendChild(b);
+        } else if (id === 'vip_fireworks') {
+          const b = document.createElement('button'); b.className = 'px-btn primary'; b.textContent = '🎆 LAUNCH!';
+          b.addEventListener('click', () => {
+            g.inventory[id]--;
+            g.mood = clamp(g.mood + 30, 0, 100);
+            g.karma += 2;
+            ctx.AudioSys.sfxGood();
+            ui.closeModal();
+            if (ctx.world && ctx.world.triggerFireworksShow) ctx.world.triggerFireworksShow(6);
+            ui.addToast('🎆 VIP FIESTA FIREWORKS BOX LAUNCHED! +30 Saya, +2 Karma!', 'gold');
+            saveGame(); ui.updateHUD();
+          });
+          r.appendChild(b);
         }
         body.querySelector('#bg-l').appendChild(r);
       });
@@ -732,18 +780,69 @@ export function attachModalsAndInteractions(ui) {
 
   ui.openQuestMenu = () => {
     const g = ctx.game;
-    ui.openModal('📜 Story, Career & Town Progress', (body) => {
-      const car = g.career ? CAREERS.find(c => c.id === g.career) : null;
-      const planted = g.farm ? g.farm.plots.filter(p => p.crop).length : 0;
-      const animCnt = g.farm ? g.farm.animals.length : 0;
-      body.innerHTML = `<div class="item-list">
-        <div class="item-row"><div class="item-info"><div class="item-name">🧾 Bills Paid: ₱${g.billsPaid.toLocaleString()} / ₱${g.billsTarget.toLocaleString()}</div></div></div>
-        <div class="item-row"><div class="item-info"><div class="item-name">📚 Study Readiness: ${Math.round(g.study)}% / 100%</div></div></div>
-        <div class="item-row"><div class="item-info"><div class="item-name">🌾 Backyard Farm: ${planted} Crops Planted · ${animCnt} Animals</div></div></div>
-        <div class="item-row"><div class="item-info"><div class="item-name">🎓 Career Path: ${car ? car.name : 'Pass Finals or Visit Prof. Santos!'}</div></div></div>
-        <div class="item-row"><div class="item-info"><div class="item-name">🧋 Business Level: Lv ${g.business.level}/3 · 🏆 Trophies: ${Object.keys(g.achievements).length}/${ACHIEVEMENTS.length}</div></div></div>
-        <div class="item-row"><div class="item-info"><div class="item-name">🐾 Companions: ${g.petAdopted ? '🐕 Bantay' + (g.bantayUpgraded ? ' (Super-Sniffer)' : '') : 'No dog yet'} · ${g.catAdopted ? '🐈 Muning' : 'No cat yet'}</div></div></div>
-      </div>`;
+    const sp = ui.getStoryProgress();
+    const car = g.career ? CAREERS.find(c => c.id === g.career) : null;
+    const monthNum = Math.floor((g.day - 1) / 30) + 1;
+    const weekNum = Math.floor(((g.day - 1) % 30) / 7) + 1;
+
+    ui.openModal('📜 ANG PANGARAP NI JUN-JUN — 6-ACT MULTI-MONTH STORYLINE', (body) => {
+      body.innerHTML = `<div style="margin-bottom:10px;padding:10px 12px;background:rgba(30,58,138,0.4);border:1px solid #38bdf8;border-radius:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:16px;">
+        <span>📅 <strong>Month ${monthNum} · Week ${weekNum} · Day ${g.day}</strong></span>
+        <span>🎓 Career: <strong style="color:#ffd166;">${car ? car.name : 'Student Iskolar'}</strong></span>
+        <span>🛺 TODA Trips: <strong style="color:#4ade80;">${g.todaCompleted || 0}</strong></span>
+        <span>🏆 Trophies: <strong style="color:#c084fc;">${Object.keys(g.achievements).length}/${ACHIEVEMENTS.length}</strong></span>
+      </div>
+      <div class="item-list" id="story-acts-list"></div>`;
+
+      const list = body.querySelector('#story-acts-list');
+      sp.acts.forEach(act => {
+        const isCurrent = act.num === sp.activeAct.num;
+        const borderCol = act.claimed ? '#4ade80' : (act.allDone ? '#facc15' : (isCurrent ? '#38bdf8' : 'rgba(255,255,255,0.14)'));
+        const card = document.createElement('div');
+        card.className = 'item-row';
+        card.style.cssText = `flex-direction:column;align-items:stretch;gap:8px;border:2px solid ${borderCol};opacity:${act.num > sp.activeAct.num + 1 && !act.claimed ? 0.65 : 1};`;
+        const stepsHtml = act.steps.map(st => `<div style="font-size:15px;color:${st.done ? '#4ade80' : '#cbd5e1'};">${st.done ? '✅' : '⬜'} ${st.label}</div>`).join('');
+        card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div class="item-name" style="color:${act.claimed ? '#4ade80' : '#ffd166'};">${act.claimed ? '🏆' : (isCurrent ? '🔥' : '📖')} ${act.title}</div>
+            <div class="item-desc">${act.period} · Chapter Reward: <strong style="color:#4ade80;">+₱${act.reward.toLocaleString()}</strong> · +${act.xp} XP · +${act.karma} Karma</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="px-btn blue" data-scene="${act.num}">🎬 SCENE</button>
+            ${act.claimed
+              ? `<button class="px-btn" disabled>CLAIMED ✓</button>`
+              : (act.allDone
+                ? `<button class="px-btn green" data-claim="${act.num}">🎁 CLAIM +₱${act.reward.toLocaleString()}</button>`
+                : `<button class="px-btn" disabled>${act.doneCount}/${act.total}</button>`)}
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;padding-left:6px;">${stepsHtml}</div>`;
+        list.appendChild(card);
+      });
+
+      body.querySelectorAll('[data-scene]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const num = Number(btn.dataset.scene);
+          ui.closeModal();
+          ui.playActCutscene(num, 'intro');
+        });
+      });
+      body.querySelectorAll('[data-claim]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const num = Number(btn.dataset.claim);
+          const act = sp.acts.find(a => a.num === num);
+          if (!act || !act.allDone || act.claimed) return;
+          g.flags['story_claim_' + num] = true;
+          g.storyAct = Math.max(g.storyAct || 1, Math.min(6, num + 1));
+          g.money += act.reward; g.dailyIncome = (g.dailyIncome || 0) + act.reward;
+          g.karma += act.karma; gainXP(act.xp);
+          ctx.AudioSys.sfxGood();
+          if (ctx.world && ctx.world.triggerFireworksShow && g.sceneMode === 'town') ctx.world.triggerFireworksShow(3);
+          ui.addToast(`🏆 ${act.title} COMPLETE! Claimed +₱${act.reward.toLocaleString()} & +${act.karma} Karma!`, 'gold');
+          saveGame(); ui.updateHUD(); ui.closeModal();
+          ui.playActCutscene(num, 'complete');
+        });
+      });
     });
   };
 
@@ -770,16 +869,18 @@ export function attachModalsAndInteractions(ui) {
       else if (id === 'farm_shipping') ui.openShippingAndDecorModal();
       else if (id === 'farm_well') {
         ui.openModal('💧 POSONG TUBIG WELL & 🎉 BACKYARD HANDAAN', (b) => {
+          const wellUsed = !g.creativeMode && g.flags.wellDay === g.day;
           b.innerHTML = `<div class="item-list">
-            <div class="item-row"><div class="item-info"><div class="item-name">💧 Refresh at Posong Tubig (FREE)</div><div class="item-desc">Cool backyard water · +18 Lakas · +10 Saya!</div></div><button class="px-btn blue" id="fw-ref">REFRESH</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">💧 Refresh at Posong Tubig (FREE 1×/day)</div><div class="item-desc">Cool backyard water · +18 Lakas · +10 Saya · 15 mins</div></div><button class="px-btn blue" id="fw-ref" ${wellUsed ? 'disabled' : ''}>${wellUsed ? 'USED ✓' : 'REFRESH'}</button></div>
             <div class="item-row" style="border-color:#ffd166;"><div class="item-info"><div class="item-name">🎉 Host Barangay Handaan Yard Party (${g.creativeMode ? 'FREE' : '₱450'})</div><div class="item-desc">Invite ALL neighbors for Pancit, Lumpia &amp; Fireworks! +1 Heart to ALL + 100% Gutom/Saya!</div></div><button class="px-btn primary" id="fw-han">HOST PARTY!</button></div>
           </div>`;
           b.querySelector('#fw-ref').addEventListener('click', () => {
+            g.flags.wellDay = g.day;
             g.energy = clamp(g.energy + 18, 0, 100); g.mood = clamp(g.mood + 10, 0, 100);
             ctx.AudioSys.sfxGood(); ui.closeModal();
             ui.addPopup3D(g.player.x, 2.8, g.player.z, '💧 Preskong Posong Tubig! +18 Lakas', '#38bdf8');
             ui.addToast('💧 Refreshed at the Backyard Posong Tubig Well! (+18 Lakas, +10 Saya)', 'gold');
-            saveGame(); ui.updateHUD();
+            ui.advanceTime(15); saveGame();
           });
           b.querySelector('#fw-han').addEventListener('click', () => { ui.closeModal(); hostHandaanParty(); });
         });
@@ -800,10 +901,11 @@ export function attachModalsAndInteractions(ui) {
       const id = nt.obj.id;
       if (id === 'exit_church') ui.exitInterior();
       else if (id === 'church_altar') ui.openModal('⛪ Main Retablo Altar — Simbahan ng San Isidro', (b) => {
+        const prayed = !g.creativeMode && g.flags.prayerDay === g.day;
         b.innerHTML = `<div class="item-list">
-          <div class="item-row"><div class="item-info"><div class="item-name">🙏 Quiet Prayer &amp; Reflection (FREE)</div><div class="item-desc">+18 Saya · +1 Karma · Calm Sunset Peace</div></div><button class="px-btn green" id="ca-p">PRAY</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">⛪ Attend Sunday Mass / Simbang Gabi (₱10 Offering)</div><div class="item-desc">+30 Saya · +3 Karma</div></div><button class="px-btn primary" id="ch-m" ${g.money < 10 ? 'disabled' : ''}>₱10</button></div></div>`;
-        b.querySelector('#ca-p').addEventListener('click', () => { g.mood = clamp(g.mood + 18, 0, 100); g.karma += 1; ctx.AudioSys.sfxBell(); ui.addToast('🙏 Peaceful prayer at the Altar! +18 Saya, +1 Karma', 'gold'); saveGame(); ui.closeModal(); });
+          <div class="item-row"><div class="item-info"><div class="item-name">🙏 Quiet Prayer &amp; Reflection (FREE 1×/day)</div><div class="item-desc">+18 Saya · +1 Karma · 20 mins · Calm Sunset Peace</div></div><button class="px-btn green" id="ca-p" ${prayed ? 'disabled' : ''}>${prayed ? 'PRAYED ✓' : 'PRAY'}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">⛪ Attend Sunday Mass / Simbang Gabi (₱10 Offering)</div><div class="item-desc">+30 Saya · +3 Karma · 45 mins</div></div><button class="px-btn primary" id="ch-m" ${g.money < 10 ? 'disabled' : ''}>₱10</button></div></div>`;
+        b.querySelector('#ca-p').addEventListener('click', () => { g.flags.prayerDay = g.day; g.mood = clamp(g.mood + 18, 0, 100); g.karma += 1; ctx.AudioSys.sfxBell(); ui.addToast('🙏 Peaceful prayer at the Altar! +18 Saya, +1 Karma', 'gold'); ui.advanceTime(20); saveGame(); ui.closeModal(); });
         b.querySelector('#ch-m').addEventListener('click', () => { g.money -= 10; g.mood = clamp(g.mood + 30, 0, 100); g.karma += 3; ctx.AudioSys.sfxBell(); ui.addToast('⛪ Blessed Mass! +30 Saya, +3 Karma!', 'gold'); ui.advanceTime(45); saveGame(); ui.closeModal(); });
       });
       else if (id === 'church_candle') ui.openModal('🕯️ Votive Candle Stand', (b) => {
@@ -834,6 +936,7 @@ export function attachModalsAndInteractions(ui) {
       else if (id === 'nanay_in') ui.openModal('👩🏽 Nanay Rosa — Home Hub', (body) => {
         const rem = Math.max(0, g.billsTarget - g.billsPaid);
         const hasMed = (g.inventory.biogesic || 0) > 0 && !g.flags.nanayCured;
+        const manoDone = !g.creativeMode && g.flags.manoDay === g.day;
         body.innerHTML = `<div class="item-list">
           <div class="item-row"><div class="item-info"><div class="item-name">🛋️ 3D Home Renovations (Bed / AC / PC / TV / 2nd Floor)</div></div><button class="px-btn primary" id="nh-r">RENOVATE</button></div>
           <div class="item-row" style="border-color:#ffd166;"><div class="item-info"><div class="item-name">🏰 3rd-Floor Ancestral Mansion, Garage &amp; 6 3D Interior Decor!</div></div><button class="px-btn purple" id="nh-dec">MANSION &amp; DECOR</button></div>
@@ -841,7 +944,7 @@ export function attachModalsAndInteractions(ui) {
           <div class="item-row"><div class="item-info"><div class="item-name">💸 Pay Bills (Left: ₱${rem.toLocaleString()})</div></div><button class="px-btn green" id="nh-p" ${g.money <= 0 || rem <= 0 ? 'disabled' : ''}>PAY ₱${Math.min(g.money, rem).toLocaleString()}</button></div>
           ${hasMed ? `<div class="item-row" style="border-color:#38d9a9;"><div class="item-info"><div class="item-name">🩺 Give Biogesic to Nanay Rosa</div><div class="item-desc">+3 Karma · +2 Hearts · +20 Saya!</div></div><button class="px-btn blue" id="nh-med">GIVE</button></div>` : ''}
           <div class="item-row"><div class="item-info"><div class="item-name">🎁 Give Gift to Nanay Rosa (Flowers / Kakanin / Harvest)</div></div><button class="px-btn purple" id="nh-gift">GIFT ❤️</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">🙏 Mano Po (+1 Heart · +10 Saya)</div></div><button class="px-btn" id="nh-m">MANO PO</button></div></div>`;
+          <div class="item-row"><div class="item-info"><div class="item-name">🙏 Mano Po (1×/day · +1 Heart · +10 Saya)</div></div><button class="px-btn" id="nh-m" ${manoDone ? 'disabled' : ''}>${manoDone ? 'DONE ✓' : 'MANO PO'}</button></div></div>`;
         body.querySelector('#nh-r').addEventListener('click', () => ui.openHomeRenovations());
         body.querySelector('#nh-dec').addEventListener('click', () => openHomeDecorModal());
         body.querySelector('#nh-han').addEventListener('click', () => hostHandaanParty());
@@ -849,7 +952,7 @@ export function attachModalsAndInteractions(ui) {
         const medBtn = body.querySelector('#nh-med');
         if (medBtn) medBtn.addEventListener('click', () => { g.inventory.biogesic--; g.flags.nanayCured = true; g.karma += 3; g.hearts.nanay = Math.min(5, g.hearts.nanay + 2); g.mood = clamp(g.mood + 20, 0, 100); ctx.AudioSys.sfxGood(); ui.addToast('🩺 Nanay Rosa feels much better! +3 Karma!', 'gold'); saveGame(); ui.closeModal(); });
         body.querySelector('#nh-gift').addEventListener('click', () => ui.openGiftModal('nanay', 'Nanay Rosa'));
-        body.querySelector('#nh-m').addEventListener('click', () => { addHeart('nanay', 'Nanay Rosa'); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxGood(); saveGame(); ui.closeModal(); });
+        body.querySelector('#nh-m').addEventListener('click', () => { g.flags.manoDay = g.day; addHeart('nanay', 'Nanay Rosa'); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxGood(); saveGame(); ui.closeModal(); });
       });
       else if (id === 'desk') ui.openModal('📖 Study Desk' + (g.homeReno.pc ? ' & Gaming PC!' : ''), (body) => {
         const gain = studyGainBonus((g.homeReno.aircon ? 22 : 16) + (g.homeReno.pc ? 6 : 0));
@@ -867,17 +970,22 @@ export function attachModalsAndInteractions(ui) {
       if (id === 'exit_campus') ui.exitInterior();
       else if (id === 'prof') ui.openModal('👨‍🏫 Prof. Santos — Pamantasan ng Bayan', (body) => {
         body.innerHTML = `<div class="item-list">
-          <div class="item-row"><div class="item-info"><div class="item-name">🏫 Attend Class &amp; Recitation (FREE)</div><div class="item-desc">-18 Lakas · Boosts Aral &amp; XP</div></div><button class="px-btn primary" id="pr-c" ${!g.creativeMode && g.energy < 18 ? 'disabled' : ''}>PASOK</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🏫 Attend Class &amp; Recitation (FREE)</div><div class="item-desc">-18 Lakas · Boosts Aral &amp; XP · 2 hrs</div></div><button class="px-btn primary" id="pr-c" ${!g.creativeMode && g.energy < 18 ? 'disabled' : ''}>PASOK</button></div>
           ${(g.day >= 7 || g.mode === 'sandbox' || g.creativeMode) ? `<div class="item-row"><div class="item-info"><div class="item-name">📝 Take Final Exam / Choose Career Path!</div></div><button class="px-btn green" id="pr-e">EXAM / CAREER</button></div>` : ''}</div>`;
         body.querySelector('#pr-c').addEventListener('click', () => mg.startQuizMinigame(false));
         const pe = body.querySelector('#pr-e'); if (pe) pe.addEventListener('click', () => { if (g.flags.examTaken || g.mode === 'sandbox') ui.openCareerSelector(); else mg.startQuizMinigame(true); });
       });
       else if (id === 'bea_in') ui.openModal('👩🏻‍🎓 Ate Bea — Study Buddy & Ligawan', (b) => {
+        const gain = studyGainBonus(15);
         b.innerHTML = `<div class="item-list">
-          <div class="item-row"><div class="item-info"><div class="item-name">📚 Study Together with Ate Bea (FREE · 1 hr)</div><div class="item-desc">+15% Aral · +10 Saya · +1 Ate Bea Heart!</div></div><button class="px-btn green" id="bea-go">STUDY</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">📚 Study Together with Ate Bea (FREE · 1 hr)</div><div class="item-desc">+${gain}% Aral · -12 Lakas · +10 Saya · +1 Ate Bea Heart (1×/day)</div></div><button class="px-btn green" id="bea-go" ${!g.creativeMode && g.energy < 12 ? 'disabled' : ''}>STUDY</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">🎁 Give Gift to Ate Bea (${g.hearts.bea || 0}/5 ❤️)</div></div><button class="px-btn purple" id="bea-gift">GIFT ❤️</button></div>
           <div class="item-row" style="border-color:#f06595;"><div class="item-info"><div class="item-name">💕 Sunset Halo-Halo &amp; Cineplex Ligawan Date!</div><div class="item-desc">Requires 3+ Hearts (₱160) · Maxes to 5 Hearts + 100% Saya!</div></div><button class="px-btn primary" id="bea-date">DATE 💕</button></div></div>`;
-        b.querySelector('#bea-go').addEventListener('click', () => { addHeart('bea', 'Ate Bea'); g.study = clamp(g.study + 15, 0, 100); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxGood(); ui.addToast('👩🏻‍🎓 Studied with Ate Bea! +15% Aral!', 'gold'); ui.closeModal(); ui.advanceTime(60); saveGame(); });
+        b.querySelector('#bea-go').addEventListener('click', () => {
+          if (g.flags.beaStudyDay !== g.day) { g.flags.beaStudyDay = g.day; addHeart('bea', 'Ate Bea'); }
+          g.energy = clamp(g.energy - 12, 0, 100); g.study = clamp(g.study + gain, 0, 100); g.mood = clamp(g.mood + 10, 0, 100);
+          ctx.AudioSys.sfxGood(); ui.addToast(`👩🏻‍🎓 Studied with Ate Bea! +${gain}% Aral!`, 'gold'); ui.closeModal(); ui.advanceTime(60); saveGame();
+        });
         b.querySelector('#bea-gift').addEventListener('click', () => ui.openGiftModal('bea', 'Ate Bea'));
         b.querySelector('#bea-date').addEventListener('click', () => openLigawanDateModal('bea'));
       });
@@ -888,7 +996,7 @@ export function attachModalsAndInteractions(ui) {
       });
       else if (id === 'shady_guy') ui.showDialogue('Shady Classmate', 'Temptation', '🕶️', 'Gusto mo ng Kodigo sa Finals? ₱100 (+2 score, 40% risk mahuli!)', [
         { label: 'Bili ₱100', style: 'primary', action: () => { if (g.money >= 100) { g.money -= 100; g.flags.kodigoBought = true; g.karma -= 3; ctx.AudioSys.sfxBad(); ui.addToast('🕶️ Bought Kodigo... (-3 Karma)', 'warn'); saveGame(); } else ui.addToast('Kulang ₱100!', 'warn'); } },
-        { label: 'Pass! (+2 Karma)', style: 'green', action: () => { g.karma += 2; ctx.AudioSys.sfxGood(); ui.addToast('✨ Honest Iskolar! +2 Karma!', 'gold'); saveGame(); } }
+        { label: g.flags.shadyPassDay === g.day ? 'Pass! (No thanks)' : 'Pass! (+2 Karma · 1×/day)', style: 'green', action: () => { if (g.flags.shadyPassDay !== g.day) { g.flags.shadyPassDay = g.day; g.karma += 2; ctx.AudioSys.sfxGood(); ui.addToast('✨ Honest Iskolar! +2 Karma!', 'gold'); saveGame(); } else ui.addToast('👍 Already refused shady offers today.', ''); } }
       ]);
       return;
     }
@@ -896,13 +1004,23 @@ export function attachModalsAndInteractions(ui) {
     if (t === 'mallstall') {
       const id = nt.obj.id;
       if (id === 'mallexit') ui.exitInterior();
-      else if (id === 'bidabee') ui.openGenericShop('🍗 Bida-Bee Fastfood (Mall)', 'Langhap-sarap!', ['chickenjoy', 'spag', 'kopiko'], true, 'mall');
-      else if (id === 'bookstore') ui.openGenericShop('📚 Bayani Bookstore (Mall)', 'School supplies!', ['reviewer', 'scicalc', 'powerbank'], false, 'mall');
+      else if (id === 'bidabee') ui.openGenericShop('🍗 Bida-Bee Fastfood (Mall)', 'Langhap-sarap!', ['chickenjoy', 'spag', 'kopiko'], true, 'mall', 'mall');
+      else if (id === 'bookstore') ui.openGenericShop('📚 Bayani Bookstore (Mall)', 'School supplies!', ['reviewer', 'scicalc', 'powerbank'], false, 'mall', 'mall');
       else if (id === 'arcade') ui.openModal('🎮 Quantum Mall Arcade', (b) => {
-        b.innerHTML = `<div class="item-row"><div class="item-info"><div class="item-name">🕹️ Play Arcade (₱25)</div><div class="item-desc">+30 Saya · 35% chance to win ₱100 prize!</div></div><button class="px-btn primary" id="ba" ${g.money < 25 ? 'disabled' : ''}>PLAY ₱25</button></div>`;
-        b.querySelector('#ba').addEventListener('click', () => { g.money -= 25; g.mood = clamp(g.mood + 30, 0, 100); if (Math.random() < 0.35) { g.money += 100; ctx.AudioSys.sfxGood(); ui.addToast('🎉 Arcade Jackpot +₱100!', 'gold'); } else ui.addToast('🎮 Fun arcade session! +30 Saya!', ''); ui.closeModal(); saveGame(); });
+        if (g.flags.arcadeWinDay !== g.day) { g.flags.arcadeWinDay = g.day; g.flags.arcadeWins = 0; }
+        const cost = g.creativeMode ? 0 : 30;
+        b.innerHTML = `<div class="item-row"><div class="item-info"><div class="item-name">🕹️ Play Arcade Tokens (₱${cost})</div><div class="item-desc">+28 Saya · 22% chance to win ₱85 ticket jackpot (${g.flags.arcadeWins || 0}/3 daily) · 25 mins</div></div><button class="px-btn primary" id="ba" ${g.money < cost ? 'disabled' : ''}>PLAY ₱${cost}</button></div>`;
+        mountShopVignette(b, 'mall');
+        b.querySelector('#ba').addEventListener('click', () => {
+          g.money -= cost; g.mood = clamp(g.mood + 28, 0, 100);
+          if ((g.flags.arcadeWins || 0) < 3 && Math.random() < 0.22) {
+            g.flags.arcadeWins = (g.flags.arcadeWins || 0) + 1;
+            g.money += 85; ctx.AudioSys.sfxGood(); ui.addToast('🎉 Arcade Ticket Jackpot +₱85! +28 Saya!', 'gold');
+          } else ui.addToast('🎮 Fun Quantum Arcade session! +28 Saya!', '');
+          ui.closeModal(); ui.advanceTime(25); saveGame();
+        });
       });
-      else if (id === 'supermart') ui.openGenericShop('🛒 Maligaya Supermart', 'Groceries & Raw Ingredients!', ['raw_rice', 'raw_pork', 'raw_egg', 'wholesale', 'biogesic', 'payong', 'minifan'], false, 'mall');
+      else if (id === 'supermart') ui.openGenericShop('🛒 Maligaya Supermart', 'Groceries & Raw Ingredients!', ['raw_rice', 'raw_pork', 'raw_egg', 'wholesale', 'biogesic', 'payong', 'minifan'], false, 'mall', 'mall');
       return;
     }
 
@@ -921,6 +1039,57 @@ export function attachModalsAndInteractions(ui) {
       else if (id === 'furniture') ui.openFurnitureShop();
       else if (id === 'flowers') ui.openFlowerShop();
       else if (id === 'baitshop') ui.openBaitShop();
+      else if (id === 'toda') ui.openModal('🛺 MALIGAYA TODA TRICYCLE TERMINAL', (b) => {
+        const trikeCost = g.creativeMode ? 0 : 950;
+        const owned = !!(g.rides && g.rides.tricycle);
+        b.innerHTML = `<p style="margin-top:0;">Kuya Bert: "Biyahe na tayo boss Jun-Jun! Pick up passengers across town &amp; earn real fares + speed tips!" · Trips Completed: <strong style="color:#4ade80;">${g.todaCompleted || 0}</strong> · Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p>
+          <div class="item-list">
+            <div class="item-row" style="border-color:#22c55e;"><div class="item-info"><div class="item-name">🛺 Drive Physical 3D TODA Passenger Shift! (FREE Loaner Trike)</div><div class="item-desc">Drive a real 3D Tricycle, pick up waving NPC at Green Beacon &amp; drop off at Gold Beacon! Earn ₱95–₱185 + Speed Tip · -8 Lakas · +10 Saya · 20 mins</div></div><button class="px-btn green" id="td-go" ${g.todaShift || (!g.creativeMode && g.energy < 8) ? 'disabled' : ''}>${g.todaShift ? 'ON SHIFT' : 'START SHIFT!'}</button></div>
+            <div class="item-row" style="border-color:#facc15;"><div class="item-info"><div class="item-name">🔑 Buy Your Own Pinoy TODA Tricycle (${owned ? 'OWNED ✓' : '₱' + trikeCost})</div><div class="item-desc">Keep a personal 3D TODA Tricycle in your Garage Switcher [R] to cruise anytime!</div></div><button class="px-btn primary" id="td-buy" ${owned || g.money < trikeCost ? 'disabled' : ''}>${owned ? 'OWNED' : 'BUY ₱' + trikeCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🚙 Open Vehicle Garage &amp; Showroom</div><div class="item-desc">Switch between BMX, E-Bike, TODA Tricycle, Vespa &amp; Owner-Type Jeep!</div></div><button class="px-btn blue" id="td-gar">GARAGE</button></div>
+          </div>`;
+        mountShopVignette(b, 'toda');
+        b.querySelector('#td-go').addEventListener('click', () => { ui.closeModal(); ui.startTodaShift(); });
+        b.querySelector('#td-buy').addEventListener('click', () => {
+          g.money -= trikeCost; g.rides.tricycle = true; g.riding = 'tricycle'; g.preferredVehicle = 'tricycle';
+          if (ctx.world) ctx.world.syncRideMesh();
+          ctx.AudioSys.sfxGood(); ui.addToast('🛺 Bought your own 3D Pinoy TODA Tricycle! Press [R] anytime to switch vehicles!', 'gold');
+          saveGame(); ui.closeModal();
+        });
+        b.querySelector('#td-gar').addEventListener('click', () => openVehicleShowroomModal());
+      });
+      else if (id === 'techshop') ui.openGenericShop(
+        '📱 GADGETHUB TECH & LIFESTYLE',
+        'Smart gear & home upgrades that boost work pay, study speed, and cut utility bills!',
+        ['smartwatch', 'headphones', 'drone_cam', 'espresso_maker', 'solar_panels'],
+        false, 'mall', 'techshop'
+      );
+      else if (id === 'boutique') ui.openGenericShop(
+        '💍 ALAHAS & PASALUBONG BOUTIQUE',
+        'Fine Filipino gifts, South Sea Pearls, Pine Perfume & VIP Fiesta Fireworks!',
+        ['pearl_necklace', 'gold_cufflinks', 'pine_perfume', 'vip_fireworks', 'jeep_miniature'],
+        false, 'std', 'boutique'
+      );
+      else if (id === 'gym') ui.openModal('🏋️ BAKAL GYM & PINOY HILOT WELLNESS HUB', (b) => {
+        const memCost = g.creativeMode ? 0 : 450;
+        const wkCost = g.creativeMode ? 0 : 40;
+        const shCost = g.creativeMode ? 0 : 65;
+        const spCost = g.creativeMode ? 0 : 120;
+        const wkDone = !g.creativeMode && g.flags.gymWorkoutDay === g.day;
+        const spDone = !g.creativeMode && g.flags.gymSpaDay === g.day;
+        b.innerHTML = `<p style="margin-top:0;">Coach Rico: "Lakas ng katawan, lakas ng diskarte!" · Membership: <strong style="color:${g.gymMember ? '#4ade80' : '#94a3b8'};">${g.gymMember ? 'ACTIVE (+8% Speed, -15% Hunger Drain)' : 'Walk-In'}</strong> · Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p>
+          <div class="item-list">
+            <div class="item-row" style="border-color:#4ade80;"><div class="item-info"><div class="item-name">💪 Lifetime Bakal Gym Membership (${g.gymMember ? 'ACTIVE ✓' : '₱' + memCost})</div><div class="item-desc">Permanent +8% Walk/Sprint Speed &amp; 15% slower Hunger drain!</div></div><button class="px-btn green" id="gy-mem" ${g.gymMember || g.money < memCost ? 'disabled' : ''}>${g.gymMember ? 'MEMBER' : '₱' + memCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🥊 Pinoy Boxing &amp; Weights Session (₱${wkCost} · 1×/day)</div><div class="item-desc">-16 Lakas · +18 Saya · +30 XP · 45 mins</div></div><button class="px-btn primary" id="gy-wk" ${wkDone || g.money < wkCost || (!g.creativeMode && g.energy < 16) ? 'disabled' : ''}>${wkDone ? 'DONE ✓' : 'TRAIN ₱' + wkCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🥤 Choco-Whey Protein Shake (₱${shCost})</div><div class="item-desc">Instant boost! +32 Gutom · +28 Lakas · +10 Saya</div></div><button class="px-btn blue" id="gy-sh" ${g.money < shCost ? 'disabled' : ''}>BUY ₱${shCost}</button></div>
+            <div class="item-row" style="border-color:#c084fc;"><div class="item-info"><div class="item-name">💆 Traditional Pinoy Hilot &amp; Ventosa Spa (₱${spCost} · 1×/day)</div><div class="item-desc">Full 100% Lakas · Full 100% Saya · 45 mins</div></div><button class="px-btn purple" id="gy-sp" ${spDone || g.money < spCost ? 'disabled' : ''}>${spDone ? 'DONE ✓' : 'SPA ₱' + spCost}</button></div>
+          </div>`;
+        mountShopVignette(b, 'gym');
+        b.querySelector('#gy-mem').addEventListener('click', () => { g.money -= memCost; g.gymMember = true; g.karma += 1; ctx.AudioSys.sfxGood(); ui.addToast('💪 Welcome to Bakal Gym! Permanent +8% Speed & Stamina!', 'gold'); saveGame(); ui.closeModal(); });
+        b.querySelector('#gy-wk').addEventListener('click', () => { g.money -= wkCost; g.flags.gymWorkoutDay = g.day; g.energy = clamp(g.energy - 16, 0, 100); g.mood = clamp(g.mood + 18, 0, 100); gainXP(30); ctx.AudioSys.sfxGood(); ui.addToast('🥊 Solid Bakal Gym session! +18 Saya & +30 XP!', 'gold'); ui.closeModal(); ui.advanceTime(45); saveGame(); });
+        b.querySelector('#gy-sh').addEventListener('click', () => { g.money -= shCost; g.hunger = clamp(g.hunger + 32, 0, 100); g.energy = clamp(g.energy + 28, 0, 100); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🥤 Choco-Whey Protein Shake! +32 Gutom & +28 Lakas!', 'gold'); saveGame(); ui.closeModal(); });
+        b.querySelector('#gy-sp').addEventListener('click', () => { g.money -= spCost; g.flags.gymSpaDay = g.day; g.energy = 100; g.mood = 100; ctx.AudioSys.sfxGood(); ui.addToast('💆 Traditional Hilot Spa! 100% Lakas & 100% Saya restored!', 'gold'); ui.closeModal(); ui.advanceTime(45); saveGame(); });
+      });
       else if (id === 'lrt') {
         unlockAch('lrt_rider'); ctx.AudioSys.sfxLRT();
         const cbdCost = g.creativeMode ? 0 : 25;
@@ -937,16 +1106,19 @@ export function attachModalsAndInteractions(ui) {
       }
       else if (id === 'bilyaran') mg.startBilyaranMinigame();
       else if (id === 'perya') ui.openModal('🎡 BARANGAY PERYA — OPEN-AIR FIESTA CARNIVAL', (b) => {
+        if (g.flags.ringTossDay !== g.day) { g.flags.ringTossDay = g.day; g.flags.ringTossCnt = 0; }
         const rideCost = (amt) => g.creativeMode ? 0 : amt;
-        const fwC = rideCost(25), carC = rideCost(20), vikC = rideCost(30), octC = rideCost(30), rtC = rideCost(15), ccC = rideCost(20);
-        b.innerHTML = `<p style="margin-top:0;">Maligayang Piyesta! Walk around all 4 rides next to the Basketball Court, try your luck at the Pinoy Color Game, or grab Cotton Candy! Cash: <strong style="color:#ffd166;">₱${g.money.toLocaleString()}</strong></p><div class="item-list">
-          <div class="item-row" style="border-color:#e879f9;"><div class="item-info"><div class="item-name">🎲 Classic Pinoy Color Game (6-Color Dice Booth)</div><div class="item-desc">Taya na! Pick Red, Blue, Yellow, Green, Pink or White — win up to 3×!</div></div><button class="px-btn purple" id="py-cg">PLAY 🎲</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">🎡 Ride Giant Ferris Wheel (Tsubibo · ₱${fwC})</div><div class="item-desc">Overlooking Maligaya Crossing &amp; Basketball Court! · +35 Saya (+15 mins)</div></div><button class="px-btn primary" id="py-fw" ${g.money < fwC ? 'disabled' : ''}>RIDE ₱${fwC}</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">🎠 Ride Fiesta Carousel (₱${carC})</div><div class="item-desc">Spin on painted festival ponies under glowing lights! · +26 Saya (+10 mins)</div></div><button class="px-btn blue" id="py-car" ${g.money < carC ? 'disabled' : ''}>RIDE ₱${carC}</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">⛵ Ride Swinging Viking Pirate Ship (₱${vikC})</div><div class="item-desc">Heart-pounding fiesta pendulum swing! · +42 Saya (+15 mins)</div></div><button class="px-btn green" id="py-vik" ${g.money < vikC ? 'disabled' : ''}>RIDE ₱${vikC}</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">🐙 Ride Spinning Fiesta Octopus (₱${octC})</div><div class="item-desc">Whirling, dipping carnival octopus pods! · +40 Saya (+15 mins)</div></div><button class="px-btn blue" id="py-oct" ${g.money < octC ? 'disabled' : ''}>RIDE ₱${octC}</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">🎯 Ring Toss &amp; Drop Ball Prize Booth (₱${rtC})</div><div class="item-desc">Toss 3 rings to win ₱45–₱85 cash prize OR a Giant Perya Plushie (+28 Saya)!</div></div><button class="px-btn primary" id="py-rt" ${g.money < rtC ? 'disabled' : ''}>TOSS ₱${rtC}</button></div>
+        const fwC = rideCost(25), carC = rideCost(20), vikC = rideCost(30), octC = rideCost(30), rtC = rideCost(25), ccC = rideCost(20);
+        const rtMaxed = !g.creativeMode && (g.flags.ringTossCnt || 0) >= 5;
+        b.innerHTML = `<p style="margin-top:0;">Maligayang Piyesta! Walk around all 4 rides next to the Basketball Court, try the Pinoy Color Game, or grab Cotton Candy! Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p><div class="item-list">
+          <div class="item-row" style="border-color:#e879f9;"><div class="item-info"><div class="item-name">🎲 Classic Pinoy Color Game (6-Color Dice Booth)</div><div class="item-desc">Taya na! Pick Red, Blue, Yellow, Green, Pink or White — win up to 4×!</div></div><button class="px-btn purple" id="py-cg">PLAY 🎲</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎡 Ride Giant Ferris Wheel (Tsubibo · ₱${fwC})</div><div class="item-desc">Overlooking Maligaya Crossing &amp; Basketball Court! · +35 Saya · 15 mins</div></div><button class="px-btn primary" id="py-fw" ${g.money < fwC ? 'disabled' : ''}>RIDE ₱${fwC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎠 Ride Fiesta Carousel (₱${carC})</div><div class="item-desc">Spin on painted festival ponies under glowing lights! · +26 Saya · 10 mins</div></div><button class="px-btn blue" id="py-car" ${g.money < carC ? 'disabled' : ''}>RIDE ₱${carC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">⛵ Ride Swinging Viking Pirate Ship (₱${vikC})</div><div class="item-desc">Heart-pounding fiesta pendulum swing! · +42 Saya · 15 mins</div></div><button class="px-btn green" id="py-vik" ${g.money < vikC ? 'disabled' : ''}>RIDE ₱${vikC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🐙 Ride Spinning Fiesta Octopus (₱${octC})</div><div class="item-desc">Whirling, dipping carnival octopus pods! · +40 Saya · 15 mins</div></div><button class="px-btn blue" id="py-oct" ${g.money < octC ? 'disabled' : ''}>RIDE ₱${octC}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">🎯 Ring Toss &amp; Drop Ball Prize Booth (₱${rtC} · ${g.flags.ringTossCnt || 0}/5 today)</div><div class="item-desc">24% chance for ₱45–₱75 cash prize OR Giant Perya Plushie (+28 Saya) · 10 mins</div></div><button class="px-btn primary" id="py-rt" ${rtMaxed || g.money < rtC ? 'disabled' : ''}>${rtMaxed ? 'LIMIT 5/5' : 'TOSS ₱' + rtC}</button></div>
           <div class="item-row"><div class="item-info"><div class="item-name">🍭 Cotton Candy &amp; Butter Popcorn Cart (₱${ccC})</div><div class="item-desc">Sweet pink &amp; blue fiesta fluff! · +24 Gutom, +24 Saya</div></div><button class="px-btn green" id="py-cc" ${g.money < ccC ? 'disabled' : ''}>BUY ₱${ccC}</button></div></div>`;
+        mountShopVignette(b, 'perya');
         const doRide = (cost, saya, mins, popup, toast) => {
           g.money -= cost;
           g.mood = clamp(g.mood + saya, 0, 100);
@@ -965,14 +1137,15 @@ export function attachModalsAndInteractions(ui) {
         b.querySelector('#py-oct').addEventListener('click', () => doRide(octC, 40, 15, '🐙 OCTOPUS RIDE! +40 Saya!', '🐙 Dizzying fun on the Spinning Fiesta Octopus! +40 Saya!'));
         b.querySelector('#py-rt').addEventListener('click', () => {
           g.money -= rtC;
+          g.flags.ringTossCnt = (g.flags.ringTossCnt || 0) + 1;
           const r = Math.random();
-          if (r < 0.42) {
-            const win = 45 + Math.floor(Math.random() * 41);
+          if (r < 0.24) {
+            const win = 45 + Math.floor(Math.random() * 31);
             g.money += win; g.mood = clamp(g.mood + 18, 0, 100);
             ctx.AudioSys.sfxCoin();
             ui.addPopup3D(g.player.x, 2.8, g.player.z, `🎯 JACKPOT +₱${win}!`, '#4ade80');
             ui.addToast(`🎯 Bullseye Ring Toss! Won ₱${win} cash prize +18 Saya!`, 'gold');
-          } else if (r < 0.80) {
+          } else if (r < 0.72) {
             g.mood = clamp(g.mood + 28, 0, 100); g.karma += 1;
             ctx.AudioSys.sfxGood();
             ui.addPopup3D(g.player.x, 2.8, g.player.z, '🧸 GIANT PLUSHIE! +28 Saya!', '#f472b6');
@@ -1214,11 +1387,14 @@ export function attachModalsAndInteractions(ui) {
         const slp = b.querySelector('#cbd-slp'); if (slp) slp.addEventListener('click', () => { ui.closeModal(); ui.sleepToNextDay(false); });
         const rnt = b.querySelector('#cbd-rent'); if (rnt) rnt.addEventListener('click', () => { g.money -= 1800; g.condoOwned = true; ctx.AudioSys.sfxGood(); ui.addToast('🏙️ Rented Makati Studio Condo! You can now sleep in CBD!', 'gold'); saveGame(); ui.closeModal(); });
       });
-      else if (id === 'cbd_kyle') ui.showDialogue('Conyo Kyle', 'Campus Rival', '🕶️', "Bro, you think you can beat me for Dean's List and SK? Let's settle this in a Quiz Duel for ₱350 — or peace offering?", [
-        { label: 'Accept Duel! (Win ₱350)', style: 'primary', action: () => { if (g.study >= 50) { g.money += 350; g.karma += 3; ctx.AudioSys.sfxGood(); ui.addToast('🏆 Beat Conyo Kyle! Won ₱350 & Campus Respect!', 'gold'); saveGame(); } else { ctx.AudioSys.sfxBad(); ui.addToast('😅 Need 50%+ Aral to beat Kyle! Study more first!', 'warn'); } } },
-        { label: '🎁 Give Gift to Kyle', style: 'green', action: () => ui.openGiftModal('kuyaboy', 'Conyo Kyle') },
-        { label: 'Not now, Kyle', style: '' }
-      ]);
+      else if (id === 'cbd_kyle') {
+        const dueledToday = !g.creativeMode && g.flags.kyleDuelDay === g.day;
+        ui.showDialogue('Conyo Kyle', 'Campus Rival · Makati CBD', '🕶️', "Bro, you think a Barangay Iskolar can beat me in Philippine Trivia? Put up ₱100 for a real 3-Question Quiz Duel — winner takes ₱300 (once per day)!", [
+          { label: dueledToday ? '⏳ Already dueled today (Rematch tomorrow!)' : '⚔️ Start 3-Question Quiz Duel! (₱100 Bet → Win ₱300)', style: 'primary', action: () => mg.startKyleQuizDuel() },
+          { label: '🎁 Give Gift to Kyle', style: 'green', action: () => ui.openGiftModal('kuyaboy', 'Conyo Kyle') },
+          { label: 'Not now, Kyle', style: '' }
+        ]);
+      }
     } else if (t === 'baguiospot') {
       handleGrandBaguioSpot(nt.obj.id);
     } else if (t === 'marites') {

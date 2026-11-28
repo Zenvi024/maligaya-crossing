@@ -188,14 +188,21 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     berMonths: false,
     homeReno: { bed: false, aircon: false, pc: false, tv: false, secondFloor: false, thirdFloor: false, garage: false },
     townProj: { solar: false, garden: false, court: false },
-    rides: { bmx: isSandbox, ebike: false, vespa: false, ownerjeep: false },
+    rides: { bmx: isSandbox, ebike: false, vespa: false, tricycle: isSandbox, ownerjeep: false },
     riding: null,
+    preferredVehicle: null,
+    gymMember: false,
+    todaShift: null,
+    todaCompleted: 0,
+    ecoPatrol: null,
     delivery: null,
     deliveryCooldown: 0,
+    bubbleCooldown: 35,
+    storyAct: 1,
     commuting: null,
     gcMessages: [
       { who: '👩🏽 Nanay Rosa', txt: 'Jun-Jun, may malaking Backyard Farm tayo sa likod ng Bahay #14! May hinog nang Kangkong at si Putak ang manok natin!' },
-      { who: '🌲 Victory Liner Baguio', txt: 'Grand Baguio City is now 3× bigger! Visit Burnham Lagoon, Session Road, Cathedral, Wright Park & Mines View mountain lights!' }
+      { who: '🛺 Maligaya TODA', txt: 'Bagong TODA Tricycle Terminal bukas na sa South Blvd! Mag-drive ng 3D Tricycle at magsakay ng pasahero for ₱95–₱180!' }
     ],
     inventory: {
       pandesal: 1, kopiko: 1, raw_rice: 1, raw_egg: 1,
@@ -203,12 +210,14 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     },
     gear: {
       payong: false, reviewer: false, scicalc: false, minifan: false,
-      tsinelas: false, powerbank: false, fishing_rod: isSandbox, bug_net: isSandbox, shovel: isSandbox
+      tsinelas: false, powerbank: false, fishing_rod: isSandbox, bug_net: isSandbox, shovel: isSandbox,
+      smartwatch: false, headphones: false, drone_cam: false, espresso_maker: false, solar_panels: false
     },
     ownedOutfits: { polo: true },
     outfit: 'polo',
     camMode: 0,
     camAngle: 0,
+    camPitch: 0.34,
     flags: {
       dayIntroShown: 0,
       stipendClaimed: false,
@@ -358,7 +367,7 @@ export function priceWithMods(base, cat = 'std') {
 
 export function workPayBonus(base, isTech = false, isCivic = false) {
   const g = ctx.game;
-  let m = 1 + g.skills.diskarte * 0.15;
+  let m = 1 + g.skills.diskarte * 0.15 + (g.gear && g.gear.smartwatch ? 0.15 : 0);
   if (isTech && g.career === 'tech') m += 0.4;
   if (isCivic && g.career === 'councilor') m += 0.4;
   if (g.outfit === 'barong' && isCivic) base += 30;
@@ -370,6 +379,7 @@ export function studyGainBonus(base) {
   let gain = base * (1 + g.skills.talino * 0.15 + (g.career === 'law' ? 0.35 : 0));
   if (g.gear.reviewer) gain *= 1.3;
   if (g.gear.scicalc) gain *= 1.2;
+  if (g.gear.headphones) gain *= 1.2;
   return Math.round(gain);
 }
 
@@ -479,6 +489,10 @@ export function serializeState() {
     townProj: { ...g.townProj },
     rides: { ...g.rides },
     riding: g.riding,
+    preferredVehicle: g.preferredVehicle || null,
+    gymMember: !!g.gymMember,
+    todaCompleted: g.todaCompleted || 0,
+    storyAct: g.storyAct || 1,
     deliveryCooldown: Math.max(0, Math.round(g.deliveryCooldown || 0)),
     gcMessages: (g.gcMessages || []).slice(0, 30),
     inventory: { ...g.inventory },
@@ -487,6 +501,7 @@ export function serializeState() {
     outfit: g.outfit,
     camMode: g.camMode || 0,
     camAngle: g.camAngle || 0,
+    camPitch: typeof g.camPitch === 'number' ? g.camPitch : 0.34,
     flags: { ...g.flags, chatDay: { ...(g.flags.chatDay || {}) } },
     px: g.player.x,
     pz: g.player.z,
@@ -594,6 +609,10 @@ export function applyLoadedState(d) {
     townProj: { ...g.townProj, ...(d.townProj || {}) },
     rides: { ...g.rides, ...(d.rides || {}) },
     riding: d.riding || null,
+    preferredVehicle: d.preferredVehicle || null,
+    gymMember: !!d.gymMember,
+    todaCompleted: d.todaCompleted || 0,
+    storyAct: d.storyAct || 1,
     deliveryCooldown: d.deliveryCooldown || 0,
     gcMessages: Array.isArray(d.gcMessages) ? d.gcMessages : g.gcMessages,
     inventory: { ...(d.inventory || {}) },
@@ -602,6 +621,7 @@ export function applyLoadedState(d) {
     outfit: d.outfit || 'polo',
     camMode: typeof d.camMode === 'number' ? d.camMode : 0,
     camAngle: typeof d.camAngle === 'number' ? d.camAngle : 0,
+    camPitch: typeof d.camPitch === 'number' ? clamp(d.camPitch, -0.35, 1.15) : 0.34,
     flags: { ...g.flags, ...(d.flags || {}), chatDay: { ...((d.flags && d.flags.chatDay) || {}) } }
   });
 

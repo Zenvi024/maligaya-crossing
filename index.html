@@ -171,6 +171,20 @@
 
   <div id="msg-popups"></div>
   <div id="toast-box"></div>
+  <div id="npc-bubble-dock" aria-live="polite">
+    <div class="npc-circle-wrap">
+      <canvas id="npc-bubble-cv" width="120" height="120"></canvas>
+      <span class="npc-sparkle">✨</span>
+    </div>
+    <div class="npc-speech-card">
+      <div class="npc-sp-head">
+        <span class="npc-sp-name" id="npc-sp-name">Nanay Rosa Reyes</span>
+        <span class="npc-sp-role" id="npc-sp-role">Act I · Story</span>
+      </div>
+      <div class="npc-sp-text" id="npc-sp-text"></div>
+      <div class="npc-sp-actions" id="npc-sp-actions"></div>
+    </div>
+  </div>
   <div id="interact-hint">Press [F] or Tap to Interact</div>
 
   <!-- GTA-STYLE 10-SLOT RADIAL QUICK-WHEEL (TAB / ⚡) -->
@@ -228,14 +242,44 @@
     <div class="dlg-choices" id="dlg-choices"></div>
   </div>
 
-  <!-- GENERIC MODAL -->
+  <!-- GENERIC MODAL + LIVE STAT EFFECT PREVIEW SIDE PANEL -->
   <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-box" id="modal-box">
-      <div class="modal-title">
-        <span id="modal-title-text">Modal</span>
-        <button class="px-btn" id="modal-close-btn">✕ CLOSE</button>
+    <div class="modal-shell" id="modal-shell">
+      <div class="modal-box" id="modal-box">
+        <div class="modal-title">
+          <span id="modal-title-text">Modal</span>
+          <button class="px-btn" id="modal-close-btn">✕ CLOSE</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
       </div>
-      <div class="modal-body" id="modal-body"></div>
+      <aside class="modal-preview-panel" id="modal-preview-panel" aria-live="polite">
+        <div class="mp-head">📊 EFFECT PREVIEW</div>
+        <div class="mp-item-title" id="mp-item-title">Hover or tap any option to preview stat changes!</div>
+        <div class="mp-cash-box">
+          <span class="mp-lbl">💵 Cash</span>
+          <span class="mp-cash-val" id="mp-cash-val">₱150</span>
+          <span class="mp-delta" id="mp-cash-delta"></span>
+        </div>
+        <div class="mp-bars" id="mp-bars">
+          <div class="mp-bar-row" data-stat="hunger">
+            <div class="mp-bar-top"><span>🍚 Gutom</span><span class="mp-bar-num" id="mp-v-hunger">90</span></div>
+            <div class="mp-track"><div class="mp-fill-base" id="mp-b-hunger" style="background:#ff922b;"></div><div class="mp-fill-delta" id="mp-d-hunger"></div></div>
+          </div>
+          <div class="mp-bar-row" data-stat="energy">
+            <div class="mp-bar-top"><span>⚡ Lakas</span><span class="mp-bar-num" id="mp-v-energy">95</span></div>
+            <div class="mp-track"><div class="mp-fill-base" id="mp-b-energy" style="background:#38d9a9;"></div><div class="mp-fill-delta" id="mp-d-energy"></div></div>
+          </div>
+          <div class="mp-bar-row" data-stat="mood">
+            <div class="mp-bar-top"><span>😊 Saya</span><span class="mp-bar-num" id="mp-v-mood">80</span></div>
+            <div class="mp-track"><div class="mp-fill-base" id="mp-b-mood" style="background:#f06595;"></div><div class="mp-fill-delta" id="mp-d-mood"></div></div>
+          </div>
+          <div class="mp-bar-row" data-stat="study">
+            <div class="mp-bar-top"><span>📚 Aral</span><span class="mp-bar-num" id="mp-v-study">15%</span></div>
+            <div class="mp-track"><div class="mp-fill-base" id="mp-b-study" style="background:#4dabf7;"></div><div class="mp-fill-delta" id="mp-d-study"></div></div>
+          </div>
+        </div>
+        <div class="mp-extras" id="mp-extras"></div>
+      </aside>
     </div>
   </div>
 

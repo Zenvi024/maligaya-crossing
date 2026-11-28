@@ -235,7 +235,21 @@ export const ITEMS = {
   powerbank:       { id: 'powerbank',       name: 'Anker-Style Powerbank',      price: 160, type: 'gear', icon: '🔋', desc: '+₱45 extra bonus sa Comshop Encoding!' },
   fishing_rod:     { id: 'fishing_rod',     name: 'Bamboo Pamingwit (Fishing Rod)', price: 110, type: 'gear', icon: '🎣', desc: 'Unlocks Fishing Mini-Game along Maligaya Creek bridges & banks!' },
   bug_net:         { id: 'bug_net',         name: 'Lambat Bug Catching Net',    price: 85,  type: 'gear', icon: '🥅', desc: 'Catch Paruparo, Tutubi, Alitaptap & Salagubang for the Museum!' },
-  shovel:          { id: 'shovel',          name: 'Barangay Shovel (Pala)',     price: 140, type: 'gear', icon: '⛏️', desc: 'Dig daily glowing Star Cracks across Town, Farm & Baguio for Fossils & Artifacts!' }
+  shovel:          { id: 'shovel',          name: 'Barangay Shovel (Pala)',     price: 140, type: 'gear', icon: '⛏️', desc: 'Dig daily glowing Star Cracks across Town, Farm & Baguio for Fossils & Artifacts!' },
+  // GadjetHub Tech & Lifestyle Upgrades
+  smartwatch:      { id: 'smartwatch',      name: 'Maligaya Pro Smartwatch',    price: 680, type: 'gear', icon: '⌚', desc: 'Permanent +15% pay bonus on TODA, Express Courier & all part-time gigs!' },
+  headphones:      { id: 'headphones',      name: 'Studio ANC Headphones',      price: 540, type: 'gear', icon: '🎧', desc: 'Block kanto noise! Permanent +20% Aral study speed & +8 morning Saya!' },
+  drone_cam:       { id: 'drone_cam',       name: 'Cordillera 4K Sky Drone',    price: 1250,type: 'gear', icon: '🛸', desc: 'Unlocks ultra-wide high-altitude cinematic zoom in Photo Mode (O)!' },
+  espresso_maker:  { id: 'espresso_maker',  name: 'Barako Espresso Machine',    price: 890, type: 'gear', icon: '☕', desc: 'Installed in Bahay #14! Brew FREE daily +35 Lakas Barako shot!' },
+  solar_panels:    { id: 'solar_panels',    name: 'Bahay Solar Roof Panels',    price: 1650,type: 'gear', icon: '☀️', desc: 'Cuts monthly Meralco bills in HALF & grants +3 Karma!' },
+  // Alahas & Pasalubong Boutique Luxury Gifts & Collectibles
+  pearl_necklace:  { id: 'pearl_necklace',  name: 'South Sea Pearl Necklace',   price: 650, type: 'gift', icon: '📿', desc: 'Heirloom gift! +4 Hearts to Nanay Rosa, Ate Bea or any neighbor +5 Karma!' },
+  gold_cufflinks:  { id: 'gold_cufflinks',  name: 'Barong Gold Cufflinks',      price: 420, type: 'gift', icon: '✨', desc: 'Luxury formal gift! +3 Hearts & +4 Karma!' },
+  pine_perfume:    { id: 'pine_perfume',    name: 'Baguio Pine Mist Perfume',   price: 290, type: 'gift', icon: '🧴', desc: 'Crisp mountain fragrance gift! +3 Hearts & +3 Karma!' },
+  vip_fireworks:   { id: 'vip_fireworks',   name: 'VIP Fiesta Kwitis Pack',     price: 180, type: 'special', hunger: 0, energy: 10, mood: 45, icon: '🎆', desc: 'Launch a private 3D Fireworks Show anywhere! +45 Saya!' },
+  jeep_miniature:  { id: 'jeep_miniature',  name: 'Hand-Painted Sarao Model',   price: 380, type: 'gift', icon: '🚌', desc: 'Collector miniature jeepney! Gift for +3 Hearts or keep as trophy!' },
+  // Bakal Gym & Wellness Items
+  protein_shake:   { id: 'protein_shake',   name: 'Choco-Peanut Protein Shake', price: 65,  type: 'food', hunger: 32, energy: 42, mood: 16, icon: '🥤', desc: '+32 Gutom, +42 Lakas, +16 Saya!' }
 };
 
 // Dynamically register seeds, harvested crops, orchard fruits, fish, bugs & heritage artifacts in ITEMS!
@@ -326,13 +340,15 @@ export const LOCATIONS = [
   { id: 'flowers',    name: 'Sampaguita & Bulaklak Shop', x: -33.5,z: 16.2,w: 6.0,  h: 4.2,  d: 4.6,  face: 'south', style: 'stall',  mapColor: '#f472b6', wall: '#fce7f3', roof: '#db2777', sign: 'SAMPAGUITA · BULAKLAK',    action: '💐 Buy Sampaguita Leis & Gift Bouquets!' },
   { id: 'halohalo',   name: "Aling Celia's Halo-Halo",    x: -18,  z: 16,  w: 6.2,  h: 4.2,  d: 5.0,  face: 'south', style: 'stall',  mapColor: '#c084fc', wall: '#f3e8ff', roof: '#9333ea', sign: 'HALO-HALO SPECIAL',        action: '🍧 Halo-Halo Assembly Rush & Cooling Dessert!' },
   { id: 'mybiz',      name: "Jun-Jun's Business HQ",      x: 19.2, z: 10,  w: 7.5,  h: 4.6,  d: 6.0,  face: 'north', style: 'biz',    mapColor: '#ffd166', wall: '#fef08a', roof: '#0ea5e9', sign: 'FOR RENT · YOUR BIZ',      action: '🧋 Manage Franchise Empire, Branches & Staff!' },
-  { id: 'junkshop',   name: "Mang Tony Motors & Junk",    x: 31,   z: 10,  w: 9.5,  h: 5.4,  d: 7.5,  face: 'north', style: 'flat',   mapColor: '#94a3b8', wall: '#6c757d', roof: '#343a40', sign: 'MOTORS · JEEP · BIKES',    action: '🚙 Buy BMX, E-Bike, Vespa, Owner-Type Jeep & Paint!' },
+  { id: 'junkshop',   name: "Mang Tony Motors & Junk",    x: 31,   z: 10,  w: 9.5,  h: 5.4,  d: 7.5,  face: 'north', style: 'flat',   mapColor: '#94a3b8', wall: '#6c757d', roof: '#343a40', sign: 'MOTORS · JEEP · BIKES',    action: '🚙 Vehicle Garage, Buy Rides & Custom Paint!' },
+  { id: 'toda',       name: 'Maligaya TODA Terminal',     x: 31,   z: 17.2,w: 8.6,  h: 4.5,  d: 4.6,  face: 'south', style: 'toda',   mapColor: '#22c55e', wall: '#dcfce7', roof: '#15803d', sign: 'MALIGAYA TODA · SAKAY NA!',action: '🛺 Drive Real 3D TODA Tricycle & Pick Up Passengers!' },
   { id: 'clinic',     name: 'Barangay Health Center',     x: 45.5, z: 10,  w: 10.5, h: 6.0,  d: 7.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#f8f9fa', roof: '#20c997', sign: 'HEALTH CENTER · BOTIKA',   action: 'Health Check / Vitamins / Volunteer' },
+  { id: 'techshop',   name: 'GadjetHub Tech & Lifestyle', x: 45.5, z: 17.2,w: 9.0,  h: 5.2,  d: 4.8,  face: 'south', style: 'flat',   mapColor: '#38bdf8', wall: '#0f172a', roof: '#0284c7', sign: 'GADJETHUB · TECH & DRONES',action: '📱 Buy Smartwatch, Headphones, Drone, Espresso & Solar!' },
   { id: 'mall',       name: 'MALIGAYA SUPERMALL',         x: 67,   z: 11,  w: 20,   h: 10.2, d: 13,   face: 'north', style: 'mall',   mapColor: '#38bdf8', wall: '#dbeafe', roof: '#1e3a8a', sign: 'MALIGAYA SUPERMALL',       action: '🚪 Pumasok sa Loob ng 3D Supermall!' },
 
   // SOUTH DISTRICT, BASKETBALL COURT, OPEN-AIR PERYA FAIRGROUND & CREEKSIDE PROMENADE (Z = 38..44.5)
   { id: 'perya',      name: 'Barangay Perya Carnival',    x: -77.5,z: 39.2,w: 19,   h: 6.5,  d: 16.5, face: 'north', style: 'perya',  mapColor: '#e879f9', wall: '#7e22ce', roof: '#facc15', sign: 'PERYA · RIDES & GAMES',    action: '🎡 Open-Air Perya: Ferris Wheel, Carousel, Viking, Octopus & Color Game!' },
-  { id: 'bilyaran',   name: 'Kanto Bilyaran (3D Pool)',   x: -38,  z: 40,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#10b981', wall: '#065f46', roof: '#047857', sign: 'KANTO BILYARAN · POOL',    action: '🎱 Play 3-Ball Pool Match (Win ₱120–₱300!)' },
+  { id: 'bilyaran',   name: 'Kanto Bilyaran (3D Pool)',   x: -38,  z: 40,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#10b981', wall: '#065f46', roof: '#047857', sign: 'KANTO BILYARAN · POOL',    action: '🎱 Play 3-Ball Pool Match (Win ₱150–₱270!)' },
   { id: 'church',     name: 'Simbahan ng San Isidro',     x: -20,  z: 41,  w: 20,   h: 11.4, d: 13.5, face: 'north', style: 'church', mapColor: '#38d9a9', wall: '#e8d6b8', roof: '#9a3412', sign: 'SIMBAHAN SAN ISIDRO',      action: '🚪 Pumasok sa Simbahan (Altar, Kandila & Simbang Gabi!)' },
   { id: 'buko',       name: "Kuya Elmer's Buko Express",  x: 10.5, z: 44.2,w: 6.0,  h: 4.2,  d: 4.6,  face: 'south', style: 'stall',  mapColor: '#84cc16', wall: '#ecfccb', roof: '#4d7c0f', sign: 'BUKO JUICE · FRUITS',      action: '🥥 Fresh Buko Juice, Mango Shake & Sell Orchard Fruit!' },
   { id: 'sanglaan',   name: 'Maligaya Sanglaan & Bank',   x: 22,   z: 39,  w: 11,   h: 6.2,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#c084fc', wall: '#fbbf24', roof: '#1e3a8a', sign: 'SANGLAAN · MICRO-LOAN',    action: 'Safe Savings / Emergency ₱300 Loan' },
@@ -340,11 +356,13 @@ export const LOCATIONS = [
   { id: 'pamantasan', name: 'Pamantasan ng Bayan',        x: 52,   z: 40,  w: 20,   h: 10.0, d: 11,   face: 'north', style: 'civic',  mapColor: '#4dabf7', wall: '#e9d8a6', roof: '#7f1d1d', sign: 'PAMANTASAN NG BAYAN',      action: '🚪 Pumasok sa 3D Classroom & Library!' },
   { id: 'carwash',    name: "Mang Ramon Car Wash",        x: 78,   z: 38,  w: 11,   h: 5.6,  d: 8.5,  face: 'north', style: 'flat',   mapColor: '#38bdf8', wall: '#0369a1', roof: '#facc15', sign: 'CAR WASH · VULCANIZING',   action: '🚿 Jeepney Car Wash Rush & Bike Speed Tune-Up!' },
 
-  // DEEP SOUTH AGRI-MARKET, CRAFTS & NATURE MUSEUM STRIP (Z = +75)
+  // DEEP SOUTH AGRI-MARKET, WELLNESS, BOUTIQUE & NATURE MUSEUM STRIP (Z = +75)
   { id: 'agrivet',    name: "Mang Ernesto's Agrivet",     x: -76,  z: 75,  w: 11.5, h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#84cc16', wall: '#fef08a', roof: '#15803d', sign: 'AGRIVET · POULTRY & FEEDS',action: '🐔 Buy Sisiw, Piglets, Ducks, Goats, Carabao & Feed!' },
   { id: 'nursery',    name: "Aling Rosa's Binhi Nursery", x: -58,  z: 75,  w: 11.5, h: 5.4,  d: 8.0,  face: 'north', style: 'market', mapColor: '#22c55e', wall: '#dcfce7', roof: '#166534', sign: 'BINHI · SEEDS & NURSERY',  action: '🌱 Buy Bahay Kubo & Mythic Seeds, Fertilizer & Net!' },
   { id: 'petshop',    name: 'Maligaya Pet Shop & Vet',    x: -42,  z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#34d399', wall: '#fef3c7', roof: '#059669', sign: 'MALIGAYA PET SHOP',        action: '🐾 Adopt Muning, Super-Sniffer & Cute 3D Pet Hats!' },
   { id: 'hardware',   name: "Kuya Danny's Hardware",      x: -22,  z: 75,  w: 11.5, h: 6.0,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#f97316', wall: '#fed7aa', roof: '#9a3412', sign: 'HARDWARE · FARM UPGRADES', action: '🔨 Farm Buildings, Shovel (Pala) & Hire Kuya Enteng!' },
+  { id: 'gym',        name: 'Bakal Gym & Wellness Hub',   x: -11,  z: 75,  w: 9.2,  h: 5.6,  d: 7.6,  face: 'north', style: 'flat',   mapColor: '#ef4444', wall: '#1f2937', roof: '#dc2626', sign: 'BAKAL GYM · HILOT SPA',    action: '🏋️ Workout Stamina Boost, Protein Shakes & Hilot Spa!' },
+  { id: 'boutique',   name: 'Alahas & Pasalubong Shop',   x: 11,   z: 75,  w: 9.2,  h: 5.6,  d: 7.6,  face: 'north', style: 'gable',  mapColor: '#f472b6', wall: '#fdf2f8', roof: '#be185d', sign: 'ALAHAS · LUXURY GIFTS',    action: '💍 Buy Pearl Necklaces, Gold Cufflinks, Perfume & Kwitis!' },
   { id: 'kakanin',    name: "Lola Caring's Kakanin Café", x: 22,   z: 75,  w: 11.0, h: 5.6,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#a855f7', wall: '#f3e8ff', roof: '#6b21a8', sign: 'KAKANIN · KAPEHAN',        action: '🟣 Bibingka, Puto Bumbong, Barako & Sell Farm Ube!' },
   { id: 'labada',     name: 'Tubig & Labada Express',     x: 42,   z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#0ea5e9', wall: '#e0f2fe', roof: '#0284c7', sign: 'TUBIG & LABADA EXPRESS',   action: '💧 Fresh Laundry Buff & 5-Gallon Water Hustle!' },
   { id: 'furniture',  name: 'Muebles ni Mang Cesar',      x: 58,   z: 75,  w: 11.5, h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#d97706', wall: '#ffedd5', roof: '#78350f', sign: 'MUEBLES · HOME & YARD',    action: '🪑 Buy 3D Outdoor Yard & Indoor Bahay Furniture!' },
@@ -471,3 +489,132 @@ export const KARINDERYA_DISHES = [
   { id: 'sisig',    label: '🍳 Sizzling Sisig', key: '3' },
   { id: 'lugaw',    label: '🥣 Special Lugaw', key: '4' }
 ];
+
+// Physical 3D TODA Tricycle Passenger Pickup & Drop-Off Stops across Barangay Maligaya!
+export const TODA_STOPS = [
+  { id: 'bahay',     name: 'Bahay Reyes / North Strip', x: -62,  z: -16, fare: 105 },
+  { id: 'sarisari',  name: "Aling Nena's Sari-Sari",    x: -31,  z: -16, fare: 95 },
+  { id: 'lrt',       name: 'LRT-2 Maligaya Station',    x: 0,    z: -17, fare: 110 },
+  { id: 'karinderya',name: 'Aling Bebang Karinderya',   x: 18,   z: -16, fare: 100 },
+  { id: 'ukay',      name: "Aling Lorna's Ukay-Ukay",   x: 66,   z: -16, fare: 115 },
+  { id: 'palengke',  name: 'Palengke & Night Market',   x: -64,  z: 2.5, fare: 115 },
+  { id: 'mall',      name: 'Maligaya Supermall',        x: 67,   z: 1.5, fare: 125 },
+  { id: 'perya',     name: 'Grand Open-Air Perya',      x: -77,  z: 29.5,fare: 135 },
+  { id: 'church',    name: 'Simbahan ng San Isidro',    x: -20,  z: 30.5,fare: 105 },
+  { id: 'pamantasan',name: 'Pamantasan ng Bayan',       x: 52,   z: 30.5,fare: 110 },
+  { id: 'kakanin',   name: "Lola Caring's Kakanin",     x: 22,   z: 67,  fare: 140 },
+  { id: 'museum',    name: 'Maligaya Nature Museum',    x: 76.5, z: 67,  fare: 155 },
+  { id: 'agrivet',   name: "Mang Ernesto's Agrivet",    x: -76,  z: 67,  fare: 150 }
+];
+
+// 6-Act Overarching Multi-Month Main Storyline ("Ang Pangarap ni Jun-Jun")
+export const STORY_ACTS = [
+  {
+    id: 'act1', num: 1, title: 'Act I: Unang Hakbang & Nanay’s Care',
+    period: 'Month 1 · Days 1–4', reward: 300, xp: 40, karma: 3,
+    introNpc: 'nanay',
+    introLines: [
+      'Jun-Jun, anak! Gising na! Kailangan natin magbayad ng ₱1,500 para sa kuryente at tuition mo sa Pamantasan.',
+      'Mag-part-time ka muna sa Karinderya, Ihaw-Ihaw, Comshop, o mag-drive sa Maligaya TODA Terminal! Huwag kalimutan kumain at mag-aral ha!',
+      'At tingnan mo rin ang likod-bahay farm natin — may hinog na Kangkong at itlog na pwedeng ibenta sa Palengke!'
+    ],
+    completeLines: [
+      'Ang sipag mo talaga, Jun-Jun! Naka-unang sahod ka na at inaalagaan mo pa ako. Ngayon, tapusin natin ang tuition at paghandaan ang Finals!'
+    ]
+  },
+  {
+    id: 'act2', num: 2, title: 'Act II: Iskolar ng Bayan (Finals & Career)',
+    period: 'Month 1 · Days 4–7', reward: 650, xp: 70, karma: 4,
+    introNpc: 'nanay',
+    introLines: [
+      'Malapit na ang Finals sa Pamantasan, anak! Bayaran na natin nang buo ang ₱1,500 bills at itaas ang Aral mo sa 100%!',
+      'Pagkatapos ng Finals at mapili mo ang Career mo, simula pa lang ng totoong pangarap natin sa Maligaya Crossing!'
+    ],
+    completeLines: [
+      'PROUD NA PROUD SI NANAY SA’YO, JUN-JUN! Bayad na ang bills at Iskolar Graduate ka na! Pero nagsisimula pa lang ang bagong kabanata mo sa Barangay!'
+    ]
+  },
+  {
+    id: 'act3', num: 3, title: 'Act III: Barangay Hustler & Negosyante',
+    period: 'Month 1–2 · Days 8–18', reward: 1000, xp: 100, karma: 5,
+    introNpc: 'kuyabert',
+    introLines: [
+      'Congrats graduate, Jun-Jun! Ngayon naman, oras na para maging big-time Negosyante sa Maligaya Crossing!',
+      'Mag-TODA Tricycle o Express Courier ng 3 biyahe, palaguin ang Plaza Business mo sa Lv 2+, at mag-donate ng 4+ specimens sa Nature Museum!'
+    ],
+    completeLines: [
+      'Grabe ang diskarte mo, boss Jun-Jun! Sikat na ang negosyo mo sa buong barangay — handa ka na sa Makati CBD at Baguio!'
+    ]
+  },
+  {
+    id: 'act4', num: 4, title: 'Act IV: Metro Manila & Grand Baguio Rising',
+    period: 'Month 2 · Days 19–35', reward: 1600, xp: 130, karma: 6,
+    introNpc: 'bea',
+    introLines: [
+      'Jun-Jun! Si Conyo Kyle naghahamon sa Makati CBD — sabi niya hindi mo raw siya kaya sa Quiz Duel!',
+      'Sumakay tayo ng LRT-2 papuntang CBD, talunin si Kyle, magbukas ng Franchise Branch, at mag-Victory Liner road trip sa Grand 3× Baguio City!'
+    ],
+    completeLines: [
+      'Ang galing mo Jun-Jun! Natalo mo si Conyo Kyle, may multi-city franchise ka na, at nakarating pa tayo sa kumikislap na bundok ng Baguio!'
+    ]
+  },
+  {
+    id: 'act5', num: 5, title: 'Act V: Halalan sa Barangay & Ancestral Home',
+    period: 'Month 2–3 · Days 36–55', reward: 2600, xp: 170, karma: 8,
+    introNpc: 'kapitan',
+    introLines: [
+      'Jun-Jun! Magreretiro na ako bilang Kapitan — gusto ng taumbayan na ikaw ang lumaban kontra sa partido ni Conyo Kyle!',
+      'Mag-ipon ng 35+ Karma, manalo sa Barangay Captain Election sa Barangay Hall, at i-upgrade ang Bahay ni Nanay sa 2nd/3rd Floor Mansion!'
+    ],
+    completeLines: [
+      'MABUHAY SI KAPITAN JUN-JUN REYES! At ang ganda na ng Ancestral Mansion ninyo ni Nanay Rosa!'
+    ]
+  },
+  {
+    id: 'act6', num: 6, title: 'Act VI: Golden Legacy of Maligaya Crossing',
+    period: 'Month 3+ · Days 56–90+', reward: 5000, xp: 250, karma: 12,
+    introNpc: 'nanay',
+    introLines: [
+      'Anak, Kapitan ka na ng buong Maligaya Crossing! Tuparin na natin ang pinakamalaking pangarap para sa bayan!',
+      'Magpatayo ng 3+ Master Plan Mega-Projects, bumili ng Vespa o Owner-Type Jeep, mag-donate ng 10+ relics sa Museum, at magpa-Grand Handaan!'
+    ],
+    completeLines: [
+      '🏆 ALAMAT NG MALIGAYA CROSSING! Mula sa simpleng iskolar hanggang pinakamamahal na Kapitan at Negosyante ng Pilipinas!'
+    ]
+  }
+];
+
+// Cute Animated Circular NPC Neighbor Side-Quest Bubbles (Timed with polite 80-115s cooldown!)
+export const RANDOM_BUBBLE_QUESTS = [
+  {
+    id: 'bq_toda', npc: 'kuyabert', name: 'Kuya Bert (TODA)', role: 'TODA Dispatcher',
+    text: 'Jun-Jun! May nagmamadaling VIP pasahero sa TODA! Tara drive ng Tricycle — +₱150+ agad!',
+    btn: '🛺 DRIVE TODA!', kind: 'toda'
+  },
+  {
+    id: 'bq_courier', npc: 'alingnena', name: 'Aling Nena', role: 'Sari-Sari Store',
+    text: 'Paki-deliver naman itong mainit na order sa kapitbahay, anak! May +₱140+ delivery fee at tip!',
+    btn: '📦 ACCEPT DELIVERY!', kind: 'courier'
+  },
+  {
+    id: 'bq_quiz', npc: 'bea', name: 'Ate Bea', role: 'Dean’s Lister',
+    text: 'Uy Jun-Jun! Quick 1-question pop quiz review habang naglalakad? +10% Aral & ₱75 merienda treat!',
+    btn: '📚 QUICK QUIZ!', kind: 'popquiz'
+  },
+  {
+    id: 'bq_eco', npc: 'kapitan', name: 'Kapitan Tiago', role: 'Barangay Hall',
+    text: 'May Bayanihan Eco-Patrol cleanup tayo sa kalye! Pulutin ang 6 kalakal spots para sa ₱160 + 3 Karma!',
+    btn: '♻️ ECO-PATROL!', kind: 'ecopatrol'
+  },
+  {
+    id: 'bq_kakanin', npc: 'marites', name: 'Aling Marites', role: 'Chismis & Tips',
+    text: 'Psst Jun-Jun! Mainit pa ang chismis — alam mo bang may Golden Bullseye bonus na sa Kanto Bilyaran at 4 na rides sa bagong Open-Air Perya?',
+    btn: '📍 PIN PERYA!', kind: 'tip_perya'
+  },
+  {
+    id: 'bq_ihaw', npc: 'kuyaboy', name: 'Kuya Boy', role: 'Ihaw-Ihaw Master',
+    text: 'Pareng Jun-Jun! Dami ng customer sa ihawan ngayon — tulungan mo akong mag-flip ng isaw for extra cash!',
+    btn: '🔥 GRILL SHIFT!', kind: 'ihaw'
+  }
+];
+

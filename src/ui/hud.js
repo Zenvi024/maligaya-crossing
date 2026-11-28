@@ -7,12 +7,14 @@ import {
   DAYS, CAREERS, OUTFITS, LOCATIONS, MALL_STALLS, BAHAY_SPOTS,
   CAMPUS_SPOTS, CHURCH_SPOTS, CBD_SPOTS, BAGUIO_SPOTS, FARM_SPOTS, MUSEUM_SPOTS,
   CROPS, FRUIT_TREES, YARD_DECOR_ITEMS, QUALITY_PRESETS,
-  MASTER_PLAN_PROJECTS, HOME_DECOR_ITEMS, getActiveFestival
+  MASTER_PLAN_PROJECTS, HOME_DECOR_ITEMS, getActiveFestival,
+  TODA_STOPS, STORY_ACTS, RANDOM_BUBBLE_QUESTS, QUIZ_BANK
 } from '../data.js';
 import {
-  ctx, defaultState, formatTime, saveGame, saveGfxPrefs, resetPlayerAccessories, recordAlmanac
+  ctx, defaultState, formatTime, saveGame, saveGfxPrefs, resetPlayerAccessories, recordAlmanac,
+  countMuseumDonations, gainXP, clamp
 } from '../state.js';
-import { bumpModalSession, cleanupModalResources } from './vignettes.js';
+import { bumpModalSession, cleanupModalResources, startNpcPortraitLoop } from './vignettes.js';
 
 const FEST_OVERRIDES = {
   pasko:      { id: 'pasko',      name: '🎄 Pasko & Media Noche Fireworks!', icon: '🎄' },
@@ -121,6 +123,170 @@ export function createHudSystem(clearAllKeys) {
     if (!ctx.activeModal && !ctx.radialOpen) ctx.game.paused = false;
   };
 
+  // Parse stat/cash/time/karma effects from any modal option row (supports data-fx JSON or automatic text parsing!)
+  function parseRowEffects(row) {
+    const fx = { hunger: 0, energy: 0, mood: 0, study: 0, cash: 0, karma: 0, hearts: 0, xp: 0, time: '', fullHunger: false, fullEnergy: false, fullMood: false };
+    if (row.dataset.fx) {
+      try { Object.assign(fx, JSON.parse(row.dataset.fx)); } catch (_) {}
+    }
+    const nameEl = row.querySelector('.item-name');
+    const descEl = row.querySelector('.item-desc');
+    const btnEl = row.querySelector('button');
+    const txt = `${nameEl ? nameEl.textContent : ''} ${descEl ? descEl.textContent : ''}`;
+    const btnTxt = btnEl ? btnEl.textContent.trim() : '';
+
+    const numMatch = (re) => { const m = txt.match(re); return m ? parseInt(m[1], 10) : 0; };
+    if (!fx.hunger) fx.hunger = numMatch(/([+-]\d+)\s*Gutom/i);
+    if (!fx.energy) fx.energy = numMatch(/([+-]\d+)\s*Lakas/i);
+    if (!fx.mood)   fx.mood   = numMatch(/([+-]\d+)\s*Saya/i);
+    if (!fx.study)  fx.study  = numMatch(/([+-]\d+)%?\s*Aral/i);
+    if (!fx.karma)  fx.karma  = numMatch(/([+-]\d+)\s*Karma/i);
+    if (!fx.xp)     fx.xp     = numMatch(/([+-]\d+)\s*XP/i);
+    if (!fx.hearts) fx.hearts = numMatch(/\+(\d+)\s*(?:[A-Za-z ]*\s)?Heart/i);
+
+    if (/100%\s*(?:Gutom|Full)/i.test(txt)) { fx.fullHunger = true; fx.hunger = Math.max(fx.hunger, 100 - Math.round(ctx.game.hunger)); }
+    if (/100%\s*Lakas/i.test(txt)) { fx.fullEnergy = true; fx.energy = Math.max(fx.energy, 100 - Math.round(ctx.game.energy)); }
+    if (/100%\s*(?:Gutom\/)?Saya/i.test(txt)) { fx.fullMood = true; fx.mood = Math.max(fx.mood, 100 - Math.round(ctx.game.mood)); }
+
+    if (!fx.time) {
+      const tm = txt.match(/(\d+\s*(?:mins?|hrs?))/i);
+      if (tm) fx.time = tm[1];
+    }
+    if (!fx.cash) {
+      const earnM = (txt + ' ' + btnTxt).match(/(?:Earn|Win|SELL|CLAIM|DELIVER|\+)\s*\+?₱([\d,]+)/i);
+      const buyBtnM = btnTxt.match(/^(?:BUY|RIDE|TOSS|PLAY|ENROLL|RENT|TICKETS|TAWAD|BET|PAY|HIRAM|₱)?\s*₱([\d,]+)/i);
+      const costTxtM = txt.match(/\(₱([\d,]+)\)/);
+      if (earnM && !/BUY|RIDE|TOSS|BET|COST|PAY|RENT/i.test(btnTxt)) {
+        fx.cash = parseInt(earnM[1].replace(/,/g, ''), 10);
+      } else if (buyBtnM && !btnTxt.includes('+₱') && !/SELL|CLAIM|DELIVER/i.test(btnTxt)) {
+        fx.cash = -parseInt(buyBtnM[1].replace(/,/g, ''), 10);
+      } else if (costTxtM && !/\+₱/.test(txt)) {
+        fx.cash = -parseInt(costTxtM[1].replace(/,/g, ''), 10);
+      }
+      if (ctx.game && ctx.game.creativeMode && fx.cash < 0 && !/PAY|DEPOSIT/i.test(btnTxt)) fx.cash = 0;
+    }
+    fx.hasAny = !!(fx.hunger || fx.energy || fx.mood || fx.study || fx.cash || fx.karma || fx.hearts || fx.xp || fx.time);
+    fx.title = nameEl ? nameEl.textContent.trim() : 'Selected Option';
+    return fx;
+  }
+
+  function updateModalPreviewPanel(fx) {
+    const g = ctx.game;
+    if (!g) return;
+    const titleEl = document.getElementById('mp-item-title');
+    const cashVal = document.getElementById('mp-cash-val');
+    const cashDelta = document.getElementById('mp-cash-delta');
+    const extras = document.getElementById('mp-extras');
+    if (!titleEl || !cashVal) return;
+
+    titleEl.textContent = fx ? fx.title : 'Hover any option to preview its exact effect on your meters!';
+    const curCash = Math.round(g.money);
+    cashVal.textContent = `₱${curCash.toLocaleString()}`;
+    if (fx && fx.cash) {
+      const nextCash = Math.max(0, curCash + fx.cash);
+      cashDelta.className = 'mp-delta ' + (fx.cash > 0 ? 'pos' : 'neg');
+      cashDelta.textContent = `${fx.cash > 0 ? '+' : '-'}₱${Math.abs(fx.cash).toLocaleString()} → ₱${nextCash.toLocaleString()}`;
+    } else {
+      cashDelta.className = 'mp-delta';
+      cashDelta.textContent = '';
+    }
+
+    const stats = [
+      { k: 'hunger', cur: Math.round(g.hunger), d: fx ? fx.hunger : 0, suf: '' },
+      { k: 'energy', cur: Math.round(g.energy), d: fx ? fx.energy : 0, suf: '' },
+      { k: 'mood',   cur: Math.round(g.mood),   d: fx ? fx.mood   : 0, suf: '' },
+      { k: 'study',  cur: Math.round(g.study),  d: fx ? fx.study  : 0, suf: '%' }
+    ];
+    stats.forEach(s => {
+      const row = document.querySelector(`.mp-bar-row[data-stat="${s.k}"]`);
+      const numEl = document.getElementById(`mp-v-${s.k}`);
+      const baseEl = document.getElementById(`mp-b-${s.k}`);
+      const delEl = document.getElementById(`mp-d-${s.k}`);
+      if (!row || !numEl || !baseEl || !delEl) return;
+      const next = Math.max(0, Math.min(100, s.cur + s.d));
+      row.classList.remove('hl-pos', 'hl-neg');
+      delEl.className = 'mp-fill-delta';
+      if (s.d > 0) {
+        row.classList.add('hl-pos');
+        baseEl.style.width = s.cur + '%';
+        delEl.classList.add('pos');
+        delEl.style.left = s.cur + '%';
+        delEl.style.width = Math.max(2, next - s.cur) + '%';
+        numEl.innerHTML = `${s.cur}${s.suf} <span style="color:#4ade80;">→ ${next}${s.suf} (+${s.d})</span>`;
+      } else if (s.d < 0) {
+        row.classList.add('hl-neg');
+        baseEl.style.width = next + '%';
+        delEl.classList.add('neg');
+        delEl.style.left = next + '%';
+        delEl.style.width = Math.max(2, s.cur - next) + '%';
+        numEl.innerHTML = `${s.cur}${s.suf} <span style="color:#fb7185;">→ ${next}${s.suf} (${s.d})</span>`;
+      } else {
+        baseEl.style.width = s.cur + '%';
+        delEl.style.width = '0%';
+        numEl.textContent = `${s.cur}${s.suf}`;
+      }
+    });
+
+    if (extras) {
+      extras.innerHTML = '';
+      if (fx) {
+        const badges = [];
+        if (fx.karma) badges.push(`<span class="fx-chip meta">✨ ${fx.karma > 0 ? '+' : ''}${fx.karma} Karma</span>`);
+        if (fx.hearts) badges.push(`<span class="fx-chip mood">❤️ +${fx.hearts} Heart</span>`);
+        if (fx.xp) badges.push(`<span class="fx-chip study">⭐ +${fx.xp} XP</span>`);
+        if (fx.time) badges.push(`<span class="fx-chip time">⏰ ${fx.time}</span>`);
+        extras.innerHTML = badges.join('');
+      }
+    }
+  }
+
+  function enhanceModalWithEffectPreview(body) {
+    const shell = document.getElementById('modal-shell');
+    if (!shell) return;
+    const rows = Array.from(body.querySelectorAll('.item-row'));
+    let anyStatPreview = false;
+    let firstFx = null;
+
+    rows.forEach(row => {
+      const fx = parseRowEffects(row);
+      if (!fx.hasAny) return;
+      const hasMeter = !!(fx.hunger || fx.energy || fx.mood || fx.study || fx.cash);
+      if (hasMeter) {
+        anyStatPreview = true;
+        if (!firstFx) firstFx = fx;
+      }
+      const info = row.querySelector('.item-info');
+      if (info && !info.querySelector('.fx-chips')) {
+        const chips = [];
+        if (fx.hunger) chips.push(`<span class="fx-chip hunger">🍚 ${fx.hunger > 0 ? '+' : ''}${fx.hunger} Gutom</span>`);
+        if (fx.energy) chips.push(`<span class="fx-chip ${fx.energy > 0 ? 'energy-pos' : 'energy-neg'}">⚡ ${fx.energy > 0 ? '+' : ''}${fx.energy} Lakas</span>`);
+        if (fx.mood)   chips.push(`<span class="fx-chip mood">😊 ${fx.mood > 0 ? '+' : ''}${fx.mood} Saya</span>`);
+        if (fx.study)  chips.push(`<span class="fx-chip study">📚 +${fx.study}% Aral</span>`);
+        if (fx.cash)   chips.push(`<span class="fx-chip ${fx.cash > 0 ? 'cash-pos' : 'cash-neg'}">💵 ${fx.cash > 0 ? '+₱' : '-₱'}${Math.abs(fx.cash).toLocaleString()}</span>`);
+        if (fx.karma)  chips.push(`<span class="fx-chip meta">✨ ${fx.karma > 0 ? '+' : ''}${fx.karma} Karma</span>`);
+        if (fx.hearts) chips.push(`<span class="fx-chip mood">❤️ +${fx.hearts}</span>`);
+        if (fx.time)   chips.push(`<span class="fx-chip time">⏰ ${fx.time}</span>`);
+        if (chips.length) {
+          const wrap = document.createElement('div');
+          wrap.className = 'fx-chips';
+          wrap.innerHTML = chips.join('');
+          info.appendChild(wrap);
+        }
+      }
+      const onPreview = () => {
+        rows.forEach(r => r.classList.remove('preview-active'));
+        row.classList.add('preview-active');
+        updateModalPreviewPanel(fx);
+      };
+      row.addEventListener('mouseenter', onPreview);
+      row.addEventListener('focusin', onPreview);
+    });
+
+    shell.classList.toggle('has-preview', anyStatPreview);
+    if (anyStatPreview) updateModalPreviewPanel(firstFx);
+  }
+  ui.refreshModalPreview = () => enhanceModalWithEffectPreview(document.getElementById('modal-body'));
+
   ui.openModal = (title, htmlOrFn, canClose = true) => {
     clearAllKeys();
     ui.toggleMobileDrawer(false);
@@ -134,6 +300,7 @@ export function createHudSystem(clearAllKeys) {
     body.innerHTML = '';
     if (typeof htmlOrFn === 'function') htmlOrFn(body);
     else body.innerHTML = htmlOrFn;
+    enhanceModalWithEffectPreview(body);
     document.getElementById('modal-backdrop').classList.add('open');
   };
 
@@ -142,6 +309,8 @@ export function createHudSystem(clearAllKeys) {
     ctx.activeModal = null;
     ctx.phoneModalOpen = false;
     document.body.classList.remove('modal-open');
+    const shell = document.getElementById('modal-shell');
+    if (shell) shell.classList.remove('has-preview');
     document.getElementById('modal-backdrop').classList.remove('open');
     if (!ctx.activeDialogue && !ctx.radialOpen) ctx.game.paused = false;
     ui.updateHUD();
@@ -215,6 +384,312 @@ export function createHudSystem(clearAllKeys) {
     }
   };
 
+  // =========================================================================
+  // ANIMATED CIRCULAR NPC CUTSCENES, RANDOM SIDE-QUEST BUBBLES & PHYSICAL JOBS
+  // =========================================================================
+  let npcBubbleStop = null;
+  let npcBubbleTimer = null;
+  let lastBubbleId = null;
+
+  const NPC_META = {
+    nanay:     { name: 'Nanay Rosa Reyes', role: 'Nanay mo · Bahay #14' },
+    bea:       { name: 'Ate Bea Santos',   role: 'Dean’s Lister · Pamantasan' },
+    kuyabert:  { name: 'Kuya Bert',        role: 'Maligaya TODA Dispatcher' },
+    kuyaboy:   { name: 'Kuya Boy',         role: 'Ihaw-Ihaw Master' },
+    alingnena: { name: 'Aling Nena',       role: 'Sari-Sari Store Owner' },
+    kapitan:   { name: 'Kapitan Tiago',    role: 'Barangay Maligaya Captain' },
+    marites:   { name: 'Aling Marites',    role: 'Barangay News & Tips' },
+    kyle:      { name: 'Conyo Kyle',       role: 'Rival · Makati CBD' }
+  };
+
+  ui.hideNpcBubble = () => {
+    const dock = document.getElementById('npc-bubble-dock');
+    if (dock) dock.classList.remove('open');
+    if (npcBubbleStop) { try { npcBubbleStop(); } catch (_) {} npcBubbleStop = null; }
+    if (npcBubbleTimer) { clearTimeout(npcBubbleTimer); npcBubbleTimer = null; }
+    ctx.cutsceneActive = false;
+  };
+
+  ui.showNpcBubble = ({ npc = 'nanay', name, role, text, actions = [], autoHideMs = 0, isCutscene = false }) => {
+    ui.hideNpcBubble();
+    const dock = document.getElementById('npc-bubble-dock');
+    const cv = document.getElementById('npc-bubble-cv');
+    const nameEl = document.getElementById('npc-sp-name');
+    const roleEl = document.getElementById('npc-sp-role');
+    const textEl = document.getElementById('npc-sp-text');
+    const actEl = document.getElementById('npc-sp-actions');
+    if (!dock || !cv || !nameEl || !textEl || !actEl) return;
+
+    const meta = NPC_META[npc] || NPC_META.nanay;
+    nameEl.textContent = name || meta.name;
+    roleEl.textContent = role || meta.role;
+    textEl.textContent = text || '';
+    actEl.innerHTML = '';
+
+    const list = actions.length ? actions : [{ label: 'Sige po! ✨', style: 'primary', action: () => ui.hideNpcBubble() }];
+    list.forEach(a => {
+      const btn = document.createElement('button');
+      btn.className = 'px-btn ' + (a.style || 'primary');
+      btn.textContent = a.label;
+      btn.addEventListener('click', () => {
+        ctx.AudioSys.sfxClick();
+        if (a.keepOpen) {
+          if (a.action) a.action();
+        } else {
+          const fn = a.action;
+          ui.hideNpcBubble();
+          if (fn) fn();
+        }
+      });
+      actEl.appendChild(btn);
+    });
+
+    ctx.cutsceneActive = !!isCutscene;
+    dock.classList.add('open');
+    const talkUntil = performance.now() + Math.min(4600, 1200 + (text || '').length * 24);
+    npcBubbleStop = startNpcPortraitLoop(cv, npc, () => performance.now() < talkUntil);
+
+    if (autoHideMs > 0) {
+      npcBubbleTimer = setTimeout(() => ui.hideNpcBubble(), autoHideMs);
+    }
+  };
+
+  ui.playActCutscene = (actNum, mode = 'intro') => {
+    const act = STORY_ACTS.find(a => a.num === actNum) || STORY_ACTS[0];
+    if (!act) return;
+    const lines = mode === 'complete' ? (act.completeLines || []) : (act.introLines || []);
+    if (!lines.length) return;
+    let idx = 0;
+    const showLine = () => {
+      const isLast = idx >= lines.length - 1;
+      ui.showNpcBubble({
+        npc: act.introNpc || 'nanay',
+        role: `${act.title.split(':')[0]} · ${mode === 'complete' ? 'Chapter Complete!' : act.period} (${idx + 1}/${lines.length})`,
+        text: lines[idx],
+        isCutscene: true,
+        actions: [
+          {
+            label: isLast ? (mode === 'complete' ? '🏆 AWESOME!' : '✨ TARA NA!') : 'NEXT ▸',
+            style: isLast ? 'green' : 'primary',
+            keepOpen: !isLast,
+            action: () => {
+              if (!isLast) { idx++; showLine(); }
+              else ctx.AudioSys.sfxGood();
+            }
+          },
+          ...(!isLast ? [{ label: 'SKIP', style: '', action: () => {} }] : [])
+        ]
+      });
+    };
+    showLine();
+  };
+
+  // PHYSICAL 3D TODA TRICYCLE PASSENGER SHIFT!
+  ui.startTodaShift = () => {
+    const g = ctx.game;
+    if (g.sceneMode !== 'town') {
+      ui.addToast('🛺 Go outdoors to Barangay Maligaya to drive TODA Tricycle!', 'warn');
+      return false;
+    }
+    if (g.todaShift) {
+      ui.addToast('🛺 You already have an active TODA passenger! Follow the GPS compass!', 'warn');
+      return false;
+    }
+    if (!g.creativeMode && g.energy < 8) {
+      ui.addToast('💧 Too tired to drive TODA! Eat or rest first.', 'warn');
+      return false;
+    }
+    const p = g.player;
+    const farPickups = TODA_STOPS.filter(s => Math.hypot(s.x - p.x, s.z - p.z) >= 16);
+    const pool = farPickups.length ? farPickups : TODA_STOPS;
+    const pickup = pool[Math.floor(Math.random() * pool.length)];
+    const dropPool = TODA_STOPS.filter(s => s.id !== pickup.id && Math.hypot(s.x - pickup.x, s.z - pickup.z) >= 34);
+    const dropoff = (dropPool.length ? dropPool : TODA_STOPS.filter(s => s.id !== pickup.id))[Math.floor(Math.random() * (dropPool.length || (TODA_STOPS.length - 1)))];
+    const dist = Math.hypot(dropoff.x - pickup.x, dropoff.z - pickup.z);
+    const fare = Math.max(95, Math.min(185, Math.round(78 + dist * 0.92)));
+    g.todaShift = { phase: 'pickup', pickup, dropoff, fare, timeLeft: 95 };
+    g.riding = 'tricycle';
+    if (ctx.world && ctx.world.syncRideMesh) ctx.world.syncRideMesh();
+    ctx.AudioSys.sfxHorn();
+    ui.addToast(`🛺 TODA Shift Started! Drive to ${pickup.name} (Green Beacon) to pick up passenger!`, 'gold');
+    ui.updateHUD();
+    return true;
+  };
+
+  // PHYSICAL 3D BARANGAY ECO-PATROL CLEANUP RUN (1x/day)!
+  ui.startEcoPatrol = () => {
+    const g = ctx.game;
+    if (g.sceneMode !== 'town') {
+      ui.addToast('♻️ Head to Barangay Maligaya streets to start Eco-Patrol!', 'warn');
+      return false;
+    }
+    if (g.ecoPatrol) {
+      ui.addToast('♻️ Eco-Patrol is already active! Follow the compass to glowing bins!', 'warn');
+      return false;
+    }
+    if (!g.creativeMode && g.flags.ecoPatrolDay === g.day) {
+      ui.addToast('✅ You already finished today’s Barangay Eco-Patrol! Come back tomorrow!', 'warn');
+      return false;
+    }
+    if (!g.creativeMode && g.energy < 14) {
+      ui.addToast('💧 Need 14+ Lakas for Barangay Eco-Patrol!', 'warn');
+      return false;
+    }
+    const spots = [
+      { x: -24, z: -8 }, { x: 24, z: -8 }, { x: 0, z: 24 },
+      { x: -38, z: 25 }, { x: 38, z: 25 }, { x: 0, z: 59 }
+    ];
+    g.ecoPatrol = { targets: spots.map(s => ({ ...s, done: false })), collected: 0, timeLeft: 115 };
+    ctx.AudioSys.sfxGood();
+    ui.addToast('♻️ Eco-Patrol LIVE! Collect all 6 glowing green street hotspots for ₱160 + 3 Karma!', 'gold');
+    ui.updateHUD();
+    return true;
+  };
+
+  // CUTE TIMED RANDOM NEIGHBOR CIRCULAR SIDE-QUEST BUBBLE!
+  ui.triggerRandomNpcBubble = () => {
+    const g = ctx.game;
+    if (!g || !g.started || g.sceneMode !== 'town' || ctx.activeModal || ctx.activeDialogue || ctx.cutsceneActive) return;
+    const candidates = RANDOM_BUBBLE_QUESTS.filter(q => {
+      if (q.id === lastBubbleId) return false;
+      if (q.kind === 'ecopatrol' && g.flags.ecoPatrolDay === g.day && !g.creativeMode) return false;
+      if (q.kind === 'popquiz' && g.flags.popQuizDay === g.day && !g.creativeMode) return false;
+      return true;
+    });
+    const pick = (candidates.length ? candidates : RANDOM_BUBBLE_QUESTS)[Math.floor(Math.random() * (candidates.length || RANDOM_BUBBLE_QUESTS.length))];
+    lastBubbleId = pick.id;
+    ctx.AudioSys.sfxGood();
+
+    ui.showNpcBubble({
+      npc: pick.npc,
+      name: pick.name,
+      role: `✨ Quick Side-Quest · ${pick.role}`,
+      text: pick.text,
+      autoHideMs: 18500,
+      actions: [
+        {
+          label: pick.btn,
+          style: 'green',
+          action: () => {
+            if (pick.kind === 'toda') {
+              ui.startTodaShift();
+            } else if (pick.kind === 'ecopatrol') {
+              ui.startEcoPatrol();
+            } else if (pick.kind === 'courier') {
+              if (g.delivery) { ui.addToast('📦 You already have a delivery active!', 'warn'); return; }
+              const from = LOCATIONS[Math.floor(Math.random() * Math.min(10, LOCATIONS.length))];
+              const others = LOCATIONS.filter(l => l.id !== from.id && Math.hypot(l.x - from.x, l.z - from.z) > 35);
+              const to = (others.length ? others : LOCATIONS)[Math.floor(Math.random() * (others.length || LOCATIONS.length))];
+              const fz = from.z + (from.face === 'south' ? from.d / 2 + 2.4 : -(from.d / 2 + 2.4));
+              const tz = to.z + (to.face === 'south' ? to.d / 2 + 2.4 : -(to.d / 2 + 2.4));
+              const pay = Math.round(130 + Math.random() * 65);
+              g.delivery = { phase: 'pickup', fromName: from.name, toName: to.name, fromX: from.x, fromZ: fz, toX: to.x, toZ: tz, pay, timeLeft: 95 };
+              ctx.AudioSys.sfxGood();
+              ui.addToast(`📦 Express Order! Pick up at ${from.name} → deliver to ${to.name} (+₱${pay})!`, 'gold');
+              ui.updateHUD();
+            } else if (pick.kind === 'popquiz') {
+              if (g.flags.popQuizDay === g.day && !g.creativeMode) {
+                ui.addToast('📚 Already aced Ate Bea’s Pop Quiz today!', 'warn');
+                return;
+              }
+              const q = QUIZ_BANK[Math.floor(Math.random() * QUIZ_BANK.length)];
+              ui.openModal('📚 ATE BEA QUICK POP-QUIZ (+10% Aral · +₱75)', (b) => {
+                b.innerHTML = `<div class="item-row" style="margin-bottom:10px;"><div class="item-info"><div class="item-name">${q.q}</div><div class="item-desc">Answer correctly for +10% Aral, +₱75 merienda treat & +20 XP (1×/day)!</div></div></div><div class="item-list" id="pq-opts"></div>`;
+                const list = b.querySelector('#pq-opts');
+                q.opts.forEach((opt, oi) => {
+                  const row = document.createElement('div');
+                  row.className = 'item-row';
+                  row.innerHTML = `<div class="item-info"><div class="item-name">${String.fromCharCode(65 + oi)}. ${opt}</div></div><button class="px-btn blue">ANSWER</button>`;
+                  row.querySelector('button').addEventListener('click', () => {
+                    g.flags.popQuizDay = g.day;
+                    if (oi === q.ans) {
+                      g.study = Math.min(100, g.study + 10);
+                      g.money += 75;
+                      g.dailyIncome = (g.dailyIncome || 0) + 75;
+                      g.hearts.bea = Math.min(5, (g.hearts.bea || 0) + 1);
+                      gainXP(20);
+                      ctx.AudioSys.sfxGood();
+                      ui.addToast('🎉 TAMA! +10% Aral, +₱75 & +1 Ate Bea Heart!', 'gold');
+                    } else {
+                      g.study = Math.min(100, g.study + 3);
+                      ctx.AudioSys.sfxBad();
+                      ui.addToast(`😅 Correct answer: ${q.opts[q.ans]} (+3% Aral for trying!)`, 'warn');
+                    }
+                    ui.closeModal();
+                    saveGame();
+                  });
+                  list.appendChild(row);
+                });
+              });
+            } else if (pick.kind === 'tip_perya') {
+              ctx.gpsPin = { name: '🎡 Grand Open-Air Perya', x: -78, z: 30 };
+              ctx.AudioSys.sfxGood();
+              ui.addToast('📍 GPS pinned to the Grand Open-Air Perya! 4 animated rides await!', 'gold');
+            } else if (pick.kind === 'ihaw') {
+              if (ctx.minigames && ctx.minigames.startIhawMinigame) ctx.minigames.startIhawMinigame();
+            }
+          }
+        },
+        { label: '✕ Later', style: '', action: () => {} }
+      ]
+    });
+  };
+
+  // =========================================================================
+  // 6-ACT OVERARCHING MULTI-MONTH STORYLINE EVALUATOR (MONTHS 1–3+ / DAYS 1–90+)
+  // =========================================================================
+  ui.getStoryProgress = () => {
+    const g = ctx.game;
+    const musCount = countMuseumDonations();
+    const mpCount = Object.values(g.masterPlan || {}).filter(Boolean).length;
+    const shifts = (g.todaCompleted || 0) + (g.deliveriesCompleted || 0);
+
+    const stepDefs = {
+      1: [
+        { done: !!g.achievements.first_pay, label: 'Earn your first wage (Work, TODA, or Delivery)' },
+        { done: g.billsPaid >= 400, label: `Pay ₱400+ toward Nanay’s Bills (₱${Math.min(400, g.billsPaid)}/₱400)` },
+        { done: !!(g.flags.nanayCured || g.flags.visitedFarm || (g.hearts && g.hearts.nanay >= 3)), label: 'Care for Nanay or tend the Backyard Bukid Farm' }
+      ],
+      2: [
+        { done: g.billsPaid >= g.billsTarget, label: `Pay Full Household Bills (₱${g.billsPaid}/₱${g.billsTarget})` },
+        { done: g.study >= 100, label: `Reach 100% Study / Aral (${Math.round(g.study)}%/100%)` },
+        { done: !!(g.flags.examTaken || g.career), label: 'Pass Pamantasan Finals & Choose a Career' }
+      ],
+      3: [
+        { done: shifts >= 3, label: `Complete 3 TODA Tricycle or Courier Shifts (${Math.min(3, shifts)}/3)` },
+        { done: !!(g.business && g.business.level >= 2), label: `Upgrade Plaza Business to Lv 2+ (Lv ${g.business ? g.business.level : 0}/2)` },
+        { done: musCount >= 4, label: `Donate 4+ Specimens to Nature Museum (${Math.min(4, musCount)}/4)` }
+      ],
+      4: [
+        { done: !!g.flags.kyleBeaten, label: 'Defeat Conyo Kyle in Makati CBD Quiz Duel' },
+        { done: !!(g.business && (g.business.cbdBranch || g.business.baguioBranch)), label: 'Open a Makati CBD or Baguio Franchise Branch' },
+        { done: !!g.flags.baguioVisited, label: 'Travel by Victory Liner to Grand 3× Baguio City' }
+      ],
+      5: [
+        { done: g.karma >= 35, label: `Build 35+ Barangay Karma (${g.karma}/35)` },
+        { done: !!g.kapitanWon, label: 'Win the Barangay Captain Election at Barangay Hall' },
+        { done: !!(g.homeReno && (g.homeReno.secondFloor || g.homeReno.thirdFloor)), label: 'Expand Bahay ni Nanay to 2nd or 3rd Floor Mansion' }
+      ],
+      6: [
+        { done: mpCount >= 3, label: `Build 3+ Kapitan Master Plan Mega-Projects (${Math.min(3, mpCount)}/3)` },
+        { done: !!(g.rides && (g.rides.vespa || g.rides.ownerjeep)), label: 'Own a Retro Vespa Scooter or Owner-Type Jeep' },
+        { done: musCount >= 10 || (g.handaanDay || 0) > 0, label: `Donate 10+ Museum Relics (${musCount}/10) or Host Grand Handaan` }
+      ]
+    };
+
+    const acts = STORY_ACTS.map(a => {
+      const steps = stepDefs[a.num] || [];
+      const doneCount = steps.filter(s => s.done).length;
+      const allDone = steps.length > 0 && doneCount === steps.length;
+      const claimed = !!g.flags['story_claim_' + a.num];
+      return { ...a, steps, doneCount, total: steps.length, allDone, claimed };
+    });
+
+    const activeAct = acts.find(a => !a.claimed) || acts[acts.length - 1];
+    const nextStep = activeAct.steps.find(s => !s.done);
+    return { acts, activeAct, nextStep };
+  };
+
   ui.updateHUD = () => {
     const g = ctx.game;
     const moneyText = `₱${Math.round(ctx.displayedMoney).toLocaleString()}`;
@@ -241,7 +716,11 @@ export function createHudSystem(clearAllKeys) {
     const eb = document.getElementById('bar-energy').closest('.stat-pill'); if (eb) eb.classList.toggle('critical', e < 25 && !g.creativeMode);
     const mb = document.getElementById('bar-mood').closest('.stat-pill');   if (mb) mb.classList.toggle('critical', m < 25 && !g.creativeMode);
 
-    document.getElementById('hud-day').textContent = g.mode === 'sandbox' ? `SANDBOX · DAY ${g.day}` : `DAY ${g.day} · ${DAYS[(g.day - 1) % 7]}`;
+    const monthNum = Math.floor((g.day - 1) / 30) + 1;
+    const weekNum = Math.floor(((g.day - 1) % 30) / 7) + 1;
+    document.getElementById('hud-day').textContent = g.mode === 'sandbox'
+      ? `SANDBOX · M${monthNum} D${g.day}`
+      : `M${monthNum} W${weekNum} · D${g.day} ${DAYS[(g.day - 1) % 7]}`;
     const timeStr = formatTime(g.timeMin);
     document.getElementById('hud-time').textContent = timeStr;
 
@@ -281,7 +760,17 @@ export function createHudSystem(clearAllKeys) {
     }
 
     const dBan = document.getElementById('delivery-banner');
-    if (g.delivery) {
+    if (g.todaShift) {
+      dBan.style.display = 'block';
+      dBan.style.background = g.todaShift.phase === 'pickup' ? 'rgba(34, 197, 94, 0.94)' : 'rgba(250, 204, 21, 0.95)';
+      dBan.textContent = g.todaShift.phase === 'pickup'
+        ? `🛺 PICK UP PASSENGER at ${g.todaShift.pickup.name} (${Math.ceil(g.todaShift.timeLeft)}s)`
+        : `🛺 DROP OFF at ${g.todaShift.dropoff.name} (${Math.ceil(g.todaShift.timeLeft)}s · +₱${g.todaShift.fare})`;
+    } else if (g.ecoPatrol) {
+      dBan.style.display = 'block';
+      dBan.style.background = 'rgba(16, 185, 129, 0.94)';
+      dBan.textContent = `♻️ ECO-PATROL CLEANUP: ${g.ecoPatrol.collected}/6 Hotspots (${Math.ceil(g.ecoPatrol.timeLeft)}s · +₱160)`;
+    } else if (g.delivery) {
       dBan.style.display = 'block';
       dBan.style.background = g.delivery.phase === 'pickup' ? 'rgba(250, 204, 21, 0.94)' : 'rgba(16, 185, 129, 0.94)';
       dBan.textContent = g.delivery.phase === 'pickup'
@@ -316,11 +805,17 @@ export function createHudSystem(clearAllKeys) {
       }
     }
     document.getElementById('loc-name').textContent = locName;
+
+    // Dynamic 6-Act Storyline Banner — ALWAYS updates smoothly as you progress across months!
+    const sp = ui.getStoryProgress();
+    const actTag = `Act ${['I', 'II', 'III', 'IV', 'V', 'VI'][sp.activeAct.num - 1] || sp.activeAct.num}`;
     const questText = g.mode === 'sandbox'
-      ? '🌴 Sandbox: Bukid Farm, Master Plan, Grand 3× Baguio & Franchise!'
-      : (g.kapitanWon
-        ? '🎖️ Kapitan Legacy: Build Master Plan, 3F Mansion & Franchise Empire!'
-        : `🎯 Goal (Day 7): Bayaran ₱${rem.toLocaleString()} pa · Aral ${s}%/100%`);
+      ? '🌴 Sandbox: TODA Tricycle, Bukid Farm, Master Plan & Grand 3× Baguio!'
+      : (sp.activeAct.allDone && !sp.activeAct.claimed
+        ? `🏆 ${actTag} Ready! Open [J] Story to claim +₱${sp.activeAct.reward.toLocaleString()}!`
+        : (sp.nextStep
+          ? `📜 ${actTag} (${sp.activeAct.doneCount}/${sp.activeAct.total}): ${sp.nextStep.label}`
+          : '🏆 Legend of Maligaya Crossing — Keep growing your Barangay Empire!'));
     document.getElementById('quest-active').textContent = questText;
 
     // Sync Ultra-Slim Mobile HUD, Subbar & Tap-to-Expand Drawer!
@@ -342,7 +837,13 @@ export function createHudSystem(clearAllKeys) {
       }
       const mFest = document.getElementById('mob-fest-pill');
       if (mFest) {
-        if (g.delivery) {
+        if (g.todaShift) {
+          mFest.style.display = 'inline-block';
+          mFest.textContent = g.todaShift.phase === 'pickup' ? `🛺 PICK ${Math.ceil(g.todaShift.timeLeft)}s` : `🛺 DROP ${Math.ceil(g.todaShift.timeLeft)}s`;
+        } else if (g.ecoPatrol) {
+          mFest.style.display = 'inline-block';
+          mFest.textContent = `♻️ ${g.ecoPatrol.collected}/6`;
+        } else if (g.delivery) {
           mFest.style.display = 'inline-block';
           mFest.textContent = g.delivery.phase === 'pickup' ? `📦 ${Math.ceil(g.delivery.timeLeft)}s` : `🛵 ${Math.ceil(g.delivery.timeLeft)}s`;
         } else if (activeFest) {
@@ -487,6 +988,15 @@ export function createHudSystem(clearAllKeys) {
     mmCtx.fillStyle = '#ffd166'; mmCtx.font = 'bold 10px monospace'; mmCtx.fillText('N', w - 12, 18);
 
     const pulse = 4 + Math.sin(performance.now() * 0.008) * 2.5;
+    if (g.todaShift) {
+      const tgt = g.todaShift.phase === 'pickup' ? g.todaShift.pickup : g.todaShift.dropoff;
+      mmCtx.strokeStyle = g.todaShift.phase === 'pickup' ? '#22c55e' : '#facc15'; mmCtx.lineWidth = 2.6;
+      mmCtx.beginPath(); mmCtx.arc(toX(tgt.x), toY(tgt.z), pulse + 1, 0, Math.PI * 2); mmCtx.stroke();
+    }
+    if (g.ecoPatrol) {
+      mmCtx.fillStyle = '#4ade80';
+      g.ecoPatrol.targets.forEach(t => { if (!t.done) { mmCtx.beginPath(); mmCtx.arc(toX(t.x), toY(t.z), 3.2, 0, Math.PI * 2); mmCtx.fill(); } });
+    }
     if (g.delivery) {
       const tx = g.delivery.phase === 'pickup' ? g.delivery.fromX : g.delivery.toX;
       const tz = g.delivery.phase === 'pickup' ? g.delivery.fromZ : g.delivery.toZ;
@@ -507,10 +1017,10 @@ export function createHudSystem(clearAllKeys) {
     const g = ctx.game;
     const catOf = (id) => {
       if (['agrivet', 'nursery', 'hardware', 'furniture', 'flowers', 'baitshop', 'museum'].includes(id)) return 'farm';
-      if (['ihaw', 'karinderya', 'comshop', 'mybiz', 'bilyaran', 'carwash', 'labada'].includes(id)) return 'jobs';
+      if (['toda', 'ihaw', 'karinderya', 'comshop', 'mybiz', 'bilyaran', 'carwash', 'labada'].includes(id)) return 'jobs';
       if (['panaderia', 'sarisari', 'palengke', 'karinderya', 'ihaw', 'halohalo', 'kakanin', 'buko'].includes(id)) return 'food';
       if (['pamantasan', 'bahay', 'comshop'].includes(id)) return 'study';
-      if (['lrt', 'mall'].includes(id)) return 'transit';
+      if (['lrt', 'mall', 'toda'].includes(id)) return 'transit';
       return 'shops';
     };
     ui.openModal('🗺️ MALIGAYA CROSSING, BUKID & GRAND BAGUIO GPS MAP', (body) => {
@@ -696,17 +1206,17 @@ export function createHudSystem(clearAllKeys) {
   ui.openControlsSheet = () => {
     ui.openModal('❓ CONTROLS & SHORTCUTS CHEAT-SHEET', (body) => {
       const rows = [
-        ['W / A / S / D or Arrows', 'Walk / Ride (Camera-Relative)'],
-        ['Q / E or Mouse Drag', 'Rotate 360° Camera Orbit'],
+        ['W / A / S / D or Arrows', 'Walk / Drive (Camera-Relative)'],
+        ['Mouse Drag (L/R & Up/Down)', 'Orbit 360° & Look Up (Sky) / Down (Ground)'],
         ['F or Enter', 'Interact / Hail Jeepney & Trike'],
-        ['Space', 'Jump / Mini-Game Action'],
+        ['Space', 'Jump / Mini-Game Action (Fishing, Pool, Grill)'],
         ['Tab', '⚡ GTA Radial Quick-Wheel'],
         ['H', '👁️ Toggle Zen / Screenshot HUD'],
         ['V / C', 'First-Person POV / Cycle 4 Cameras'],
         ['O', '📸 3D Photo Mode (Filters + PNG)'],
         ['G', '⚙️ Graphics, Quality, Audio & Fireworks'],
-        ['P / K / I / J', 'Phone OS / Skills / Bag / Story'],
-        ['M / R / F5', 'Full GPS Map / Mount Bike / Save'],
+        ['P / K / I / J', 'Phone OS / Skills / Bag / 6-Act Story'],
+        ['M / R / F5', 'Full GPS Map / Vehicle Garage Switcher / Save'],
         ['Esc', '☰ Game Menu (Restart & Creative Mode)']
       ];
       body.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">${rows.map(([k, d]) =>
@@ -795,11 +1305,11 @@ export function createHudSystem(clearAllKeys) {
         body.querySelector('#cr-study').addEventListener('click', () => { g.study = 100; ctx.AudioSys.sfxGood(); ui.addToast('📚 Study maxed to 100%!', 'gold'); ui.updateHUD(); });
         body.querySelector('#cr-sp').addEventListener('click', () => { g.skillPoints += 10; ctx.AudioSys.sfxGood(); ui.addToast('⭐ +10 Skill Points!', 'gold'); ui.updateHUD(); });
         body.querySelector('#cr-unlock').addEventListener('click', () => {
-          g.rides.bmx = true; g.rides.ebike = true; g.rides.vespa = true; g.rides.ownerjeep = true;
+          g.rides.bmx = true; g.rides.ebike = true; g.rides.tricycle = true; g.rides.vespa = true; g.rides.ownerjeep = true;
           if (g.sceneMode === 'town' || g.sceneMode === 'baguio') g.riding = 'ownerjeep';
           Object.keys(OUTFITS).forEach(k => g.ownedOutfits[k] = true);
           Object.keys(g.gear).forEach(k => g.gear[k] = true);
-          ctx.world.syncRideMesh(); ctx.AudioSys.sfxGood(); ui.addToast('🚙 Unlocked Owner-Type Jeep, Vespa, BMX, E-Bike, Shovel, Outfits & Gear!', 'gold');
+          ctx.world.syncRideMesh(); ctx.AudioSys.sfxGood(); ui.addToast('🚙 Unlocked Owner-Type Jeep, Vespa, TODA Tricycle, BMX, E-Bike, Shovel & Gear!', 'gold');
         });
         body.querySelector('#cr-master').addEventListener('click', () => {
           g.kapitanWon = true;
