@@ -7,6 +7,7 @@
 
 import { makeSignTexture, makeTileTex, makeRoadTex } from './textures.js';
 import { InstancedBatcher } from '../vfx/instancing.js';
+import { applyWindShader } from '../vfx/windShader.js';
 
 export function buildGrandBaguio(w) {
   const { scene, buildVoxelPerson } = w;
@@ -455,8 +456,8 @@ export function buildGrandBaguio(w) {
   //    550+ FARAWAY TWINKLING MOUNTAIN CITY LIGHTS & ROAD RIBBONS! (INSTANCED!)
   // -----------------------------------------------------------------------
   const bagBatch = new InstancedBatcher(w.baguioGroup);
-  const pineLeaf1M = new THREE.MeshLambertMaterial({ color: 0x14532d });
-  const pineLeaf2M = new THREE.MeshLambertMaterial({ color: 0x166534 });
+  const pineLeaf1M = applyWindShader(new THREE.MeshLambertMaterial({ color: 0x14532d }), 'pine');
+  const pineLeaf2M = applyWindShader(new THREE.MeshLambertMaterial({ color: 0x166534 }), 'pine');
   const pineTrunkM = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
   const mtnM1 = new THREE.MeshLambertMaterial({ color: 0x163a2a });
   const mtnM2 = new THREE.MeshLambertMaterial({ color: 0x24583f });

@@ -279,6 +279,33 @@ export class ParticlePools {
     }
   }
 
+  spawnSkidMark(x, z, yaw = 0) {
+    this.discs.spawn({
+      x, y: 0.036, z,
+      rx: -Math.PI / 2,
+      rz: yaw,
+      sx: 0.9, sy: 2.1, sz: 1,
+      fadeScale: false,
+      color: 0x0f172a,
+      life: 2.2
+    });
+  }
+
+  spawnRoadSpray(x, y, z, vx = 0, vz = 0) {
+    this.boxes.spawn({
+      x, y, z,
+      vx: vx + (Math.random() - 0.5) * 1.6,
+      vy: 1.8 + Math.random() * 1.4,
+      vz: vz + (Math.random() - 0.5) * 1.6,
+      gravity: -8.2,
+      groundClamp: 0.04,
+      sx: 0.16, sy: 0.16, sz: 0.16,
+      grow: 0.55,
+      color: 0xbae6fd,
+      life: 0.42
+    });
+  }
+
   update(dt, tNow) {
     this.boxes.update(dt, tNow);
     this.rings.update(dt, tNow);

@@ -483,18 +483,73 @@ def run_tests():
         page.keyboard.press("KeyH")  # Restore HUD for UI & minigame verification!
         time.sleep(0.2)
 
-        # 9. Verify ALL Streetlights light up SIMULTANEOUSLY at night + GLSL Sky & Water Shaders!
+        # 9. Verify ALL Streetlights light up SIMULTANEOUSLY at night + GLSL Sky/Water/Wind/Puddle Shaders + StudioPostFX Bloom!
         page.evaluate("""() => {
             window.__MALIGAYA__.enterScene('town', 31, 20.0);
             window.__MALIGAYA__.setTimeMin(20.0 * 60);
             window.__MALIGAYA__.stepOnce();
+            window.__MALIGAYA__.renderNow();
         }""")
         time.sleep(0.35)
         lamp_stats = page.evaluate("() => window.__MALIGAYA__.getLampStats()")
         assert lamp_stats["hasSkyShader"] and lamp_stats["hasWaterShader"], f"GLSL shaders missing: {lamp_stats}"
+        assert lamp_stats["hasPostFX"] and lamp_stats["postFXActive"], f"StudioPostFX Bloom pipeline not active: {lamp_stats}"
+        assert lamp_stats["hasWetPuddleShader"] and lamp_stats["puddleCount"] >= 25, f"Reflective wet puddle shader missing: {lamp_stats}"
+        assert lamp_stats["windShaderCount"] >= 4, f"GPU wind shaders missing: {lamp_stats}"
         assert lamp_stats["totalPools"] >= 20 and lamp_stats["litPools"] == lamp_stats["totalPools"], f"Not all streetlight pools lit simultaneously: {lamp_stats}"
         assert lamp_stats["totalCones"] >= 20 and lamp_stats["litCones"] == lamp_stats["totalCones"], f"Not all streetlight cones lit simultaneously: {lamp_stats}"
-        print(f"   ✓ ALL {lamp_stats['litPools']}/{lamp_stats['totalPools']} Streetlights + GLSL Sky/Water Shaders lit simultaneously at night!")
+        print(f"   ✓ ALL {lamp_stats['litPools']}/{lamp_stats['totalPools']} Streetlights + StudioPostFX Bloom (str={lamp_stats['bloomStrength']:.2f}) + {lamp_stats['windShaderCount']} GPU Wind Shaders + {lamp_stats['puddleCount']} Wet Puddle Shaders verified!")
+
+        # 9b. Batch 2 Visual Showcase: Typhoon Reflective Wet-Asphalt Puddles + Night Headlights & Speedometer + Golden-Hour God-Rays!
+        page.keyboard.press("KeyH")  # Clean Zen visual showcase shots
+        time.sleep(0.15)
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setWeather('typhoon');
+            window.__MALIGAYA__.setTimeMin(19.6 * 60);
+            window.__MALIGAYA__.enterScene('town', -8, -10.0);
+            for (let i = 0; i < 8; i++) window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.3)
+        pud_vis = page.evaluate("() => window.__MALIGAYA__.getLampStats().visiblePuddles")
+        assert pud_vis >= 25, f"Typhoon reflective puddles did not activate: {pud_vis}"
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-30.0, 4.6, 20.5, 6.0, 0.2, 25.5)")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "40_typhoon_wet_puddles_bloom.png"))
+
+        # Golden-Hour Volumetric Sun God-Rays + GPU Wind-Swaying Palms, Banana Trees & Sampayan Laundry!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setWeather('sunny');
+            window.__MALIGAYA__.setTimeMin(17.4 * 60);
+            window.__MALIGAYA__.enterScene('town', -58, -14.0);
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.25)
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-56.0, 3.2, -6.5, -62.0, 6.0, -56.0)")
+        time.sleep(0.25)
+        gr_stats = page.evaluate("() => window.__MALIGAYA__.getLampStats()")
+        assert gr_stats["godRays"] > 0.05, f"Golden-Hour Volumetric Sun God-Rays did not fire when facing sunset: {gr_stats}"
+        page.screenshot(path=os.path.join(SHOT_DIR, "41_golden_hour_godrays_foliage.png"))
+        page.keyboard.press("KeyH")  # Restore HUD for speedometer & driving juice verification!
+        time.sleep(0.15)
+
+        # Night Driving Volumetric Headlights + Live Compact Speedometer Pill (#drive-hud)!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setWeather('sunny');
+            window.__MALIGAYA__.setTimeMin(20.4 * 60);
+            window.__MALIGAYA__.enterScene('town', -12, -10.0);
+            const g = window.__MALIGAYA__.getState();
+            g.rides.ownerjeep = true; g.riding = 'ownerjeep';
+            window.__MALIGAYA__.syncAll();
+            window.__MALIGAYA__.stepOnce();
+        }""")
+        time.sleep(0.25)
+        drv_vis = page.evaluate("() => getComputedStyle(document.getElementById('drive-hud')).display === 'flex'")
+        assert drv_vis, "Drive-only compact speedometer pill (#drive-hud) did not appear while driving Owner-Type Jeep!"
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-19.5, 4.2, -4.5, -6.0, 1.4, -10.0)")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "42_vehicle_headlights_speedo.png"))
+        page.evaluate("() => { const g = window.__MALIGAYA__.getState(); g.riding = null; window.__MALIGAYA__.syncAll(); window.__MALIGAYA__.stepOnce(); }")
+        print(f"   ✓ Batch 2 Verified: Typhoon Wet-Asphalt Puddles ({pud_vis}), Golden-Hour God-Rays ({gr_stats['godRays']:.2f}), Volumetric Headlights & Live Speedometer Pill!")
 
         # 10. FULL TODA TRICYCLE PICKUP -> SIDECAR -> DROP-OFF E2E TEST (Anti-Groundhog-Day Regression!) + Headroom Shot!
         page.evaluate("() => { window.__MALIGAYA__.setTimeMin(11.0 * 60); window.__MALIGAYA__.enterScene('town', 31, 20.0); const g = window.__MALIGAYA__.getState(); g.creativeMode = false; g.energy = 85; g.money = 500; g.todaCompleted = 0; window.__MALIGAYA__.getAcc().buri = true; window.__MALIGAYA__.syncAll(); window.__MALIGAYA__.stepOnce(); }")

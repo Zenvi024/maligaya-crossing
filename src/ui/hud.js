@@ -355,8 +355,10 @@ export function createHudSystem(clearAllKeys) {
         ctx.world.camera.updateProjectionMatrix();
       }
       if (ctx.world.renderer) {
-        ctx.world.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.maxDpr));
+        const dpr = Math.min(window.devicePixelRatio || 1, q.maxDpr);
+        ctx.world.renderer.setPixelRatio(dpr);
         ctx.world.renderer.shadowMap.enabled = !!gs.shadows;
+        if (ctx.world.postFX) ctx.world.postFX.resize(window.innerWidth, window.innerHeight, dpr);
       }
       if (ctx.world.scene && ctx.world.scene.fog) {
         const sm = ctx.game ? ctx.game.sceneMode : 'town';
@@ -1587,7 +1589,7 @@ export function createHudSystem(clearAllKeys) {
           <button class="px-btn ${gs.vfx ? 'green' : ''}" id="gfx-vfx">${gs.vfx ? 'ON' : 'OFF'}</button>
         </div>
         <div class="item-row">
-          <div class="item-info"><div class="item-name">🌅 Golden Cinema Glow &amp; Vignette</div><div class="item-desc">Warm Ghibli-inspired sunset atmosphere</div></div>
+          <div class="item-info"><div class="item-name">🌅 3D Emissive Bloom &amp; Sun God-Rays</div><div class="item-desc">Selective WebGL bloom on lanterns/headlights &amp; golden-hour rays</div></div>
           <button class="px-btn ${gs.cinemaGlow ? 'green' : ''}" id="gfx-cg">${gs.cinemaGlow ? 'ON' : 'OFF'}</button>
         </div>
         <div class="item-row">
