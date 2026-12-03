@@ -33,6 +33,77 @@ export function makeSignTexture(text, bg = '#141829', fg = '#ffd166', border = '
   });
 }
 
+const _aiSignCache = new Map();
+export function loadAiSignTexture(key, fallbackText = '', bg = '#141829', fg = '#ffd166', border = '#ffd166') {
+  if (_aiSignCache.has(key)) return _aiSignCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = border; g.lineWidth = 8; g.strokeRect(6, 6, 500, 244);
+  g.fillStyle = fg; g.font = 'bold 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(fallbackText || key.toUpperCase(), 256, 128, 460);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+
+  const src = (typeof window !== 'undefined' && window.__MALIGAYA_SIGN_URIS__ && window.__MALIGAYA_SIGN_URIS__[key])
+    ? window.__MALIGAYA_SIGN_URIS__[key]
+    : `./assets/signs/${key}.webp`;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    g.clearRect(0, 0, 512, 256);
+    g.drawImage(img, 0, 0, 512, 256);
+    tex.needsUpdate = true;
+    tex.userData = { loaded: true, key };
+  };
+  img.src = src;
+  tex.userData = { loaded: false, key };
+  _aiSignCache.set(key, tex);
+  return tex;
+}
+
+export function makePinoyTarpTexture(title, subtitle = '', bg1 = '#b91c1c', bg2 = '#1d4ed8', accent = '#fde047', textCol = '#ffffff') {
+  const c = document.createElement('canvas');
+  c.width = 384; c.height = 144;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 144);
+  grad.addColorStop(0, bg1); grad.addColorStop(0.68, bg1); grad.addColorStop(0.68, bg2); grad.addColorStop(1, bg2);
+  g.fillStyle = grad; g.fillRect(0, 0, 384, 144);
+  // Fiesta triangle bunting along top border
+  const bCols = ['#fde047', '#38bdf8', '#4ade80', '#f472b6', '#fb923c'];
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = bCols[i % bCols.length];
+    g.beginPath(); g.moveTo(i * 24, 0); g.lineTo(i * 24 + 24, 0); g.lineTo(i * 24 + 12, 16); g.closePath(); g.fill();
+  }
+  // Bold golden frame + 4 corner tarp grommets
+  g.strokeStyle = accent; g.lineWidth = 5; g.strokeRect(5, 5, 374, 134);
+  [[14, 14], [370, 14], [14, 130], [370, 130]].forEach(([gx, gy]) => {
+    g.fillStyle = '#e2e8f0'; g.beginPath(); g.arc(gx, gy, 5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0f172a'; g.beginPath(); g.arc(gx, gy, 2.5, 0, Math.PI * 2); g.fill();
+  });
+  // Double-outlined Pinoy sign lettering
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 32px Impact, Arial Black, sans-serif';
+  g.lineWidth = 6; g.strokeStyle = '#0f172a';
+  g.strokeText(title, 192, 56, 344);
+  g.fillStyle = accent;
+  g.fillText(title, 192, 56, 344);
+  if (subtitle) {
+    g.font = 'bold 18px sans-serif';
+    g.fillStyle = textCol;
+    g.fillText(subtitle, 192, 118, 352);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
 export function makePlazaMosaicTex() {
   return makePixelTexture(128, 128, (g, w, h) => {
     g.fillStyle = '#c8b69b';

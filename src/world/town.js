@@ -7,7 +7,7 @@ import { ctx } from '../state.js';
 import {
   makePixelTexture, makeSignTexture, makePlazaMosaicTex, makeMuralTex,
   makeRoadTex, makeTileTex, makeWallTex, makeRoofTex, makeWaterRippleTex,
-  replaceMaterialTexture
+  replaceMaterialTexture, loadAiSignTexture, makePinoyTarpTexture
 } from './textures.js';
 import { InstancedBatcher } from '../vfx/instancing.js';
 import { ParticlePools } from '../vfx/pools.js';
@@ -15,6 +15,7 @@ import { StudioPostFX } from '../vfx/postprocess.js';
 import { applyWindShader } from '../vfx/windShader.js';
 import { createWetPuddleMaterial } from '../vfx/wetPuddleShader.js';
 import { buildAllInteriors } from './interiors.js';
+import { buildCurvedRiverAndBridges, buildCityExpansion } from './cityExpansion.js';
 
 export function createWorld() {
   const w = {
@@ -538,17 +539,17 @@ export function createWorld() {
       const topStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), goldM);
       topStar.position.set(px, 5.8, -7.8); grp.add(topStar);
     });
-    const archBeam = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.35, 0.72), purpM);
-    archBeam.position.set(0, 5.1, -7.8); grp.add(archBeam);
+    const archBeam = new THREE.Mesh(new THREE.BoxGeometry(8.8, 3.3, 0.72), purpM);
+    archBeam.position.set(0, 5.75, -7.8); grp.add(archBeam);
     const archSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.0, 1.15),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture('🎡 BARANGAY PERYA · FIESTA CARNIVAL 🎠', '#4c1d95', '#fde047', '#f472b6'), side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(8.4, 3.0),
+      new THREE.MeshBasicMaterial({ map: loadAiSignTexture('perya', 'BARANGAY PERYA · FIESTA CARNIVAL', '#2e1065', '#fde047', '#f472b6'), side: THREE.DoubleSide })
     );
-    archSign.position.set(0, 5.1, -8.18); archSign.rotation.y = Math.PI; grp.add(archSign);
+    archSign.position.set(0, 5.75, -8.18); archSign.rotation.y = Math.PI; grp.add(archSign);
     const archSignIn = archSign.clone(); archSignIn.position.z = -7.42; archSignIn.rotation.y = 0; grp.add(archSignIn);
     for (let bi = 0; bi < 9; bi++) {
       const b = new THREE.Mesh(bulbGeo, glowMats[bi % glowMats.length]);
-      b.position.set(-3.6 + bi * 0.9, 5.88, -7.8); grp.add(b);
+      b.position.set(-3.6 + bi * 0.9, 7.55, -7.8); grp.add(b);
       w.peryaGlowBulbs.push(b);
     }
 
@@ -1041,15 +1042,28 @@ export function createWorld() {
       grp.add(mural);
     }
 
-    // Flush Framed Signboard
-    const signW = Math.min(loc.w - 1.2, 9.4);
-    const signY = loc.style === 'mall' ? loc.h - 0.8 : (loc.h - 0.95);
-    const signZ = frontZ + frontDir * (loc.style === 'church' ? 0.56 : 0.22);
-    const signBack = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.2, 1.4, 0.16), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+    // Flush Framed Signboard — uses Google AI-Generated Authentic Filipino Artworks on Iconic Landmarks!
+    const AI_SIGN_MAP = {
+      sarisari:   { key: 'sarisari',   h: 2.35, wMax: 7.4 },
+      mall:       { key: 'supermall',  h: 3.65, wMax: 11.4 },
+      pamantasan: { key: 'school',     h: 2.85, wMax: 9.8 },
+      karinderya: { key: 'karinderya', h: 2.45, wMax: 7.6 },
+      halohalo:   { key: 'halohalo',   h: 2.25, wMax: 6.4 },
+      panaderia:  { key: 'panaderia',  h: 2.35, wMax: 7.2 }
+    };
+    const aiCfg = AI_SIGN_MAP[loc.id];
+    const signW = aiCfg ? Math.min(loc.w - 0.6, aiCfg.wMax) : Math.min(loc.w - 1.2, 9.4);
+    const signH = aiCfg ? aiCfg.h : 1.26;
+    const signY = aiCfg
+      ? (loc.style === 'mall' ? loc.h - 1.55 : Math.max(3.65, loc.h - signH * 0.45 + 0.35))
+      : (loc.style === 'mall' ? loc.h - 0.8 : (loc.h - 0.95));
+    const signZ = frontZ + frontDir * (loc.style === 'church' ? 0.56 : 0.24);
+    const signBack = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.24, signH + 0.18, 0.18), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
     signBack.position.set(0, signY, signZ - frontDir * 0.08);
     grp.add(signBack);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(signW, 1.26), new THREE.MeshBasicMaterial({ map: makeSignTexture(loc.sign) }));
-    sign.position.set(0, signY, signZ + frontDir * 0.02);
+    const signTex = aiCfg ? loadAiSignTexture(aiCfg.key, loc.sign) : makeSignTexture(loc.sign);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), new THREE.MeshBasicMaterial({ map: signTex }));
+    sign.position.set(0, signY, signZ + frontDir * 0.03);
     if (frontDir < 0) sign.rotation.y = Math.PI;
     grp.add(sign);
 
@@ -1209,13 +1223,13 @@ export function createWorld() {
 
   function buildElevatedLRT() {
     const conc = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(280, 1.3, 5.2), conc); deck.position.set(0, 13.0, -34); w.townGroup.add(deck);
-    [-2.4, 2.4].forEach(dz => { const wall = new THREE.Mesh(new THREE.BoxGeometry(280, 1.0, 0.35), conc); wall.position.set(0, 14.1, -34 + dz); w.townGroup.add(wall); });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(490, 1.3, 5.2), conc); deck.position.set(0, 13.0, -34); w.townGroup.add(deck);
+    [-2.4, 2.4].forEach(dz => { const wall = new THREE.Mesh(new THREE.BoxGeometry(490, 1.0, 0.35), conc); wall.position.set(0, 14.1, -34 + dz); w.townGroup.add(wall); });
     const pierBatch = new InstancedBatcher(w.townGroup);
     pierBatch
       .define('pier', new THREE.BoxGeometry(2.2, 13.0, 2.2), conc, { castShadow: true })
       .define('cap',  new THREE.BoxGeometry(3.2, 1.2, 5.4), conc);
-    for (let x = -110; x <= 110; x += 22) {
+    for (let x = -220; x <= 220; x += 22) {
       pierBatch.add('pier', [x, 6.5, -34]);
       pierBatch.add('cap',  [x, 12.1, -34]);
     }
@@ -1629,7 +1643,7 @@ export function createWorld() {
   function init3DScene() {
     w.scene = new THREE.Scene();
     w.scene.background = new THREE.Color(0xea580c);
-    w.scene.fog = new THREE.Fog(0xea580c, 58, 175);
+    w.scene.fog = new THREE.Fog(0xea580c, 72, 248);
 
     const canvas = document.getElementById('gameCanvas');
     const q = QUALITY_PRESETS[ctx.gfxSettings.quality] || QUALITY_PRESETS.medium;
@@ -1643,7 +1657,7 @@ export function createWorld() {
     w.postFX = new StudioPostFX(w.renderer);
     w.postFX.resize(window.innerWidth, window.innerHeight, initDpr);
 
-    w.camera = new THREE.PerspectiveCamera(ctx.gfxSettings.fov, window.innerWidth / window.innerHeight, 0.25, 290);
+    w.camera = new THREE.PerspectiveCamera(ctx.gfxSettings.fov, window.innerWidth / window.innerHeight, 0.25, 420);
 
     w.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x2d4a32, 0.56); w.scene.add(w.hemiLight);
     w.ambientLight = new THREE.AmbientLight(0xffe8cc, 0.16); w.scene.add(w.ambientLight);
@@ -1724,7 +1738,7 @@ export function createWorld() {
         }
       `
     });
-    w.skyDome = new THREE.Mesh(new THREE.SphereGeometry(195, 28, 18), w.skyShaderMat);
+    w.skyDome = new THREE.Mesh(new THREE.SphereGeometry(340, 28, 18), w.skyShaderMat);
     w.townGroup.add(w.skyDome);
     updateSkyDome(17.0, 'sunny');
 
@@ -1749,7 +1763,7 @@ export function createWorld() {
 
     const stPos = new Float32Array(320 * 3);
     for (let i = 0; i < 320; i++) {
-      const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.42, r = 165;
+      const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.42, r = 210;
       stPos[i * 3] = Math.sin(ph) * Math.cos(th) * r; stPos[i * 3 + 1] = Math.cos(ph) * r; stPos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r;
     }
     const stGeo = new THREE.BufferGeometry(); stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
@@ -1772,17 +1786,17 @@ export function createWorld() {
     // ---------------------------------------------------------------------
     // GROUND, AVENUES, ZERO-Z-FIGHTING PLAZA & CLEAN INTERSECTIONS
     // ---------------------------------------------------------------------
-    const baseGrass = new THREE.Mesh(new THREE.PlaneGeometry(580, 480), new THREE.MeshLambertMaterial({ color: 0x355e3b }));
-    baseGrass.rotation.x = -Math.PI / 2; baseGrass.position.y = -0.06; baseGrass.receiveShadow = true; w.townGroup.add(baseGrass);
+    const baseGrass = new THREE.Mesh(new THREE.PlaneGeometry(880, 720), new THREE.MeshLambertMaterial({ color: 0x355e3b }));
+    baseGrass.rotation.x = -Math.PI / 2; baseGrass.position.set(0, -0.06, 48); baseGrass.receiveShadow = true; w.townGroup.add(baseGrass);
 
-    const townSlab = new THREE.Mesh(new THREE.PlaneGeometry(282, 152), new THREE.MeshLambertMaterial({ map: makeTileTex('#77818f', '#606a78', 68, 38) }));
-    townSlab.rotation.x = -Math.PI / 2; townSlab.position.set(0, -0.02, 24); townSlab.receiveShadow = true; w.townGroup.add(townSlab);
+    const townSlab = new THREE.Mesh(new THREE.PlaneGeometry(210, 126), new THREE.MeshLambertMaterial({ map: makeTileTex('#77818f', '#606a78', 54, 32) }));
+    townSlab.rotation.x = -Math.PI / 2; townSlab.position.set(0, -0.02, 22); townSlab.receiveShadow = true; w.townGroup.add(townSlab);
 
     w.roadMatRef = new THREE.MeshPhongMaterial({ map: makeRoadTex(false), shininess: 12, specular: 0x111111 });
     const vertRoadMat = new THREE.MeshLambertMaterial({ map: makeRoadTex(true) });
-    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(360, 9.5), w.roadMatRef); mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.set(0, 0.01, -10); w.townGroup.add(mainRoad);
-    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(360, 8.5), w.roadMatRef); southRoad.rotation.x = -Math.PI / 2; southRoad.position.set(0, 0.01, 25); w.townGroup.add(southRoad);
-    const deepSouthRoad = new THREE.Mesh(new THREE.PlaneGeometry(320, 8.0), w.roadMatRef); deepSouthRoad.rotation.x = -Math.PI / 2; deepSouthRoad.position.set(0, 0.01, 60); w.townGroup.add(deepSouthRoad);
+    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(188, 9.5), w.roadMatRef); mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.set(0, 0.01, -10); w.townGroup.add(mainRoad);
+    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(188, 8.5), w.roadMatRef); southRoad.rotation.x = -Math.PI / 2; southRoad.position.set(0, 0.01, 25); w.townGroup.add(southRoad);
+    const deepSouthRoad = new THREE.Mesh(new THREE.PlaneGeometry(188, 8.0), w.roadMatRef); deepSouthRoad.rotation.x = -Math.PI / 2; deepSouthRoad.position.set(0, 0.01, 60); w.townGroup.add(deepSouthRoad);
 
     // Clean Dark Asphalt Intersection Boxes (eliminates crossing stripe artifacts!)
     const interMat = new THREE.MeshLambertMaterial({ color: 0x2c3142 });
@@ -2248,7 +2262,7 @@ export function createWorld() {
       [-86, -17, 'acacia'], [-108, -17, 'palm'], [-124, -17, 'mango'], [86, -17, 'acacia'], [108, -17, 'palm'], [124, -17, 'mango'],
       // West & East Avenues & Looban
       [-86, 18, 'palm'], [-102, 18, 'mango'], [-122, 18, 'acacia'],
-      [86, 18, 'palm'], [102, 18, 'mango'], [122, 18, 'acacia'],
+      [86, 18, 'palm'], [102, 18, 'mango'], [112, 22, 'acacia'],
       [-102, 34, 'acacia'], [-124, 46, 'palm'], [100, 34, 'acacia'], [122, 46, 'palm'],
       [-102, 66, 'mango'], [100, 66, 'mango'],
       // Maligaya Creek Lush Banks (clear of water, Perya & bridges!)
@@ -2338,17 +2352,17 @@ export function createWorld() {
     };
 
     const housePal = [[0xfef3c7, 0xb91c1c], [0xdbeafe, 0x1d4ed8], [0xdcfce7, 0x15803d], [0xffedd5, 0xc2410c], [0xfce7f3, 0x9d174d], [0xe2e8f0, 0x475569]];
-    // West & East Looban Lush Residential Subdivisions (clear of West Ave -92 & East Ave +92!)
-    [[-118, -23, true], [-112, 8, false], [-112, 38, false], [-112, 72, false], [-125, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.4 + (i % 2) * 1.6, 7.5, housePal[i % 6][0], housePal[i % 6][1], fs, true));
-    [[118, -23, true], [108, 8, false], [108, 38, false], [108, 72, false], [122, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.6 + (i % 2) * 1.5, 7.5, housePal[(i + 2) % 6][0], housePal[(i + 2) % 6][1], fs, true));
-    // South Looban Residential Row behind Agri-Market Strip (z = 89, facing north with lush yards!)
-    [-76, -50, -24, 24, 50, 76].forEach((sx, i) => addInstancedHouse(sx, 89, 10.0, 5.5 + (i % 3) * 1.1, 7.6, housePal[(i + 1) % 6][0], housePal[(i + 1) % 6][1], false, true));
+    // West & East Core Looban Residential Subdivisions (clear of West Ave -92, East Ave +92 & curved Rotonda entries!)
+    [[-110, 8, false], [-110, 36, false], [-108, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.4 + (i % 2) * 1.6, 7.5, housePal[i % 6][0], housePal[i % 6][1], fs, true));
+    [[106, 6, false], [106, 38, false], [108, 72, false]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.5, 5.6 + (i % 2) * 1.5, 7.5, housePal[(i + 2) % 6][0], housePal[(i + 2) % 6][1], fs, true));
+    // South Looban Residential Row behind Agri-Market Strip (z = 87, clear of Avenida Rizal at z=102..116!)
+    [-76, -50, -24, 24, 50, 76].forEach((sx, i) => addInstancedHouse(sx, 87, 10.0, 5.5 + (i % 3) * 1.1, 7.6, housePal[(i + 1) % 6][0], housePal[(i + 1) % 6][1], false, true));
     // North Strip Flank Houses (-84 leaves wide room for Bahay's visible Backyard Farm Gate at x=-73.8!)
     [[-85, -23, true], [-103.5, -23, true], [82, -23, true], [102.5, -23, true]].forEach(([x, z, fs], i) => addInstancedHouse(x, z, 9.0, 5.8, 7.2, housePal[(i + 3) % 6][0], housePal[(i + 3) % 6][1], fs, true));
 
-    // Distant Out-of-Bounds Horizon Villages (castShadow = false!)
-    [[-158, -20], [-165, 15], [-155, 50], [-162, 85], [158, -20], [165, 15], [155, 50], [162, 85],
-     [-120, 118], [-80, 122], [-35, 120], [35, 120], [80, 122], [120, 118], [-95, -58], [95, -58]
+    // Distant Out-of-Bounds Horizon Villages (pushed cleanly outside the 2x expanded city bounds +-225 / z=148!)
+    [[-252, -20], [-260, 22], [-252, 68], [-258, 118], [252, -20], [260, 22], [252, 68], [258, 118],
+     [-180, 170], [-110, 174], [-40, 172], [40, 172], [110, 174], [180, 170], [-145, -62], [145, -62]
     ].forEach(([dx, dz], di) => {
       addInstancedHouse(dx, dz, 11 + (di % 3) * 3, 6.5 + (di % 3) * 3.5, 9, housePal[di % 6][0], housePal[di % 6][1], dz < 0, false);
       addInstancedTree(dx + 9, dz + 5, di % 2 ? 'palm' : 'acacia', false);
@@ -2456,6 +2470,9 @@ export function createWorld() {
 
     skylineSpecs.forEach((t, ti) => {
       const addShaft = (ox, oz, w0, h0, d0, setback, spireH, hasCrown) => {
+        ox *= 1.32;
+        oz += 58;
+        h0 *= 1.24;
         // Podium base
         staticBatch.add('skyTower', [ox, 4.5, oz], null, [w0 * 1.14, 9, d0 * 1.14]);
         // Main glass curtain-wall shaft
@@ -2874,21 +2891,10 @@ export function createWorld() {
         }
       `
     });
-    w.maligayaCreekMesh = new THREE.Mesh(new THREE.PlaneGeometry(280, 5.2), w.waterShaderMat);
-    w.maligayaCreekMesh.rotation.x = -Math.PI / 2; w.maligayaCreekMesh.position.set(0, 0.028, 51.5); w.townGroup.add(w.maligayaCreekMesh);
-    [48.8, 54.2].forEach(ez => { const emb = new THREE.Mesh(new THREE.BoxGeometry(280, 0.36, 0.45), bolMat); emb.position.set(0, 0.18, ez); w.townGroup.add(emb); });
-    const bridgeDeckM = new THREE.MeshLambertMaterial({ color: 0xd6c3a5 });
-    [-92, 0, 92].forEach(bx => {
-      const br = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.24, 6.2), bridgeDeckM); br.position.set(bx, 0.16, 51.5); w.townGroup.add(br);
-      [-4.2, 4.2].forEach(rx => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 6.2), ovConc); rail.position.set(bx + rx, 0.62, 51.5); w.townGroup.add(rail);
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 3.6, 6), ironPostM); post.position.set(bx + rx, 1.8, 51.5); w.townGroup.add(post);
-      });
-      const bWire = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.04, 0.04), strWireM); bWire.position.set(bx, 3.55, 51.5); w.townGroup.add(bWire);
-      for (let fx = -3.0; fx <= 3.0; fx += 1.5) {
-        const fb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), sharedBistroMat); fb.position.set(bx + fx, 3.38, 51.5); w.townGroup.add(fb);
-      }
-    });
+    w.buildVoxelPerson = buildVoxelPerson;
+    w.buildCleanGableRoof = buildCleanGableRoof;
+    buildCurvedRiverAndBridges(w, w.waterShaderMat);
+    buildCityExpansion(w);
 
     // Zippy Turquoise Creek Dragonflies ("Tutubi" — catchable with Bug Net!)
     const dfWingM = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });

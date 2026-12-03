@@ -15,6 +15,7 @@ import {
   countMuseumDonations, gainXP, clamp
 } from '../state.js';
 import { bumpModalSession, cleanupModalResources, startNpcPortraitLoop } from './vignettes.js';
+import { RIVER_BRIDGES, ROTONDA_CENTER, CURVED_ROAD_SPLINES, getRiverCenterZ } from '../world/riverMath.js';
 
 const FEST_OVERRIDES = {
   pasko:      { id: 'pasko',      name: '🎄 Pasko & Media Noche Fireworks!', icon: '🎄' },
@@ -321,7 +322,19 @@ export function createHudSystem(clearAllKeys) {
     ctx.game.paused = true;
     document.body.classList.add('modal-open');
     document.getElementById('modal-title-text').textContent = title;
-    document.getElementById('modal-close-btn').style.display = canClose ? 'inline-block' : 'none';
+    const closeBtn = document.getElementById('modal-close-btn');
+    if (closeBtn) {
+      closeBtn.style.display = 'inline-block';
+      if (canClose) {
+        closeBtn.textContent = '✕ CLOSE';
+        closeBtn.classList.remove('primary');
+        delete closeBtn.dataset.forfeit;
+      } else {
+        closeBtn.textContent = '🏳️ QUIT / FORFEIT';
+        closeBtn.classList.add('primary');
+        closeBtn.dataset.forfeit = '1';
+      }
+    }
     const body = document.getElementById('modal-body');
     body.innerHTML = '';
     if (typeof htmlOrFn === 'function') htmlOrFn(body);
@@ -362,8 +375,8 @@ export function createHudSystem(clearAllKeys) {
       }
       if (ctx.world.scene && ctx.world.scene.fog) {
         const sm = ctx.game ? ctx.game.sceneMode : 'town';
-        const near = sm === 'baguio' ? 78 : (sm === 'town' ? 58 : (sm === 'farm' ? 52 : 45));
-        const far  = sm === 'baguio' ? 235 : (sm === 'town' ? 175 : (sm === 'farm' ? 148 : 135));
+        const near = sm === 'baguio' ? 78 : (sm === 'town' ? 72 : (sm === 'farm' ? 52 : 45));
+        const far  = sm === 'baguio' ? 235 : (sm === 'town' ? 248 : (sm === 'farm' ? 148 : 135));
         ctx.world.scene.fog.near = gs.fog ? near : 999;
         ctx.world.scene.fog.far  = gs.fog ? far : 1000;
       }
@@ -535,13 +548,51 @@ export function createHudSystem(clearAllKeys) {
     const dropPool = TODA_STOPS.filter(s => s.id !== pickup.id && Math.hypot(s.x - pickup.x, s.z - pickup.z) >= 34);
     const dropoff = (dropPool.length ? dropPool : TODA_STOPS.filter(s => s.id !== pickup.id))[Math.floor(Math.random() * (dropPool.length || (TODA_STOPS.length - 1)))];
     const dist = Math.hypot(dropoff.x - pickup.x, dropoff.z - pickup.z);
-    const fare = Math.max(95, Math.min(185, Math.round(78 + dist * 0.92)));
-    g.todaShift = { phase: 'pickup', pickup, dropoff, fare, timeLeft: 95 };
+    const fare = Math.max(95, Math.min(195, Math.round(78 + dist * 0.85)));
+    g.todaShift = { phase: 'pickup', pickup, dropoff, fare, timeLeft: 105, leg: 1, maxLegs: 2, loaner: !g.rides.tricycle };
     g.riding = 'tricycle';
     if (ctx.world && ctx.world.syncRideMesh) ctx.world.syncRideMesh();
     ctx.AudioSys.sfxHorn();
-    ui.addToast(`🛺 TODA Shift Started! Drive to ${pickup.name} (Green Beacon) to pick up passenger!`, 'gold');
+    ui.addToast(`🛺 TODA Shift (Passenger 1/2)! Drive to ${pickup.name} (Green Beacon) — return trike after 2 drop-offs!`, 'gold');
     ui.updateHUD();
+    return true;
+  };
+
+  // QUIT / FORFEIT ANY ONGOING 3D SHIFT (TODA, Medical Mission, Eco-Patrol, Delivery)
+  ui.quitActiveShift = () => {
+    const g = ctx.game;
+    const w = ctx.world;
+    let label = '';
+    if (g.todaShift) {
+      const wasLoaner = !g.rides.tricycle;
+      g.todaShift = null;
+      if (w && w.todaBeacon) w.todaBeacon.visible = false;
+      if (w && w.todaPickupNpc) w.todaPickupNpc.visible = false;
+      if (w && w.todaSidecarPassenger) w.todaSidecarPassenger.visible = false;
+      if (wasLoaner && g.riding === 'tricycle') {
+        g.riding = null;
+        if (w && w.syncRideMesh) w.syncRideMesh();
+      }
+      label = wasLoaner ? 'TODA Shift (Loaner Tricycle returned to TODA)' : 'TODA Shift';
+    } else if (g.medMission) {
+      g.medMission = null;
+      if (w && w.medMissionMeshes) w.medMissionMeshes.forEach(m => { m.visible = false; });
+      label = 'Barangay Medical Mission';
+    } else if (g.ecoPatrol) {
+      g.ecoPatrol = null;
+      if (w && w.ecoPatrolMeshes) w.ecoPatrolMeshes.forEach(m => { m.visible = false; });
+      label = 'Barangay Eco-Patrol';
+    } else if (g.delivery) {
+      g.delivery = null;
+      if (w && w.deliveryBeacon) w.deliveryBeacon.visible = false;
+      label = 'Food Delivery';
+    } else {
+      return false;
+    }
+    ctx.AudioSys.sfxBad();
+    ui.addToast(`🏳️ Forfeited ${label} — potential gains forfeited.`, 'warn');
+    ui.updateHUD();
+    saveGame();
     return true;
   };
 
@@ -821,27 +872,45 @@ export function createHudSystem(clearAllKeys) {
     }
 
     const dBan = document.getElementById('delivery-banner');
+    const setShiftBanner = (bg, txt) => {
+      dBan.style.display = 'flex';
+      dBan.style.alignItems = 'center';
+      dBan.style.justifyContent = 'space-between';
+      dBan.style.gap = '8px';
+      dBan.style.pointerEvents = 'auto';
+      dBan.style.background = bg;
+      let sp = dBan.querySelector('.db-txt');
+      let qb = dBan.querySelector('.db-quit');
+      if (!sp || !qb) {
+        dBan.innerHTML = `<span class="db-txt"></span><button type="button" class="px-btn primary db-quit" style="padding:2px 7px;font-size:12px;flex-shrink:0;">✕ QUIT</button>`;
+        sp = dBan.querySelector('.db-txt');
+        qb = dBan.querySelector('.db-quit');
+        qb.addEventListener('click', (ev) => { ev.stopPropagation(); ui.quitActiveShift(); });
+      }
+      sp.textContent = txt;
+    };
     if (g.todaShift) {
-      dBan.style.display = 'block';
-      dBan.style.background = g.todaShift.phase === 'pickup' ? 'rgba(34, 197, 94, 0.94)' : 'rgba(250, 204, 21, 0.95)';
-      dBan.textContent = g.todaShift.phase === 'pickup'
-        ? `🛺 PICK UP PASSENGER at ${g.todaShift.pickup.name} (${Math.ceil(g.todaShift.timeLeft)}s)`
-        : `🛺 DROP OFF at ${g.todaShift.dropoff.name} (${Math.ceil(g.todaShift.timeLeft)}s · +₱${g.todaShift.fare})`;
+      const legTag = `${g.todaShift.leg || 1}/${g.todaShift.maxLegs || 2}`;
+      setShiftBanner(
+        g.todaShift.phase === 'pickup' ? 'rgba(34, 197, 94, 0.94)' : 'rgba(250, 204, 21, 0.95)',
+        g.todaShift.phase === 'pickup'
+          ? `🛺 [${legTag}] PICK UP at ${g.todaShift.pickup.name} (${Math.ceil(g.todaShift.timeLeft)}s)`
+          : `🛺 [${legTag}] DROP OFF at ${g.todaShift.dropoff.name} (${Math.ceil(g.todaShift.timeLeft)}s · +₱${g.todaShift.fare})`
+      );
     } else if (g.medMission) {
-      dBan.style.display = 'block';
-      dBan.style.background = 'rgba(56, 217, 169, 0.95)';
-      dBan.textContent = `🩺 MEDICAL MISSION PATROL: ${g.medMission.helped}/${g.medMission.patients.length} Patients (${Math.ceil(g.medMission.timeLeft)}s · +₱210)`;
+      setShiftBanner('rgba(56, 217, 169, 0.95)', `🩺 MEDICAL MISSION: ${g.medMission.helped}/${g.medMission.patients.length} Patients (${Math.ceil(g.medMission.timeLeft)}s · +₱210)`);
     } else if (g.ecoPatrol) {
-      dBan.style.display = 'block';
-      dBan.style.background = 'rgba(16, 185, 129, 0.94)';
-      dBan.textContent = `♻️ ECO-PATROL CLEANUP: ${g.ecoPatrol.collected}/6 Hotspots (${Math.ceil(g.ecoPatrol.timeLeft)}s · +₱160)`;
+      setShiftBanner('rgba(16, 185, 129, 0.94)', `♻️ ECO-PATROL: ${g.ecoPatrol.collected}/6 Hotspots (${Math.ceil(g.ecoPatrol.timeLeft)}s · +₱160)`);
     } else if (g.delivery) {
-      dBan.style.display = 'block';
-      dBan.style.background = g.delivery.phase === 'pickup' ? 'rgba(250, 204, 21, 0.94)' : 'rgba(16, 185, 129, 0.94)';
-      dBan.textContent = g.delivery.phase === 'pickup'
-        ? `📦 PICK UP at ${g.delivery.fromName} (${Math.ceil(g.delivery.timeLeft)}s)`
-        : `🛵 DROP OFF at ${g.delivery.toName} (${Math.ceil(g.delivery.timeLeft)}s · +₱${g.delivery.pay})`;
-    } else dBan.style.display = 'none';
+      setShiftBanner(
+        g.delivery.phase === 'pickup' ? 'rgba(250, 204, 21, 0.94)' : 'rgba(16, 185, 129, 0.94)',
+        g.delivery.phase === 'pickup'
+          ? `📦 PICK UP at ${g.delivery.fromName} (${Math.ceil(g.delivery.timeLeft)}s)`
+          : `🛵 DROP OFF at ${g.delivery.toName} (${Math.ceil(g.delivery.timeLeft)}s · +₱${g.delivery.pay})`
+      );
+    } else {
+      dBan.style.display = 'none';
+    }
 
     const locMap = {
       mall: '🏬 Inside Maligaya Supermall',
@@ -855,10 +924,16 @@ export function createHudSystem(clearAllKeys) {
     };
     let locName = locMap[g.sceneMode] || '📍 Maligaya Crossing · Barangay Town';
     if (g.sceneMode === 'town') {
-      for (const loc of LOCATIONS) {
-        if (Math.hypot(g.player.x - loc.x, g.player.z - loc.z) < Math.max(loc.w, loc.d) * 0.95) {
-          locName = `📍 ${loc.name}`;
-          break;
+      if (Math.hypot(g.player.x - ROTONDA_CENTER.x, g.player.z - ROTONDA_CENTER.z) < 28) locName = '🏛️ East Maligaya Rotonda';
+      else if (g.player.x > 110) locName = '🛣️ Kalye Mabini · East District';
+      else if (g.player.x < -112) locName = '🌿 West Paseo del Rio & Subdivision';
+      else if (g.player.z > 94) locName = '🛣️ Avenida Rizal · South Scenic Blvd';
+      else {
+        for (const loc of LOCATIONS) {
+          if (Math.hypot(g.player.x - loc.x, g.player.z - loc.z) < Math.max(loc.w, loc.d) * 0.95) {
+            locName = `📍 ${loc.name}`;
+            break;
+          }
         }
       }
     } else if (g.sceneMode === 'baguio') {
@@ -911,16 +986,17 @@ export function createHudSystem(clearAllKeys) {
       if (mFest) {
         if (g.todaShift) {
           mFest.style.display = 'inline-block';
-          mFest.textContent = g.todaShift.phase === 'pickup' ? `🛺 PICK ${Math.ceil(g.todaShift.timeLeft)}s` : `🛺 DROP ${Math.ceil(g.todaShift.timeLeft)}s`;
+          const lt = `${g.todaShift.leg || 1}/${g.todaShift.maxLegs || 2}`;
+          mFest.textContent = g.todaShift.phase === 'pickup' ? `🛺 ${lt} PICK ${Math.ceil(g.todaShift.timeLeft)}s ✕` : `🛺 ${lt} DROP ${Math.ceil(g.todaShift.timeLeft)}s ✕`;
         } else if (g.medMission) {
           mFest.style.display = 'inline-block';
-          mFest.textContent = `🩺 ${g.medMission.helped}/${g.medMission.patients.length}`;
+          mFest.textContent = `🩺 ${g.medMission.helped}/${g.medMission.patients.length} ✕`;
         } else if (g.ecoPatrol) {
           mFest.style.display = 'inline-block';
-          mFest.textContent = `♻️ ${g.ecoPatrol.collected}/6`;
+          mFest.textContent = `♻️ ${g.ecoPatrol.collected}/6 ✕`;
         } else if (g.delivery) {
           mFest.style.display = 'inline-block';
-          mFest.textContent = g.delivery.phase === 'pickup' ? `📦 ${Math.ceil(g.delivery.timeLeft)}s` : `🛵 ${Math.ceil(g.delivery.timeLeft)}s`;
+          mFest.textContent = g.delivery.phase === 'pickup' ? `📦 ${Math.ceil(g.delivery.timeLeft)}s ✕` : `🛵 ${Math.ceil(g.delivery.timeLeft)}s ✕`;
         } else if (activeFest) {
           mFest.style.display = 'inline-block';
           mFest.textContent = `${activeFest.icon} ${activeFest.id === 'bagsakan' ? 'Bagsakan' : (activeFest.id === 'panagbenga' ? 'Panagbenga' : (activeFest.id === 'lanterns' ? 'Lanterns' : 'Pasko!'))}`;
@@ -1029,29 +1105,46 @@ export function createHudSystem(clearAllKeys) {
       if (tx > 0 && tx < w) { mmCtx.fillStyle = '#fff'; mmCtx.fillRect(tx - 6, 5, 12, 4); }
     }
 
-    // Plaza, Maligaya Creek & Road Grid
+    // Plaza, Curved Meandering Ilog Maligaya River, Curved Spline Roads & East Maligaya Rotonda!
     mmCtx.fillStyle = '#2d6a4f';
     mmCtx.fillRect(toX(-12), toY(2), toX(12) - toX(-12), toY(18) - toY(2));
-    mmCtx.fillStyle = '#0284c7';
-    mmCtx.fillRect(4, toY(49), w - 8, Math.max(3, toY(54) - toY(49)));
 
-    mmCtx.fillStyle = g.weather === 'typhoon' ? '#2563eb' : '#475569';
-    mmCtx.fillRect(4, toY(-14.8), w - 8, toY(-5.2) - toY(-14.8));
-    mmCtx.fillRect(4, toY(20.8), w - 8, toY(29.2) - toY(20.8));
-    mmCtx.fillRect(4, toY(56.0), w - 8, toY(64.0) - toY(56.0));
-    mmCtx.fillRect(toX(-4.2), toY(20), toX(4.2) - toX(-4.2), toY(90) - toY(20));
-    mmCtx.fillRect(toX(-96), toY(-10), toX(-88) - toX(-96), toY(90) - toY(-10));
-    mmCtx.fillRect(toX(88), toY(-10), toX(96) - toX(88), toY(90) - toY(-10));
+    // Curved Ilog Maligaya River
+    mmCtx.strokeStyle = '#0284c7'; mmCtx.lineWidth = 4;
+    mmCtx.beginPath();
+    for (let rx = TOWN_MIN_X; rx <= TOWN_MAX_X; rx += 10) {
+      const mx = toX(rx), my = toY(getRiverCenterZ(rx));
+      if (rx === TOWN_MIN_X) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
+    }
+    mmCtx.stroke();
+
+    // Core Roads + Curved Expansion Splines + East Maligaya Rotonda
+    const rdCol = g.weather === 'typhoon' ? '#2563eb' : '#475569';
+    mmCtx.fillStyle = rdCol; mmCtx.strokeStyle = rdCol; mmCtx.lineWidth = 3.2;
+    mmCtx.fillRect(toX(-94), toY(-14), toX(94) - toX(-94), Math.max(3, toY(-6) - toY(-14)));
+    mmCtx.fillRect(toX(-94), toY(21), toX(94) - toX(-94), Math.max(3, toY(29) - toY(21)));
+    mmCtx.fillRect(toX(-94), toY(56), toX(94) - toX(-94), Math.max(3, toY(64) - toY(56)));
+    mmCtx.fillRect(toX(-4), toY(20), Math.max(3, toX(4) - toX(-4)), toY(116) - toY(20));
+    mmCtx.fillRect(toX(-95), toY(-10), Math.max(3, toX(-89) - toX(-95)), toY(104) - toY(-10));
+    mmCtx.fillRect(toX(89), toY(-10), Math.max(3, toX(95) - toX(89)), toY(104) - toY(-10));
+    CURVED_ROAD_SPLINES.forEach(sp => {
+      mmCtx.beginPath();
+      sp.pts.forEach(([px, pz], pi) => { if (pi === 0) mmCtx.moveTo(toX(px), toY(pz)); else mmCtx.lineTo(toX(px), toY(pz)); });
+      mmCtx.stroke();
+    });
+    // East Maligaya Rotonda Ring
+    mmCtx.beginPath(); mmCtx.arc(toX(ROTONDA_CENTER.x), toY(ROTONDA_CENTER.z), 6.5, 0, Math.PI * 2); mmCtx.stroke();
+    mmCtx.fillStyle = '#fde047'; mmCtx.beginPath(); mmCtx.arc(toX(ROTONDA_CENTER.x), toY(ROTONDA_CENTER.z), 2.2, 0, Math.PI * 2); mmCtx.fill();
 
     LOCATIONS.forEach(loc => {
       const bx = toX(loc.x - loc.w / 2), by = toY(loc.z - loc.d / 2);
       mmCtx.fillStyle = loc.mapColor;
-      mmCtx.fillRect(bx, by, Math.max(5, toX(loc.x + loc.w / 2) - bx), Math.max(5, toY(loc.z + loc.d / 2) - by));
+      mmCtx.fillRect(bx, by, Math.max(4, toX(loc.x + loc.w / 2) - bx), Math.max(4, toY(loc.z + loc.d / 2) - by));
     });
 
     // Backyard Farm Gate marker beside Bahay #14
     mmCtx.fillStyle = '#4ade80';
-    mmCtx.fillRect(toX(-73.8) - 3, toY(-21.5) - 3, 6, 6);
+    mmCtx.fillRect(toX(-73.8) - 2.5, toY(-21.5) - 2.5, 5, 5);
 
     if (ctx.world) {
       mmCtx.fillStyle = '#f87171';
@@ -1087,9 +1180,13 @@ export function createHudSystem(clearAllKeys) {
       mmCtx.beginPath(); mmCtx.arc(toX(ctx.gpsPin.x), toY(ctx.gpsPin.z), pulse, 0, Math.PI * 2); mmCtx.stroke();
     }
     drawMinimapPlayer(toX(g.player.x), toY(g.player.z));
-    document.getElementById('mm-zone').textContent = g.player.z < -4
-      ? 'NORTH & BUKID'
-      : (g.player.z < 21 ? 'PLAZA & MALL' : (g.player.z < 52 ? 'CREEK & CAMPUS' : 'AGRI STRIP'));
+    document.getElementById('mm-zone').textContent = g.player.x > 106
+      ? 'EAST ROTONDA'
+      : (g.player.x < -108
+        ? 'WEST PASEO'
+        : (g.player.z > 92
+          ? 'AVENIDA RIZAL'
+          : (g.player.z < -4 ? 'NORTH & BUKID' : (g.player.z < 21 ? 'PLAZA & MALL' : (g.player.z < 52 ? 'ILOG & CAMPUS' : 'AGRI STRIP')))));
   };
 
   ui.openFullMap = (filter = 'all', region = 'town') => {
@@ -1102,10 +1199,10 @@ export function createHudSystem(clearAllKeys) {
       if (['lrt', 'mall', 'toda'].includes(id)) return 'transit';
       return 'shops';
     };
-    ui.openModal('🗺️ MALIGAYA CROSSING, BUKID & GRAND BAGUIO GPS MAP', (body) => {
+    ui.openModal('🗺️ MALIGAYA CROSSING 2× CITY, BUKID & GRAND BAGUIO GPS MAP', (body) => {
       const filters = [['all', '🌐 All'], ['farm', '🌾 Farm & Cozy'], ['jobs', '💼 Jobs'], ['food', '🍛 Food'], ['study', '📚 Study'], ['shops', '🛍️ Shops'], ['transit', '🚆 Transit']];
       body.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-        <button class="px-btn ${region === 'town' ? 'primary' : ''}" id="fm-r-town">🏘️ Town</button>
+        <button class="px-btn ${region === 'town' ? 'primary' : ''}" id="fm-r-town">🏘️ 2× City</button>
         <button class="px-btn ${region === 'farm' ? 'primary' : ''}" id="fm-r-farm">🌾 Backyard Farm</button>
         <button class="px-btn ${region === 'cbd' ? 'primary' : ''}" id="fm-r-cbd">🏙️ Makati CBD</button>
         <button class="px-btn ${region === 'baguio' ? 'primary' : ''}" id="fm-r-baguio">🌲 Grand Baguio 3×</button>
@@ -1150,18 +1247,42 @@ export function createHudSystem(clearAllKeys) {
         mctx.strokeStyle = '#38bdf8'; mctx.lineWidth = 4; mctx.beginPath(); mctx.moveTo(12, 18); mctx.lineTo(W - 12, 18); mctx.stroke();
         mctx.fillStyle = '#38bdf8'; mctx.font = 'bold 12px monospace'; mctx.fillText('LRT-2 VIADUCT', 18, 14);
 
-        // Maligaya Creek
-        mctx.fillStyle = '#0284c7';
-        mctx.fillRect(14, toY(49), W - 28, Math.max(5, toY(54) - toY(49)));
+        // Curved Meandering Ilog Maligaya River + 7 Bridges
+        mctx.strokeStyle = '#0284c7'; mctx.lineWidth = 8;
+        mctx.beginPath();
+        for (let rx = TOWN_MIN_X; rx <= TOWN_MAX_X; rx += 8) {
+          const mx = toX(rx), my = toY(getRiverCenterZ(rx));
+          if (rx === TOWN_MIN_X) mctx.moveTo(mx, my); else mctx.lineTo(mx, my);
+        }
+        mctx.stroke();
+        mctx.fillStyle = '#7dd3fc'; mctx.font = 'bold 10px monospace';
+        mctx.fillText('ILOG MALIGAYA RIVER', toX(-185), toY(getRiverCenterZ(-185)) - 8);
 
-        // Full 2x Road Network
-        mctx.fillStyle = '#334155';
-        mctx.fillRect(14, toY(-14.8), W - 28, toY(-5.2) - toY(-14.8));
-        mctx.fillRect(14, toY(20.8), W - 28, toY(29.2) - toY(20.8));
-        mctx.fillRect(14, toY(56.0), W - 28, toY(64.0) - toY(56.0));
-        mctx.fillRect(toX(-4.2), toY(20), toX(4.2) - toX(-4.2), toY(90) - toY(20));
-        mctx.fillRect(toX(-96), toY(-10), toX(-88) - toX(-96), toY(90) - toY(-10));
-        mctx.fillRect(toX(88), toY(-10), toX(96) - toX(88), toY(90) - toY(-10));
+        // Core Grid + Curved Organic Expansion Boulevards + East Maligaya Rotonda!
+        mctx.fillStyle = '#334155'; mctx.strokeStyle = '#334155'; mctx.lineWidth = 7;
+        mctx.fillRect(toX(-94), toY(-14), toX(94) - toX(-94), Math.max(6, toY(-6) - toY(-14)));
+        mctx.fillRect(toX(-94), toY(21), toX(94) - toX(-94), Math.max(6, toY(29) - toY(21)));
+        mctx.fillRect(toX(-94), toY(56), toX(94) - toX(-94), Math.max(6, toY(64) - toY(56)));
+        mctx.fillRect(toX(-4), toY(20), Math.max(5, toX(4) - toX(-4)), toY(116) - toY(20));
+        mctx.fillRect(toX(-95), toY(-10), Math.max(5, toX(-89) - toX(-95)), toY(104) - toY(-10));
+        mctx.fillRect(toX(89), toY(-10), Math.max(5, toX(95) - toX(89)), toY(104) - toY(-10));
+        CURVED_ROAD_SPLINES.forEach(sp => {
+          mctx.beginPath();
+          sp.pts.forEach(([px, pz], pi) => { if (pi === 0) mctx.moveTo(toX(px), toY(pz)); else mctx.lineTo(toX(px), toY(pz)); });
+          mctx.stroke();
+        });
+        // East Maligaya Rotonda Ring & Label
+        mctx.beginPath(); mctx.arc(toX(ROTONDA_CENTER.x), toY(ROTONDA_CENTER.z), 16, 0, Math.PI * 2); mctx.stroke();
+        mctx.fillStyle = '#3b8c47'; mctx.beginPath(); mctx.arc(toX(ROTONDA_CENTER.x), toY(ROTONDA_CENTER.z), 11, 0, Math.PI * 2); mctx.fill();
+        mctx.fillStyle = '#fde047'; mctx.font = 'bold 10px monospace';
+        mctx.fillText('ROTONDA', toX(ROTONDA_CENTER.x) - 22, toY(ROTONDA_CENTER.z) + 3);
+        mctx.fillStyle = '#94a3b8';
+        mctx.fillText('WEST PASEO', toX(-195), toY(14));
+        mctx.fillText('AVENIDA RIZAL SOUTH BLVD', toX(-62), toY(126));
+        RIVER_BRIDGES.forEach(br => {
+          mctx.fillStyle = br.vehicle ? '#cbd5e1' : '#d97706';
+          mctx.fillRect(toX(br.x) - 3, toY(getRiverCenterZ(br.x)) - 6, 6, 12);
+        });
 
         // Plaza
         mctx.fillStyle = '#2d6a4f';
@@ -1326,10 +1447,18 @@ export function createHudSystem(clearAllKeys) {
           ? [['gm-q-wx', '🌦️', 'Cycle Sky', 'WX']]
           : [['gm-q-map', '🗺️', 'GPS Map', '[M]']])
       ];
+      const hasShift = !!(g.todaShift || g.medMission || g.ecoPatrol || g.delivery);
       body.innerHTML = `<div class="menu-quick-grid">${quickTiles.map(([id, ico, lbl, key]) =>
         `<button class="menu-qtile" id="${id}" type="button"><span class="mq-ico">${ico}</span><span>${lbl}</span><span class="mq-key">${key}</span></button>`
       ).join('')}</div>
       <div class="item-list">
+        ${hasShift ? `<div class="item-row" style="border-color:#ef4444;background:rgba(127,29,29,0.32);">
+          <div class="item-info">
+            <div class="item-name">🏳️ Ongoing Shift Active — Opt Out / Forfeit</div>
+            <div class="item-desc">Cancel your current TODA, Medical Mission, Eco-Patrol, or Delivery (forfeits potential gains &amp; returns loaner trike).</div>
+          </div>
+          <button class="px-btn primary" id="gm-quit-shift">QUIT SHIFT</button>
+        </div>` : ''}
         <div class="item-row">
           <div class="item-info">
             <div class="item-name">📱 Touch Controls: <strong style="color:#38bdf8;">${isDpad ? 'Classic D-Pad' : 'Adaptive Floating 360° Joystick'}</strong></div>
@@ -1374,6 +1503,7 @@ export function createHudSystem(clearAllKeys) {
       </div>`;
 
       const wireQ = (id, fn) => { const el = body.querySelector('#' + id); if (el) el.addEventListener('click', fn); };
+      wireQ('gm-quit-shift', () => { ui.closeModal(); ui.quitActiveShift(); });
       wireQ('gm-q-bag',   () => { ui.closeModal(); ui.openBagMenu(); });
       wireQ('gm-q-skill', () => { ui.closeModal(); ui.openSkillsAndHearts(); });
       wireQ('gm-q-story', () => { ui.closeModal(); ui.openQuestMenu(); });
@@ -1503,10 +1633,12 @@ export function createHudSystem(clearAllKeys) {
         ui.addToast('🔄 Fresh Day 1 started! Kaya natin to, Jun-Jun!', 'gold');
       });
       body.querySelector('#gm-title').addEventListener('click', () => {
+        if (ctx.game.started) saveGame('auto');
         ui.closeModal();
         ctx.game.started = false;
         ctx.game.paused = false;
         ctx.gpsPin = null;
+        if (ui.syncTitleSaveBtns) ui.syncTitleSaveBtns();
         document.body.classList.add('on-title');
         document.getElementById('title-screen').style.display = 'flex';
       });
@@ -1539,7 +1671,7 @@ export function createHudSystem(clearAllKeys) {
         <button class="px-btn green" id="eod-wake" style="font-size:12px;padding:10px 22px;">☀️ WAKE UP — START DAY ${g.day}!</button>
       </div>`;
       body.querySelector('#eod-wake').addEventListener('click', () => { ctx.AudioSys.sfxGood(); ui.closeModal(); });
-    }, false);
+    }, true);
   };
 
   ui.openGfxPanel = () => {

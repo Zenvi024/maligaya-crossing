@@ -365,7 +365,7 @@ export function createMinigames() {
         });
       };
       render();
-    });
+    }, false);
   };
 
   // 4. Jeepney Car Wash Rush (Rich 480x175 Animated Sarao Jeepney + Suds & Sparkles!)
@@ -438,7 +438,7 @@ export function createMinigames() {
           ctx.ui.advanceTime(40); saveGame();
         }
       });
-    });
+    }, false);
   };
 
   // 5. Halo-Halo Master Mixing Game (Randomized 7-Ingredient Customer Orders + Dynamic Crystal Glass!)
@@ -615,7 +615,7 @@ export function createMinigames() {
         });
         grid.appendChild(b);
       });
-    });
+    }, false);
   };
 
   // 6. Classic Pinoy Sipa Kick-Up Challenge (Animated 2D Courtyard + Lakas cost + 1x/day prize!)
@@ -689,7 +689,7 @@ export function createMinigames() {
           }
         } else ctx.AudioSys.sfxBad();
       });
-    });
+    }, false);
   };
 
   // 7. Barangay Side-Quest Bulletin Board
@@ -1607,7 +1607,7 @@ export function createMinigames() {
           ctx.ui.addToast('🥊 Whiffed! Time your punch inside the green/gold zone!', 'warn');
         }
       });
-    });
+    }, false);
   };
 
   // 19. KANTO RETRO CLAW MACHINE MINIGAME (Animated 480x195 Glass Cabinet + Left/Right + Drop Grab!)

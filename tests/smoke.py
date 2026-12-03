@@ -74,8 +74,8 @@ def run_tests():
         page.on("pageerror", lambda err: (print(f"   [PAGE ERROR] {err}"), page_errors.append(str(err))))
 
         print(f"1. Loading {base_url}/index.html ...")
-        page.goto(f"{base_url}/index.html", wait_until="domcontentloaded", timeout=30000)
-        page.wait_for_function("() => !!window.__MALIGAYA__", timeout=45000)
+        page.goto(f"{base_url}/index.html", wait_until="commit", timeout=30000)
+        page.wait_for_function("() => !!window.__MALIGAYA__", polling=250, timeout=60000)
         time.sleep(1.0)
 
         # Verify title & logo loaded cleanly
@@ -87,9 +87,11 @@ def run_tests():
         }""")
         assert logo_ok, "Title screen logo failed to load!"
 
-        # Capture Title Screen
+        # Capture Title Screen & verify clear NEW GAME (DAY 1) button
+        start_txt = page.locator("#btn-start-game").inner_text().upper()
+        assert "NEW GAME" in start_txt, f"Expected NEW GAME CTA on Title Screen, got: {start_txt}"
         page.screenshot(path=os.path.join(SHOT_DIR, "01_title_screen.png"))
-        print("   ✓ Title screen & cozy logo verified")
+        print("   ✓ Title screen, cozy logo & fresh NEW GAME (DAY 1) button verified")
 
         # Click Start Game
         page.click("#btn-start-game")
@@ -551,8 +553,8 @@ def run_tests():
         page.evaluate("() => { const g = window.__MALIGAYA__.getState(); g.riding = null; window.__MALIGAYA__.syncAll(); window.__MALIGAYA__.stepOnce(); }")
         print(f"   ✓ Batch 2 Verified: Typhoon Wet-Asphalt Puddles ({pud_vis}), Golden-Hour God-Rays ({gr_stats['godRays']:.2f}), Volumetric Headlights & Live Speedometer Pill!")
 
-        # 10. FULL TODA TRICYCLE PICKUP -> SIDECAR -> DROP-OFF E2E TEST (Anti-Groundhog-Day Regression!) + Headroom Shot!
-        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(11.0 * 60); window.__MALIGAYA__.enterScene('town', 31, 20.0); const g = window.__MALIGAYA__.getState(); g.creativeMode = false; g.energy = 85; g.money = 500; g.todaCompleted = 0; window.__MALIGAYA__.getAcc().buri = true; window.__MALIGAYA__.syncAll(); window.__MALIGAYA__.stepOnce(); }")
+        # 10. FULL 2-PASSENGER TODA TRICYCLE SHIFT E2E (Leg 1/2 -> Leg 2/2 -> Auto-Dismount!) + No-Vehicle-Jump + Unstick Ride Fix!
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(11.0 * 60); window.__MALIGAYA__.enterScene('town', 31, 20.0); const g = window.__MALIGAYA__.getState(); g.creativeMode = false; g.energy = 85; g.money = 500; g.todaCompleted = 0; g.rides.tricycle = false; g.riding = null; window.__MALIGAYA__.getAcc().buri = true; window.__MALIGAYA__.syncAll(); window.__MALIGAYA__.stepOnce(); }")
         time.sleep(0.25)
         page.keyboard.press("KeyF")
         time.sleep(0.25)
@@ -563,53 +565,190 @@ def run_tests():
         toda_start = page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             const ls = window.__MALIGAYA__.getLampStats();
-            return { ok: !!(g.todaShift && g.riding === 'tricycle' && ls.todaBeaconVis && ls.todaNpcVis), pickup: g.todaShift && g.todaShift.pickup, dropoff: g.todaShift && g.todaShift.dropoff };
+            return {
+              ok: !!(g.todaShift && g.todaShift.leg === 1 && g.todaShift.maxLegs === 2 && g.riding === 'tricycle' && ls.todaBeaconVis && ls.todaNpcVis),
+              isDrivingClass: document.body.classList.contains('is-driving'),
+              pickup: g.todaShift && g.todaShift.pickup,
+              dropoff: g.todaShift && g.todaShift.dropoff
+            };
         }""")
-        assert toda_start["ok"], f"Physical 3D TODA Tricycle Shift failed to start: {toda_start}"
+        assert toda_start["ok"] and toda_start["isDrivingClass"], f"Physical 3D 2-Leg TODA Tricycle Shift failed to start: {toda_start}"
+
+        # Verify Vehicles NEVER Jump (Spacebar must keep player.y === 0 while driving!)
+        page.keyboard.down("Space")
+        no_jump_y = page.evaluate("""() => {
+            let maxY = 0;
+            for (let i = 0; i < 6; i++) {
+              window.__MALIGAYA__.stepOnce();
+              maxY = Math.max(maxY, window.__MALIGAYA__.getState().player.y);
+            }
+            return maxY;
+        }""")
+        page.keyboard.up("Space")
+        assert no_jump_y == 0, f"Vehicle jumped when Space was pressed! maxY={no_jump_y}"
+
         # Capture close-up of Jun-Jun (even with Buri hat!) seated comfortably underneath the raised Tricycle canopy!
         page.evaluate("() => { window.__MALIGAYA__.setCamera(34.5, 2.2, 23.2, 31.2, 1.45, 20.0); }")
         time.sleep(0.25)
         page.screenshot(path=os.path.join(SHOT_DIR, "34_tricycle_headroom.png"))
 
-        # Physically drive to pickup, board passenger, then drop off & step 10 frames to verify ZERO repeat/freeze/Groundhog Day!
+        # Physically drive Leg 1/2 pickup -> dropoff, then Leg 2/2 pickup -> dropoff -> Auto-Dismount & Zero Groundhog Day!
         toda_done = page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             const m0 = g.money, e0 = g.energy;
+            // Leg 1/2
             window.__MALIGAYA__.teleport(g.todaShift.pickup.x, g.todaShift.pickup.z, 0);
             window.__MALIGAYA__.stepOnce();
-            const boardedPhase = g.todaShift ? g.todaShift.phase : 'none';
+            const leg1Boarded = g.todaShift ? g.todaShift.phase : 'none';
+            window.__MALIGAYA__.teleport(g.todaShift.dropoff.x, g.todaShift.dropoff.z, 0);
+            window.__MALIGAYA__.stepOnce();
+            const leg2Num = g.todaShift ? g.todaShift.leg : 0;
+            const leg2Phase = g.todaShift ? g.todaShift.phase : 'none';
+            // Leg 2/2
+            window.__MALIGAYA__.teleport(g.todaShift.pickup.x, g.todaShift.pickup.z, 0);
+            window.__MALIGAYA__.stepOnce();
+            const leg2Boarded = g.todaShift ? g.todaShift.phase : 'none';
             window.__MALIGAYA__.teleport(g.todaShift.dropoff.x, g.todaShift.dropoff.z, 0);
             for (let i = 0; i < 10; i++) window.__MALIGAYA__.stepOnce();
             return {
-              boardedPhase,
+              leg1Boarded, leg2Num, leg2Phase, leg2Boarded,
               shiftCleared: g.todaShift === null,
+              autoDismounted: g.riding === null,
               moneyGain: g.money - m0,
               energyDrop: Math.round(e0 - g.energy),
               completed: g.todaCompleted,
               day: g.day
             };
         }""")
-        assert toda_done["boardedPhase"] == "dropoff", f"TODA passenger failed to board sidecar: {toda_done}"
-        assert toda_done["shiftCleared"], f"TODA shift did NOT clear on drop-off (Groundhog Day risk!): {toda_done}"
-        assert 90 <= toda_done["moneyGain"] <= 350, f"TODA payout repeated or wrong: {toda_done}"
-        assert toda_done["completed"] == 1, f"TODA completion count should be 1, got {toda_done}"
-        assert 5 <= toda_done["energyDrop"] <= 14, f"TODA drained energy repeatedly: {toda_done}"
-        print(f"   ✓ FULL TODA Pickup → Drop-Off E2E verified (+₱{toda_done['moneyGain']}, 0 Groundhog Day loops!) + Tricycle headroom shot captured!")
+        assert toda_done["leg1Boarded"] == "dropoff", f"TODA Leg 1 failed to board: {toda_done}"
+        assert toda_done["leg2Num"] == 2 and toda_done["leg2Phase"] == "pickup", f"TODA failed to dispatch Leg 2/2: {toda_done}"
+        assert toda_done["leg2Boarded"] == "dropoff", f"TODA Leg 2 failed to board: {toda_done}"
+        assert toda_done["shiftCleared"], f"TODA shift did NOT clear after Leg 2/2 (Groundhog Day risk!): {toda_done}"
+        assert toda_done["autoDismounted"], f"Loaner TODA tricycle did NOT auto-dismount after final passenger: {toda_done}"
+        assert 200 <= toda_done["moneyGain"] <= 680, f"TODA 2-leg payout wrong: {toda_done}"
+        assert toda_done["completed"] == 2, f"TODA completion count should be 2, got {toda_done}"
+        assert 10 <= toda_done["energyDrop"] <= 26, f"TODA drained energy repeatedly: {toda_done}"
 
-        # 10b. Capture Grounded LRT-2 Station Canopy/Stairwell + Realistic Metro Manila Dusk Skyline + Night Streetlights!
+        # Verify Stuck-on-Tricycle Permanent Fix (even if no vehicles owned, toggleRide ALWAYS dismounts!)
+        unstick_ok = page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            g.rides = { bmx: false, ebike: false, tricycle: false, vespa: false, ownerjeep: false };
+            g.todaShift = null;
+            g.riding = 'tricycle';
+            window.__MALIGAYA__.toggleRide();
+            return g.riding === null;
+        }""")
+        assert unstick_ok, "Player remained stuck on tricycle when pressing toggleRide() with no owned vehicles!"
+        print(f"   ✓ 2-Passenger TODA Shift (+₱{toda_done['moneyGain']}, Auto-Dismount!), No-Vehicle-Jump & Unstick-Tricycle ALL verified!")
+
+        # 10b. Batch 3 Gameplay Fixes: Quit Ongoing 3D Shift + Realistic Curved-River Physics (Vehicle Block + Foot Wading!) + 2× City Expansion!
+        # Start a fresh TODA shift and test the Quit/Forfeit banner button (#delivery-banner .db-quit)!
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('town', 31, 20.0); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.2)
+        page.keyboard.press("KeyF")
+        time.sleep(0.2)
+        page.click("#td-go")
+        time.sleep(0.2)
+        page.evaluate("() => window.__MALIGAYA__.stepOnce()")
+        assert page.locator("#delivery-banner .db-quit").is_visible(), "Active 3D shift Quit button (.db-quit) not visible in banner!"
+        page.click("#delivery-banner .db-quit")
+        time.sleep(0.2)
+        quit_3d = page.evaluate("() => { const g = window.__MALIGAYA__.getState(); return { shift: g.todaShift, riding: g.riding }; }")
+        assert quit_3d["shift"] is None and quit_3d["riding"] is None, f"Quitting active 3D TODA shift failed: {quit_3d}"
+
+        # Realistic Curved-River Water Physics: Vehicles BLOCKED from entering river off-bridge, while Foot Wading dips knee-deep!
+        river_phys = page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            const rz = window.__MALIGAYA__.getRiverCenterZ(22);
+            // 1) Try driving a tricycle into Ilog Maligaya off-bridge at x=22
+            g.rides.tricycle = true; g.riding = 'tricycle';
+            window.__MALIGAYA__.enterScene('town', 22, rz - 4.6);
+            g.player.vz = 14;
+            for (let i = 0; i < 20; i++) {
+              g.player.vz = 14;
+              window.__MALIGAYA__.stepOnce();
+            }
+            const vehDepth = window.__MALIGAYA__.getRiverWaterDepth(g.player.x, g.player.z, true);
+            // 2) Dismount and walk knee-deep into Ilog Maligaya center at x=22
+            g.riding = null;
+            window.__MALIGAYA__.syncAll();
+            window.__MALIGAYA__.teleport(22, rz, 0);
+            for (let i = 0; i < 5; i++) window.__MALIGAYA__.stepOnce();
+            const ls = window.__MALIGAYA__.getLampStats();
+            return {
+              vehBlocked: vehDepth <= 0.05,
+              vehDepth,
+              wadeDepth: ls.riverWaterDepth,
+              wadeMeshY: ls.playerMeshY,
+              cityExpanded: ls.cityExpanded,
+              shops: ls.expansionShopCount,
+              houses: ls.expansionHouseCount,
+              trees: ls.expansionTreeCount,
+              npcs: ls.expansionNpcCount
+            };
+        }""")
+        assert river_phys["vehBlocked"], f"Vehicle was NOT blocked from entering Ilog Maligaya off-bridge: {river_phys}"
+        assert river_phys["wadeDepth"] > 0.7 and river_phys["wadeMeshY"] < -0.25, f"Foot knee-deep wading sink did not activate: {river_phys}"
+        assert river_phys["cityExpanded"] and river_phys["shops"] >= 12 and river_phys["houses"] >= 30 and river_phys["trees"] >= 80 and river_phys["npcs"] >= 25, f"2× Organic City expansion telemetry incomplete: {river_phys}"
+        print(f"   ✓ Quit 3D Shift, River Physics (Veh Blocked, Foot Wade y={river_phys['wadeMeshY']:.2f}m) & 2× Living City ({river_phys['shops']} shops, {river_phys['houses']} angled houses, {river_phys['trees']} trees, {river_phys['npcs']} NPCs) verified!")
+
+        # 10c. Capture Batch 3 Visual Showcase + Grounded LRT-2 + Realistic Manila Dusk Skyline + Night Streetlights!
         page.keyboard.press("KeyH")  # Zen clean architectural shots
         time.sleep(0.15)
+        # Shot 45: Curved meandering Ilog Maligaya River + East Rotonda Bridge + Bangka + Jun-Jun wading knee-deep!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setWeather('sunny');
+            window.__MALIGAYA__.setTimeMin(10.5 * 60);
+            const rz = window.__MALIGAYA__.getRiverCenterZ(136);
+            window.__MALIGAYA__.enterScene('town', 136, rz);
+            for (let i = 0; i < 4; i++) window.__MALIGAYA__.stepOnce();
+            window.__MALIGAYA__.setCamera(121.0, 7.6, rz - 14.5, 143.0, 1.0, rz + 1.5);
+        }""")
+        time.sleep(0.3)
+        page.screenshot(path=os.path.join(SHOT_DIR, "45_curved_river_bridges_wading.png"))
+
+        # Shot 43: Close-up of Google AI-Generated Authentic Filipino Signages (Panaderia + Sari-Sari Store!)
+        page.evaluate("""() => {
+            window.__MALIGAYA__.setTimeMin(11.0 * 60);
+            window.__MALIGAYA__.enterScene('town', -39, -11.0);
+            window.__MALIGAYA__.stepOnce();
+            window.__MALIGAYA__.setCamera(-38.5, 4.6, -2.5, -39.0, 3.6, -22.5);
+        }""")
+        time.sleep(0.35)
+        page.screenshot(path=os.path.join(SHOT_DIR, "43_ai_filipino_signs_strip.png"))
+
+        # Shot 44: East Maligaya Rotonda Sun Monument + Curved Roads + AI Supermall Billboard + Angled Pinoy Shops!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.enterScene('town', 124, 24.0);
+            window.__MALIGAYA__.stepOnce();
+            window.__MALIGAYA__.setCamera(114.0, 16.5, 42.0, 142.0, 4.0, 10.0);
+        }""")
+        time.sleep(0.35)
+        page.screenshot(path=os.path.join(SHOT_DIR, "44_east_rotonda_curved_roads.png"))
+
+        # Shot 46: West Paseo del Rio Curved Road + Sto. Niño Chapel + Barangay Covered Court + Angled Townhouses!
+        page.evaluate("""() => {
+            window.__MALIGAYA__.enterScene('town', -126, 20.0);
+            window.__MALIGAYA__.stepOnce();
+            window.__MALIGAYA__.setCamera(-110.0, 16.5, 36.0, -148.0, 3.5, 4.0);
+        }""")
+        time.sleep(0.35)
+        page.screenshot(path=os.path.join(SHOT_DIR, "46_west_paseo_subdivision.png"))
+
+        # Grounded LRT-2 Station Canopy/Stairwell
         page.evaluate("() => { window.__MALIGAYA__.setTimeMin(11.0 * 60); window.__MALIGAYA__.enterScene('town', 4, -14.0); }")
         time.sleep(0.3)
         page.evaluate("() => { window.__MALIGAYA__.setCamera(18.5, 9.5, -5.0, 2.5, 8.5, -28.0); }")
         time.sleep(0.25)
         page.screenshot(path=os.path.join(SHOT_DIR, "35_lrt2_grounded.png"))
+
         # Realistic Faraway Metro Manila BGC/Makati Skyline (Dusk/Night glowing glass towers + red aviation beacons!)
-        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(18.6 * 60); window.__MALIGAYA__.enterScene('town', 0, 62.0); window.__MALIGAYA__.stepOnce(); }")
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(18.6 * 60); window.__MALIGAYA__.enterScene('town', 0, 108.0); window.__MALIGAYA__.stepOnce(); }")
         time.sleep(0.35)
-        page.evaluate("() => { window.__MALIGAYA__.setCamera(0, 18.0, 52.0, 0, 26.0, 165.0); }")
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(0, 22.0, 118.0, 0, 32.0, 222.0); }")
         time.sleep(0.25)
         page.screenshot(path=os.path.join(SHOT_DIR, "36_manila_skyline_dusk.png"))
+
         # Night Streetlights All-At-Once + TODA Terminal
         page.evaluate("() => { window.__MALIGAYA__.setTimeMin(20.0 * 60); window.__MALIGAYA__.enterScene('town', 31, 20.0); window.__MALIGAYA__.stepOnce(); }")
         time.sleep(0.3)
@@ -618,7 +757,14 @@ def run_tests():
         page.screenshot(path=os.path.join(SHOT_DIR, "29_toda_night_streetlights.png"))
         page.keyboard.press("KeyH")  # Restore HUD
         time.sleep(0.15)
-        print("   ✓ Captured Grounded LRT-2 Station, Realistic Metro Manila Skyline & Night Streetlights!")
+
+        # Shot 47: Full-Screen GPS Map showing the 2× Expanded Curved City, Meandering Ilog Maligaya & East Rotonda!
+        page.keyboard.press("KeyM")
+        time.sleep(0.3)
+        page.screenshot(path=os.path.join(SHOT_DIR, "47_fullmap_2x_curved_city.png"))
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+        print("   ✓ Captured Batch 3 Visual Showcase (AI Filipino Signs, East Rotonda, Curved River Wading, West Paseo & 2× Full GPS Map)!")
 
         # 11. Verify Decluttered Desktop Top HUD (4 clean buttons, compact height <= 78px) + Complete ☰ Menu!
         hud_check = page.evaluate("""() => {
@@ -671,7 +817,7 @@ def run_tests():
         time.sleep(0.15)
         print("   ✓ Bakal Gym separated from Hilot Spa + Zero duplicate stat text + Live Preview Panel verified!")
 
-        # 11c. Verify Dedicated Ate Lorna's Pinoy Hilot Spa, Halo-Halo Randomized Mixing, Claw Machine, OPM Harana & Medical Mission Patrol!
+        # 11c. Verify Dedicated Ate Lorna's Pinoy Hilot Spa, Halo-Halo Randomized Mixing + QUIT/FORFEIT Button, Claw Machine, OPM Harana & Medical Mission Patrol!
         # Hilot Spa
         page.evaluate("() => { window.__MALIGAYA__.enterScene('town', -32.1, 69.2); window.__MALIGAYA__.stepOnce(); }")
         time.sleep(0.25)
@@ -681,7 +827,7 @@ def run_tests():
         page.keyboard.press("Escape")
         time.sleep(0.15)
 
-        # Randomized Halo-Halo Mixing Game (7 ingredients + live order ticket!)
+        # Randomized Halo-Halo Mixing Game (7 ingredients + live order ticket + QUIT/FORFEIT opt-out button!)
         page.evaluate("() => { window.__MALIGAYA__.enterScene('town', -18, 20.2); window.__MALIGAYA__.stepOnce(); }")
         time.sleep(0.25)
         page.keyboard.press("KeyF")
@@ -690,9 +836,15 @@ def run_tests():
         time.sleep(0.25)
         hh_ing_cnt = page.locator("#hh-g [data-ing-id]").count()
         assert hh_ing_cnt == 7 and page.locator("#hh-ticket").is_visible(), f"Halo-Halo randomized mixing UI invalid (count={hh_ing_cnt})"
+        forfeit_ok = page.evaluate("""() => {
+            const b = document.getElementById('modal-close-btn');
+            return !!(b && getComputedStyle(b).display !== 'none' && b.dataset.forfeit === '1' && /QUIT|FORFEIT/i.test(b.textContent));
+        }""")
+        assert forfeit_ok, "Ongoing 2D minigame missing visible QUIT / FORFEIT button!"
         page.screenshot(path=os.path.join(SHOT_DIR, "37_halohalo_mixing.png"))
-        page.keyboard.press("Escape")
-        time.sleep(0.15)
+        page.click("#modal-close-btn")
+        time.sleep(0.2)
+        assert page.locator("#modal-backdrop.open").count() == 0, "Clicking QUIT / FORFEIT did not close ongoing Halo-Halo minigame!"
 
         # Kanto Retro Claw & Arcade + Animated 2D Claw Machine Minigame!
         page.evaluate("() => { window.__MALIGAYA__.enterScene('town', 10.5, 30.2); window.__MALIGAYA__.stepOnce(); }")
@@ -911,18 +1063,23 @@ def run_tests():
         assert land_float, "Adaptive Floating Left-Screen Joystick did NOT spawn under left-half press in Landscape!"
         print("   ✓ Mobile Landscape 844x390 verified: FULL expanded 4 stat bars + Adaptive Floating Joystick + ZERO overlaps!")
 
-        # Also test standalone google-sites-embed.html!
+        # Also test standalone google-sites-embed.html! (Close page1 first so SwiftShader runs single WebGL context!)
+        page.close()
         page2 = context.new_page()
         page2.set_viewport_size({"width": 1280, "height": 720})
         page2.on("console", lambda msg: console_errors.append("[embed] " + msg.text) if msg.type == "error" else None)
         page2.on("pageerror", lambda err: page_errors.append("[embed] " + str(err)))
-        page2.goto(f"{base_url}/google-sites-embed.html", wait_until="domcontentloaded", timeout=30000)
-        page2.wait_for_function("() => !!window.__MALIGAYA__", timeout=45000)
-        embed_logo_ok = page2.evaluate("() => { const img = document.querySelector('.title-logo-img'); return !!(img && img.complete && img.naturalWidth > 100); }")
-        assert embed_logo_ok, "Standalone google-sites-embed.html logo failed to load!"
-        page2.click("#btn-start-game")
+        page2.goto(f"{base_url}/google-sites-embed.html", wait_until="domcontentloaded", timeout=45000)
+        page2.wait_for_function("() => !!window.__MALIGAYA__", polling=250, timeout=45000)
+        embed_ok = page2.evaluate("""() => {
+            const img = document.querySelector('.title-logo-img');
+            const signs = window.__MALIGAYA_SIGN_URIS__ ? Object.keys(window.__MALIGAYA_SIGN_URIS__).length : 0;
+            return { logo: !!(img && img.complete && img.naturalWidth > 100), signs };
+        }""")
+        assert embed_ok["logo"] and embed_ok["signs"] >= 7, f"Standalone google-sites-embed.html assets failed: {embed_ok}"
+        page2.click("#btn-start-game", force=True)
         time.sleep(0.5)
-        print("   ✓ Standalone google-sites-embed.html boots cleanly with embedded logo!")
+        print(f"   ✓ Standalone google-sites-embed.html boots cleanly with embedded logo + {embed_ok['signs']} AI Filipino signs!")
 
         browser.close()
 

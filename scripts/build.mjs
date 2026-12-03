@@ -43,14 +43,28 @@ async function buildAll() {
     ? 'data:image/png;base64,' + fs.readFileSync(favPath).toString('base64')
     : '';
 
+  const signsDir = path.join(root, 'assets/signs');
+  const signUris = {};
+  if (fs.existsSync(signsDir)) {
+    for (const f of fs.readdirSync(signsDir).sort()) {
+      if (f.endsWith('.webp')) {
+        const key = f.replace(/\.webp$/, '');
+        signUris[key] = 'data:image/webp;base64,' + fs.readFileSync(path.join(signsDir, f)).toString('base64');
+      }
+    }
+  }
+  const signScript = Object.keys(signUris).length
+    ? `<script>window.__MALIGAYA_SIGN_URIS__=${JSON.stringify(signUris)};</script>\n`
+    : '';
+
   let standalone = indexHtml
-    .replace('<link rel="icon" type="image/png" href="./assets/favicon.png">', favDataUri ? `<link rel="icon" type="image/png" href="${favDataUri}">` : '')
-    .replace('<link rel="stylesheet" href="./dist/styles.css">', `<style>\n${cssCode}\n</style>`)
+    .replace('<link rel="icon" type="image/png" href="./assets/favicon.png">', () => (favDataUri ? `<link rel="icon" type="image/png" href="${favDataUri}">` : ''))
+    .replace('<link rel="stylesheet" href="./dist/styles.css">', () => `<style>\n${cssCode}\n</style>`)
     .replace(
       /<picture>[\s\S]*?<\/picture>/,
-      `<img class="title-logo-img" src="${logoDataUri}" alt="Maligaya Crossing - Philippines Simulator Logo" width="390" height="252">`
+      () => `<img class="title-logo-img" src="${logoDataUri}" alt="Maligaya Crossing - Philippines Simulator Logo" width="390" height="252">`
     )
-    .replace('<script src="./dist/maligaya-crossing.bundle.js"></script>', `<script>\n${jsCode}\n</script>`);
+    .replace('<script src="./dist/maligaya-crossing.bundle.js"></script>', () => `${signScript}<script>\n${jsCode}\n</script>`);
 
   fs.writeFileSync(path.join(root, 'google-sites-embed.html'), standalone, 'utf8');
 

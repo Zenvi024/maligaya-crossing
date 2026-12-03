@@ -5,10 +5,10 @@
 export const GAME_TITLE = 'Maligaya Crossing - Philippines Simulator';
 export const STORAGE_PREFIX = 'baon_master3d_';
 
-export const TOWN_MIN_X = -132;
-export const TOWN_MAX_X = 132;
-export const TOWN_MIN_Z = -38;
-export const TOWN_MAX_Z = 95;
+export const TOWN_MIN_X = -225;
+export const TOWN_MAX_X = 225;
+export const TOWN_MIN_Z = -42;
+export const TOWN_MAX_Z = 148;
 
 export const DAYS = ['LUNES', 'MARTES', 'MIYERKULES', 'HUWEBES', 'BIYERNES', 'SABADO', 'LINGGO'];
 
@@ -512,7 +512,10 @@ export const TODA_STOPS = [
   { id: 'pamantasan',name: 'Pamantasan ng Bayan',       x: 52,   z: 30.5,fare: 110 },
   { id: 'kakanin',   name: "Lola Caring's Kakanin",     x: 22,   z: 67,  fare: 140 },
   { id: 'museum',    name: 'Maligaya Nature Museum',    x: 76.5, z: 67,  fare: 155 },
-  { id: 'agrivet',   name: "Mang Ernesto's Agrivet",    x: -76,  z: 67,  fare: 150 }
+  { id: 'agrivet',   name: "Mang Ernesto's Agrivet",    x: -76,  z: 67,  fare: 150 },
+  { id: 'rotonda',   name: 'East Maligaya Rotonda',     x: 120,  z: 12,  fare: 170 },
+  { id: 'paseo',     name: 'West Paseo Riverside Park', x: -138, z: 12,  fare: 170 },
+  { id: 'rizal',     name: 'Avenida Rizal South Blvd',  x: 0,    z: 112, fare: 180 }
 ];
 
 // Physical 3D Barangay Health Center Medical Mission Neighbor Visits!

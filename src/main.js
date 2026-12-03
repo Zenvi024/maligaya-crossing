@@ -6,7 +6,7 @@ import {
   TOWN_MIN_X, TOWN_MAX_X, TOWN_MIN_Z, TOWN_MAX_Z,
   DIFFICULTIES, LOCATIONS, MALL_STALLS, BAHAY_SPOTS, CAMPUS_SPOTS,
   CBD_SPOTS, BAGUIO_SPOTS, CHURCH_SPOTS, FARM_SPOTS, MUSEUM_SPOTS,
-  CREEK_FISH_SPOTS, INTERIOR_CAM_BOUNDS
+  CREEK_FISH_SPOTS, INTERIOR_CAM_BOUNDS, TODA_STOPS
 } from './data.js';
 import { createAudioSystem } from './audio.js';
 import {
@@ -18,6 +18,7 @@ import { createHudSystem } from './ui/hud.js';
 import { attachModalsAndInteractions } from './ui/modals.js';
 import { createMinigames } from './minigames/index.js';
 import { updateWindUniforms } from './vfx/windShader.js';
+import { getRiverWaterDepth, getRiverCenterZ } from './world/riverMath.js';
 
 let lastTime = 0;
 let rafId = null;
@@ -35,6 +36,7 @@ let vehPitch = 0;
 let prevPlayerSpd = 0;
 let prevPlayerYaw = 0;
 let puddleWetness = 0;
+let riverWarnTimer = 0;
 
 function angleDiff(target, current) {
   let d = (target - current + Math.PI) % (Math.PI * 2);
@@ -525,6 +527,38 @@ function update(dt) {
       n.mesh.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       animateLimbs(n.mesh, n.phase, true);
     });
+    // Animate 28 Extra Living NPCs strolling curved boulevards, East Rotonda & West Paseo!
+    if (w.splineWalkers && w.splineWalkers.length) {
+      for (let wi = 0; wi < w.splineWalkers.length; wi++) {
+        const sw = w.splineWalkers[wi];
+        sw.phase += dt * 7.6;
+        if (sw.orbit) {
+          sw.orbit.ang += sw.orbit.dir * sw.orbit.angSpd * dt;
+          const ox = sw.orbit.cx + Math.cos(sw.orbit.ang) * sw.orbit.rad;
+          const oz = sw.orbit.cz + Math.sin(sw.orbit.ang) * sw.orbit.rad;
+          sw.mesh.position.set(ox, 0, oz);
+          sw.mesh.rotation.y = Math.atan2(-Math.sin(sw.orbit.ang) * sw.orbit.dir, Math.cos(sw.orbit.ang) * sw.orbit.dir);
+        } else if (sw.curve) {
+          sw.t += sw.dir * sw.speed * dt;
+          if (sw.t >= 0.96) { sw.t = 0.96; sw.dir = -1; }
+          if (sw.t <= 0.04) { sw.t = 0.04; sw.dir = 1; }
+          const pt = sw.curve.getPoint(sw.t);
+          const tan = sw.curve.getTangent(sw.t);
+          const nx = -tan.z, nz = tan.x;
+          const nl = Math.hypot(nx, nz) || 1;
+          sw.mesh.position.set(pt.x + (nx / nl) * sw.sideOffset, 0, pt.z + (nz / nl) * sw.sideOffset);
+          sw.mesh.rotation.y = Math.atan2(tan.x * sw.dir, tan.z * sw.dir);
+        }
+        animateLimbs(sw.mesh, sw.phase, true);
+      }
+    }
+    if (w.riverBangkas && w.riverBangkas.length) {
+      for (let bi = 0; bi < w.riverBangkas.length; bi++) {
+        const bk = w.riverBangkas[bi];
+        bk.mesh.position.y = 0.16 + Math.sin(tNow * 2.2 + bk.phase) * 0.05;
+        bk.mesh.rotation.z = Math.sin(tNow * 1.8 + bk.phase) * 0.045;
+      }
+    }
     if (w.lrtTrainGroup) { w.lrtTrainGroup.position.x += dt * 24; if (w.lrtTrainGroup.position.x > 145) w.lrtTrainGroup.position.x = -165; }
     const windMult = g.weather === 'typhoon' ? 2.6 : (g.weather === 'rain' ? 1.6 : 1.0);
     w.swayPalms.forEach((cr, i) => { cr.rotation.z = Math.sin(tNow * 1.6 * windMult + i) * 0.045 * windMult; });
@@ -696,36 +730,68 @@ function update(dt) {
       }
     } else if (ts.phase === 'dropoff') {
       if (Math.hypot(p.x - ts.dropoff.x, p.z - ts.dropoff.z) < 5.2) {
+        const curLeg = ts.leg || 1;
+        const maxLegs = ts.maxLegs || 2;
+        const wasLoaner = !g.rides.tricycle || !!ts.loaner;
+        const lastDropId = ts.dropoff.id;
         const speedBonus = ts.timeLeft > 25 ? 25 : 0;
         const smartBonus = g.gear && g.gear.smartwatch ? 0.15 : 0;
-        const pay = Math.round((ts.fare + speedBonus) * (1 + g.skills.diskarte * 0.12 + smartBonus));
-        // CRITICAL: Clear shift state & hide beacons FIRST so drop-off can NEVER repeat!
-        g.todaShift = null;
-        if (w.todaBeacon) w.todaBeacon.visible = false;
-        if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
+        const isFinalLeg = curLeg >= maxLegs;
+        const doubleTripBonus = isFinalLeg && maxLegs >= 2 ? 60 : 0;
+        const pay = Math.round((ts.fare + speedBonus + doubleTripBonus) * (1 + g.skills.diskarte * 0.12 + smartBonus));
+
+        // CRITICAL ANTI-GROUNDHOG-DAY ORDERING: Update or clear shift state FIRST before VFX/audio/save!
+        if (!isFinalLeg) {
+          const nextPickPool = TODA_STOPS.filter(s => s.id !== lastDropId && Math.hypot(s.x - p.x, s.z - p.z) >= 22);
+          const nextPickup = (nextPickPool.length ? nextPickPool : TODA_STOPS.filter(s => s.id !== lastDropId))[Math.floor(Math.random() * (nextPickPool.length || (TODA_STOPS.length - 1)))];
+          const nextDropPool = TODA_STOPS.filter(s => s.id !== nextPickup.id && Math.hypot(s.x - nextPickup.x, s.z - nextPickup.z) >= 34);
+          const nextDropoff = (nextDropPool.length ? nextDropPool : TODA_STOPS.filter(s => s.id !== nextPickup.id))[Math.floor(Math.random() * (nextDropPool.length || (TODA_STOPS.length - 1)))];
+          const nextDist = Math.hypot(nextDropoff.x - nextPickup.x, nextDropoff.z - nextPickup.z);
+          const nextFare = Math.max(95, Math.min(195, Math.round(78 + nextDist * 0.85)));
+          g.todaShift = { phase: 'pickup', pickup: nextPickup, dropoff: nextDropoff, fare: nextFare, timeLeft: 105, leg: curLeg + 1, maxLegs, loaner: wasLoaner };
+        } else {
+          g.todaShift = null;
+          if (w.todaBeacon) w.todaBeacon.visible = false;
+          if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
+          // Auto-dismount & return loaner tricycle to TODA Terminal when final passenger drops off!
+          if (wasLoaner && !g.rides.tricycle) {
+            g.riding = null;
+          }
+        }
         w.syncRideMesh();
+
         g.money += pay;
         g.dailyIncome = (g.dailyIncome || 0) + pay;
-        g.energy = clamp(g.energy - 8, 0, 100);
-        g.mood = clamp(g.mood + 10, 0, 100);
+        g.energy = clamp(g.energy - 5, 0, 100);
+        g.mood = clamp(g.mood + 8, 0, 100);
         g.todaCompleted = (g.todaCompleted || 0) + 1;
         unlockAch('first_pay');
-        gainXP(32);
+        gainXP(isFinalLeg ? 42 : 24);
         ctx.AudioSys.sfxGood();
         if (w.particles && w.particles.spawnSparkles) w.particles.spawnSparkles(p.x, 2.2, p.z, 0xfde047);
         ui.addPopup3D(p.x, 3.4, p.z, `🛺 +₱${pay} TODA FARE!`, '#4ade80');
-        ui.addToast(`🛺 Passenger dropped off safely! Earned ₱${pay}${speedBonus ? ' (incl. Speed Tip!)' : ''}!`, 'gold');
-        ui.advanceTime(20);
+        if (!isFinalLeg) {
+          ui.addToast(`🛺 Passenger ${curLeg}/${maxLegs} dropped off (+₱${pay})! Next fare waiting at ${g.todaShift.pickup.name}!`, 'gold');
+          ui.advanceTime(12);
+        } else {
+          const retMsg = (wasLoaner && !g.rides.tricycle) ? ' Loaner Tricycle returned to TODA!' : '';
+          ui.addToast(`🛺 TODA Shift Complete (${maxLegs}/${maxLegs})! Earned +₱${pay} (+₱60 Double-Trip Bonus)!${retMsg}`, 'gold');
+          ui.advanceTime(15);
+        }
+        ui.updateHUD();
         saveGame();
       }
     }
     if (g.todaShift && g.todaShift.timeLeft <= 0) {
+      const wasLoaner = !g.rides.tricycle;
       g.todaShift = null;
       if (w.todaBeacon) w.todaBeacon.visible = false;
       if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
+      if (wasLoaner && g.riding === 'tricycle') g.riding = null;
       w.syncRideMesh();
       ctx.AudioSys.sfxBad();
-      ui.addToast('⏱️ TODA passenger couldn’t wait any longer! Return to TODA Terminal for another fare.', 'warn');
+      ui.addToast('⏱️ TODA passenger couldn’t wait any longer! Loaner Tricycle returned to TODA Terminal.', 'warn');
+      ui.updateHUD();
     }
   } else {
     if (w.todaBeacon) w.todaBeacon.visible = false;
@@ -874,6 +940,11 @@ function update(dt) {
   if (canDriveHere && g.riding === 'ownerjeep') speed *= 2.28 * tuneMult;
 
   const isDriving = !!(g.riding && canDriveHere);
+  document.body.classList.toggle('is-driving', isDriving);
+  riverWarnTimer = Math.max(0, riverWarnTimer - dt);
+  const curWaterDepth = (g.sceneMode === 'town' && !isDriving) ? getRiverWaterDepth(p.x, p.z, false) : 0;
+  if (curWaterDepth > 0.04) speed *= (1 - curWaterDepth * 0.48);
+
   let inX = ctx.joyVec.x || 0;
   let inZ = ctx.joyVec.y || 0;
   if (keys.left) inX -= 1;
@@ -898,16 +969,18 @@ function update(dt) {
       p.vx = targetVx; p.vz = targetVz;
       p.yaw = Math.atan2(wx, wz);
     }
-    p.walkPhase += dt * (8 + 4 * mag);
+    p.walkPhase += dt * (8 + 4 * mag) * (curWaterDepth > 0.04 ? 0.65 : 1.0);
   } else {
     const drag = isDriving ? Math.pow(0.08, dt) : 0.72;
     p.vx *= drag; p.vz *= drag;
     if (Math.abs(p.vx) < 0.1) p.vx = 0;
     if (Math.abs(p.vz) < 0.1) p.vz = 0;
   }
-  if (keys.jump && p.onGround) { p.vy = 11.2; p.onGround = false; ctx.AudioSys.sfxJump(); }
+  // Vehicles NEVER jump — only allow jumping on foot!
+  if (keys.jump && p.onGround && !isDriving && curWaterDepth < 0.25) { p.vy = 11.2; p.onGround = false; ctx.AudioSys.sfxJump(); }
   p.vy -= 28 * dt;
 
+  const prevPosX = p.x, prevPosZ = p.z;
   if (g.sceneMode === 'mall')        { p.x = clamp(p.x + p.vx * dt, -19, 19); p.z = clamp(p.z + p.vz * dt, -19, 19); resolveCollisions(p, w.mallColliders); }
   else if (g.sceneMode === 'bahay')  { p.x = clamp(p.x + p.vx * dt, -10.5, 10.5); p.z = clamp(p.z + p.vz * dt, -9.5, 9.8); resolveCollisions(p, w.bahayColliders); }
   else if (g.sceneMode === 'campus') { p.x = clamp(p.x + p.vx * dt, -13.5, 13.5); p.z = clamp(p.z + p.vz * dt, -11.5, 11.8); resolveCollisions(p, w.campusColliders); }
@@ -916,12 +989,37 @@ function update(dt) {
   else if (g.sceneMode === 'church') { p.x = clamp(p.x + p.vx * dt, -12.5, 12.5); p.z = clamp(p.z + p.vz * dt, -14.5, 15.2); resolveCollisions(p, w.churchColliders); }
   else if (g.sceneMode === 'farm')   { p.x = clamp(p.x + p.vx * dt, -28.5, 28.5); p.z = clamp(p.z + p.vz * dt, -21.5, 22.5); resolveCollisions(p, w.farmColliders); }
   else if (g.sceneMode === 'museum') { p.x = clamp(p.x + p.vx * dt, -14.8, 14.8); p.z = clamp(p.z + p.vz * dt, -14.8, 15.2); resolveCollisions(p, w.museumColliders); }
-  else { p.x = clamp(p.x + p.vx * dt, TOWN_MIN_X, TOWN_MAX_X); p.z = clamp(p.z + p.vz * dt, TOWN_MIN_Z, TOWN_MAX_Z); resolveCollisions(p, w.townColliders); }
+  else {
+    p.x = clamp(p.x + p.vx * dt, TOWN_MIN_X, TOWN_MAX_X);
+    p.z = clamp(p.z + p.vz * dt, TOWN_MIN_Z, TOWN_MAX_Z);
+    // Block ALL vehicles from driving into Ilog Maligaya River — must use a road bridge!
+    if (isDriving && getRiverWaterDepth(p.x, p.z, true) > 0.04) {
+      if (getRiverWaterDepth(prevPosX, p.z, true) <= 0.04) { p.x = prevPosX; p.vx = 0; }
+      else if (getRiverWaterDepth(p.x, prevPosZ, true) <= 0.04) { p.z = prevPosZ; p.vz = 0; }
+      else { p.x = prevPosX; p.z = prevPosZ; p.vx = 0; p.vz = 0; }
+      if (riverWarnTimer <= 0) {
+        riverWarnTimer = 3.2;
+        ui.addToast('🌊 Bawal magmaneho sa Ilog Maligaya — dumaan sa tulay! (Cross via a bridge!)', 'warn');
+        if (w.particles) w.particles.spawnWaterSplash(p.x, 0.2, p.z, true);
+      }
+    }
+    resolveCollisions(p, w.townColliders);
+  }
   p.y += p.vy * dt;
   if (p.y <= 0) { p.y = 0; p.vy = 0; p.onGround = true; }
 
-  // Player Mesh, Gear, Vehicles & Studio Vehicle Driving Juice (Lean, Suspension, Brake Lights, Spray & Skids!)
+  // Player Mesh, Gear, Vehicles & Studio Vehicle Driving Juice (Lean, Suspension, Brake Lights, Spray, Skids & River Wading!)
   const pSpd = Math.hypot(p.vx, p.vz);
+  const postWaterDepth = (g.sceneMode === 'town' && !isDriving) ? getRiverWaterDepth(p.x, p.z, false) : 0;
+  const wadeSink = postWaterDepth > 0.04 ? postWaterDepth * 0.48 : 0;
+  if (postWaterDepth > 0.04 && w.particles && ctx.gfxSettings.vfx) {
+    if (pSpd > 0.6 && Math.random() < dt * 20) {
+      w.particles.spawnWaterSplash(p.x, 0.14, p.z, true);
+      w.particles.spawnRainRipple(p.x + (Math.random() - 0.5) * 0.7, p.z + (Math.random() - 0.5) * 0.7);
+    } else if (Math.random() < dt * 3.5) {
+      w.particles.spawnRainRipple(p.x, p.z);
+    }
+  }
   const yawRate = dt > 0.001 ? clamp(angleDiff(p.yaw, prevPlayerYaw) / dt, -5.0, 5.0) : 0;
   const accelRate = dt > 0.001 ? clamp((pSpd - prevPlayerSpd) / dt, -25, 25) : 0;
   prevPlayerYaw = p.yaw;
@@ -943,7 +1041,7 @@ function update(dt) {
 
   w.playerMesh.visible = g.camMode !== 3;
   const rideY = isDriving ? (g.riding === 'ownerjeep' ? 0.44 : (g.riding === 'tricycle' ? 0.14 : 0.32)) : 0;
-  w.playerMesh.position.set(p.x, p.y + rideY + suspBounce, p.z);
+  w.playerMesh.position.set(p.x, p.y + rideY + suspBounce - wadeSink, p.z);
   w.playerMesh.rotation.set(vehPitch, p.yaw, vehRoll);
   animateLimbs(w.playerMesh, p.walkPhase, (Math.abs(p.vx) > 0.5 || Math.abs(p.vz) > 0.5) && p.onGround, isDriving);
   w.playerUmbrella.visible = ((g.sceneMode === 'town' || g.sceneMode === 'farm') && (g.weather === 'rain' || g.weather === 'typhoon') && g.gear.payong && g.riding !== 'ownerjeep' && g.riding !== 'tricycle');
@@ -1673,7 +1771,15 @@ function toggleRide() {
     { id: 'ownerjeep', icon: '🚙', name: 'Owner-Type Jeepney',  spd: '2.28× Speed · Custom Paint' }
   ];
   const owned = catalog.filter(v => g.rides[v.id] || (v.id === 'tricycle' && g.todaShift));
+  // CRITICAL FIX: Never trap player inside a loaner TODA tricycle or vehicle when owned[] is empty!
   if (!owned.length) {
+    if (g.riding) {
+      g.riding = null;
+      ctx.world.syncRideMesh();
+      ctx.AudioSys.sfxClick();
+      ctx.ui.addToast('🚶 Stepped out of vehicle — walking on foot!', '');
+      return;
+    }
     ctx.ui.addToast('Bumili muna ng BMX, E-Bike, TODA Tricycle, Vespa, o Jeep kay Mang Tony / TODA!', 'warn');
     return;
   }
@@ -1783,7 +1889,8 @@ function setupControls() {
     if (k === 'escape') {
       if (ctx.photoMode) { togglePhotoMode(); return; }
       if (ctx.radialOpen) { ui.toggleRadialWheel(false); return; }
-      if (ctx.activeModal && document.getElementById('modal-close-btn').style.display !== 'none') { ui.closeModal(); return; }
+      const cbtn = document.getElementById('modal-close-btn');
+      if (ctx.activeModal && cbtn && cbtn.style.display !== 'none') { cbtn.click(); return; }
       if (g.started && !ctx.activeDialogue && !ctx.activeModal) { ui.openGameMenu(); return; }
     }
   });
@@ -1948,6 +2055,11 @@ function setupControls() {
   bindClick('mob-btn-wheel', () => { ctx.AudioSys.init(); ui.toggleRadialWheel(); });
   bindClick('mob-btn-menu',  () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGameMenu(); });
   bindClick('mob-loc-pill',  () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
+  bindClick('mob-fest-pill', () => {
+    ctx.AudioSys.init();
+    const g = ctx.game;
+    if (g.started && (g.todaShift || g.medMission || g.ecoPatrol || g.delivery)) ui.quitActiveShift();
+  });
   bindClick('mob-d-bag',     () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) ui.openBagMenu(); });
   bindClick('mob-d-skills',  () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) ui.openSkillsAndHearts(); });
   bindClick('mob-d-map',     () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(false); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
@@ -1985,7 +2097,13 @@ function setupControls() {
   bindClick('btn-weather-toggle', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); const ws = ['sunny', 'rain', 'typhoon', 'brownout']; ctx.game.weather = ws[(ws.indexOf(ctx.game.weather) + 1) % 4]; ui.addToast(`🌦️ Weather: ${ctx.game.weather.toUpperCase()}`, 'gold'); ui.updateHUD(); });
   bindClick('btn-audio', () => ctx.AudioSys.toggle());
   bindClick('btn-skip-commute', () => ui.finishCommuterRide());
-  bindClick('modal-close-btn', () => { ctx.AudioSys.sfxClick(); ui.closeModal(); });
+  bindClick('modal-close-btn', () => {
+    const btn = document.getElementById('modal-close-btn');
+    const isForfeit = !!(btn && btn.dataset.forfeit === '1');
+    if (isForfeit) ctx.AudioSys.sfxBad(); else ctx.AudioSys.sfxClick();
+    ui.closeModal();
+    if (isForfeit) ui.addToast('🏳️ Quit ongoing game — potential gains forfeited.', 'warn');
+  });
 
   const setMode = (m) => {
     ctx.selectedMode = m;
@@ -2003,13 +2121,30 @@ function setupControls() {
   document.getElementById('opt-diff-normal').addEventListener('click', () => setDiff('normal'));
   document.getElementById('opt-diff-hard').addEventListener('click', () => setDiff('hard'));
 
+  const contBtn = document.getElementById('btn-continue-game');
+  const syncTitleSaveBtns = () => {
+    const meta = getSlotMeta('auto');
+    if (meta && contBtn) {
+      contBtn.style.display = 'inline-block';
+      contBtn.textContent = `▶ CONTINUE (Day ${meta.day || 1} · ₱${Math.round(meta.money || 0).toLocaleString()})`;
+    } else if (contBtn) {
+      contBtn.style.display = 'none';
+    }
+  };
+  ui.syncTitleSaveBtns = syncTitleSaveBtns;
+  syncTitleSaveBtns();
+
   document.getElementById('btn-start-game').addEventListener('click', () => {
     ctx.AudioSys.init(); ctx.AudioSys.sfxGood();
+    const hadSave = !!getSlotMeta('auto');
     ctx.game = defaultState(ctx.selectedMode, ctx.selectedDiff);
     ctx.game.started = true;
     ctx.displayedMoney = ctx.game.money;
     ctx.lastTrackedMoney = ctx.game.money;
     resetPlayerAccessories();
+    // Write fresh Day 1 state cleanly to autosave so launching New Game starts completely fresh!
+    saveGame('auto');
+    syncTitleSaveBtns();
     ctx.world.syncSceneMode(); ctx.world.syncRideMesh(); ctx.world.syncBahayRenoMeshes();
     ctx.world.syncTownUpgrades(); ctx.world.applyPlayerOutfit(); ctx.world.spawnDailyCollectibles();
     if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
@@ -2021,15 +2156,14 @@ function setupControls() {
     ui.syncMobileControlMode();
     ui.updateHUD();
     ui.syncHudLayout();
+    if (hadSave) ui.addToast('🆕 Started a completely fresh Day 1 game!', 'gold');
     if (ctx.game.mode === 'story' && ui.playActCutscene) {
       ui.playActCutscene(1, 'intro');
     } else {
-      ui.showMessengerPopup('👩🏽', 'Nanay Rosa', 'Magandang hapon, Jun-Jun! Explore Maligaya Crossing, drive the 3D TODA Tricycle, visit Grand 3× Baguio, or relax in your Backyard Farm!');
+      ui.showMessengerPopup('👩🏽', 'Nanay Rosa', 'Magandang hapon, Jun-Jun! Explore the expanded 2× Maligaya Crossing, curved Ilog Maligaya, East Rotonda, or relax in your Backyard Farm!');
     }
   });
 
-  const contBtn = document.getElementById('btn-continue-game');
-  if (getSlotMeta('auto')) contBtn.style.display = 'inline-block';
   contBtn.addEventListener('click', () => {
     ctx.AudioSys.init(); ctx.AudioSys.sfxGood();
     if (loadFromSlot('auto')) {
@@ -2156,8 +2290,19 @@ function bootstrap() {
       visiblePuddles: (ctx.world.rainPuddles || []).filter(p => p.visible).length,
       windShaderCount: ctx.world.windShaderCount || 0,
       todaBeaconVis: !!(ctx.world.todaBeacon && ctx.world.todaBeacon.visible),
-      todaNpcVis: !!(ctx.world.todaPickupNpc && ctx.world.todaPickupNpc.visible)
+      todaNpcVis: !!(ctx.world.todaPickupNpc && ctx.world.todaPickupNpc.visible),
+      cityExpanded: !!ctx.world.cityExpanded,
+      expansionShopCount: ctx.world.expansionShopCount || 0,
+      expansionHouseCount: ctx.world.expansionHouseCount || 0,
+      expansionTreeCount: ctx.world.expansionTreeCount || 0,
+      expansionNpcCount: ctx.world.expansionNpcCount || 0,
+      riverWaterDepth: getRiverWaterDepth(ctx.game.player.x, ctx.game.player.z, false),
+      playerMeshY: ctx.world.playerMesh ? ctx.world.playerMesh.position.y : 0
     }),
+    getRiverCenterZ: (x) => getRiverCenterZ(x),
+    getRiverWaterDepth: (x, z, veh = false) => getRiverWaterDepth(x, z, veh),
+    toggleRide: () => ui.toggleRide && ui.toggleRide(),
+    quitActiveShift: () => ui.quitActiveShift && ui.quitActiveShift(),
     triggerRandomBubble: () => ui.triggerRandomNpcBubble && ui.triggerRandomNpcBubble(),
     getNearby: () => ctx.nearbyTarget,
     stepOnce: () => update(0.016),
