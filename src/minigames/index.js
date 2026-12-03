@@ -441,108 +441,176 @@ export function createMinigames() {
     });
   };
 
-  // 5. Halo-Halo Master Assembly Rush (Rich 480x165 Crystal Glass Filling Layer-by-Layer!)
+  // 5. Halo-Halo Master Mixing Game (Randomized 7-Ingredient Customer Orders + Dynamic Crystal Glass!)
   mg.startHaloHaloMinigame = () => {
     const g = ctx.game;
     if (!g.creativeMode && g.energy < 16) { ctx.ui.addToast('Pagod na! Kain muna! (needs 16 Lakas)', 'warn'); return; }
-    const ing = [
-      { id: 'sago', lbl: '🟣 1. Sago & Gulaman' },
-      { id: 'ice',  lbl: '🧊 2. Crushed Ice' },
-      { id: 'evap', lbl: '🥛 3. Evap Milk' },
-      { id: 'ube',  lbl: '🍠 4. Ube Halaya' },
-      { id: 'flan', lbl: '🍮 5. Leche Flan' }
+    const ING = [
+      { id: 'sago',   lbl: '🟣 Sago & Gulaman', short: 'Sago',   col: '#a855f7' },
+      { id: 'saging', lbl: '🍌 Sweet Saging',   short: 'Saging', col: '#f59e0b' },
+      { id: 'monggo', lbl: '🫘 Sweet Monggo',   short: 'Monggo', col: '#b45309' },
+      { id: 'ice',    lbl: '🧊 Shaved Ice',     short: 'Ice',    col: '#e0f2fe' },
+      { id: 'evap',   lbl: '🥛 Evap Milk',      short: 'Evap',   col: '#fffbeb' },
+      { id: 'ube',    lbl: '🍠 Ube Halaya',     short: 'Ube',    col: '#9333ea' },
+      { id: 'flan',   lbl: '🍮 Leche Flan',     short: 'Flan',   col: '#facc15' }
     ];
-    let step = 0, cups = 0;
-    ctx.ui.openModal('🍧 ALING CELIA HALO-HALO RUSH — Build 3 Perfect Cups!', (body) => {
-      body.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:19px;margin-bottom:6px;">
-        <span>Order: <strong>Sago → Ice → Evap → Ube → Flan</strong></span>
+    const CUSTOMERS = ['Ate Bea', 'Kuya Boy', 'Lola Caring', 'Manong Taho', 'Aling Nena', 'Kapitan Tiago'];
+    const makeRandomOrder = (cupNum) => {
+      const bases = ['sago', 'saging', 'monggo'].sort(() => Math.random() - 0.5).slice(0, cupNum === 0 ? 1 : 2);
+      const tops = ['ube', 'flan'].sort(() => Math.random() - 0.5);
+      const useEvap = Math.random() < 0.8 || cupNum === 2;
+      const topPick = cupNum === 2 ? tops : [tops[0]];
+      const seq = [...bases, 'ice', ...(useEvap ? ['evap'] : []), ...topPick];
+      return {
+        customer: CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)],
+        seq
+      };
+    };
+
+    const orders = [makeRandomOrder(0), makeRandomOrder(1), makeRandomOrder(2)];
+    let cups = 0;
+    let added = [];
+    let shakeTimer = 0;
+
+    ctx.ui.openModal('🍧 ALING CELIA HALO-HALO MIXING RUSH — Match 3 Custom Orders!', (body) => {
+      body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+        <span>Customer: <strong id="hh-cust" style="color:#38bdf8;">${orders[0].customer}</strong></span>
         <span>Served: <strong id="hh-cups" style="color:#ffd166;">0 / 3</strong></span></div>
+        <div class="mg-order-box" id="hh-ticket" style="padding:8px 10px;margin:0 0 8px;text-align:left;font-size:17px;"></div>
         <div class="mg-stage-wrap"><canvas id="hh-cv" width="480" height="165"></canvas></div>
-        <div class="mg-order-box" style="padding:8px 12px;margin:8px 0;">Next Layer: <strong id="hh-next" style="color:#38d9a9;">${ing[0].lbl}</strong></div>
-        <div class="mg-grid" id="hh-g"></div>`;
+        <div class="mg-grid" id="hh-g" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));"></div>`;
+
+      const renderTicket = (note = '') => {
+        const ord = orders[Math.min(cups, 2)];
+        const custEl = body.querySelector('#hh-cust');
+        if (custEl) custEl.textContent = ord.customer;
+        const tk = body.querySelector('#hh-ticket');
+        if (!tk) return;
+        const pills = ord.seq.map((id, idx) => {
+          const meta = ING.find(x => x.id === id);
+          const done = idx < added.length;
+          const cur = idx === added.length;
+          const bg = done ? 'rgba(74,222,128,0.25)' : (cur ? 'rgba(250,204,21,0.3)' : 'rgba(255,255,255,0.06)');
+          const bd = done ? '#4ade80' : (cur ? '#fde047' : '#475569');
+          return `<span style="display:inline-block;padding:2px 7px;margin:2px;border-radius:999px;background:${bg};border:1.5px solid ${bd};color:${done ? '#86efac' : (cur ? '#fef08a' : '#cbd5e1')};font-size:15px;">${done ? '✅ ' : (cur ? '👉 ' : '')}${meta ? meta.lbl : id}</span>`;
+        }).join(' → ');
+        tk.innerHTML = `<div style="margin-bottom:3px;color:#93c5fd;font-size:15px;">📋 Order Ticket (Mix in Exact Order!)${note ? ` · <strong style="color:#fb7185;">${note}</strong>` : ''}</div><div>${pills}</div>`;
+      };
+      renderTicket();
 
       const cv = body.querySelector('#hh-cv'), gc = cv.getContext('2d');
       registerModalRaf((t) => {
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - 0.08);
+        const sx = shakeTimer > 0 ? Math.sin(t * 55) * 6 * shakeTimer : 0;
         const bg = gc.createLinearGradient(0, 0, 0, 165);
         bg.addColorStop(0, '#3b0764'); bg.addColorStop(1, '#1e1b4b');
         gc.fillStyle = bg; gc.fillRect(0, 0, 480, 165);
         gc.fillStyle = '#78350f'; gc.fillRect(0, 134, 480, 31);
-        // Served cups row on left
+
+        // Completed Halo-Halo cups on left counter
         for (let c = 0; c < 3; c++) {
-          gc.globalAlpha = c < cups ? 1 : 0.25;
-          gc.fillStyle = '#c084fc'; gc.fillRect(36 + c * 38, 102, 22, 32);
-          gc.fillStyle = '#facc15'; gc.fillRect(38 + c * 38, 96, 18, 8);
+          gc.globalAlpha = c < cups ? 1 : 0.22;
+          gc.fillStyle = '#c084fc'; gc.fillRect(30 + c * 38, 102, 22, 32);
+          gc.fillStyle = '#facc15'; gc.fillRect(32 + c * 38, 96, 18, 7);
           gc.globalAlpha = 1;
         }
-        // Main Hero Tall Halo-Halo Crystal Glass at center (x=240)
+
+        // Main Hero Tall Halo-Halo Crystal Glass at center (dynamically renders player's exact layers!)
+        gc.save(); gc.translate(sx, 0);
         gc.fillStyle = 'rgba(224,242,254,0.16)';
         gc.beginPath(); gc.moveTo(205, 42); gc.lineTo(275, 42); gc.lineTo(265, 138); gc.lineTo(215, 138); gc.closePath(); gc.fill();
-        if (step >= 1) { // Sago & Gulaman pearls
-          gc.fillStyle = '#7e22ce'; gc.fillRect(216, 114, 48, 22);
+
+        const has = (id) => added.includes(id);
+        let bottomY = 136;
+        if (has('sago')) {
+          gc.fillStyle = '#7e22ce'; gc.fillRect(216, bottomY - 18, 48, 18);
           ['#f472b6', '#4ade80', '#facc15', '#c084fc'].forEach((col, i) => {
-            gc.fillStyle = col; gc.beginPath(); gc.arc(224 + i * 10, 124 + (i % 2) * 5, 4, 0, Math.PI * 2); gc.fill();
+            gc.fillStyle = col; gc.beginPath(); gc.arc(224 + i * 10, bottomY - 9 + (i % 2) * 3, 3.8, 0, Math.PI * 2); gc.fill();
           });
+          bottomY -= 16;
         }
-        if (step >= 2) { // Crushed Ice mountain
+        if (has('saging')) {
+          gc.fillStyle = '#d97706'; gc.fillRect(215, bottomY - 16, 50, 16);
+          gc.fillStyle = '#fde047';
+          for (let i = 0; i < 4; i++) { gc.beginPath(); gc.ellipse(223 + i * 11, bottomY - 8, 5, 3.5, 0.2, 0, Math.PI * 2); gc.fill(); }
+          bottomY -= 15;
+        }
+        if (has('monggo')) {
+          gc.fillStyle = '#78350f'; gc.fillRect(214, bottomY - 15, 52, 15);
+          gc.fillStyle = '#f59e0b';
+          for (let i = 0; i < 6; i++) { gc.beginPath(); gc.arc(220 + i * 8, bottomY - 7 + (i % 2) * 3, 2.8, 0, Math.PI * 2); gc.fill(); }
+          bottomY -= 14;
+        }
+        if (has('ice')) {
+          const iceBase = Math.min(114, bottomY);
           gc.fillStyle = '#e0f2fe';
-          gc.beginPath(); gc.moveTo(210, 114); gc.lineTo(270, 114); gc.lineTo(268, 62); gc.lineTo(240, 46); gc.lineTo(212, 62); gc.closePath(); gc.fill();
+          gc.beginPath(); gc.moveTo(210, iceBase); gc.lineTo(270, iceBase); gc.lineTo(268, 60); gc.lineTo(240, 44); gc.lineTo(212, 60); gc.closePath(); gc.fill();
         }
-        if (step >= 3) { // Evap Milk glaze
-          gc.fillStyle = 'rgba(255,251,235,0.88)';
-          gc.beginPath(); gc.arc(240, 74, 24, Math.PI, 0); gc.fill();
-          gc.fillRect(220, 74, 8, 28); gc.fillRect(248, 74, 8, 22);
+        if (has('evap')) {
+          gc.fillStyle = 'rgba(255,251,235,0.9)';
+          gc.beginPath(); gc.arc(240, 72, 24, Math.PI, 0); gc.fill();
+          gc.fillRect(220, 72, 8, 28); gc.fillRect(248, 72, 8, 24);
         }
-        if (step >= 4) { // Ube Halaya ice cream scoop
-          gc.fillStyle = '#9333ea'; gc.beginPath(); gc.arc(232, 46, 17, 0, Math.PI * 2); gc.fill();
-          gc.fillStyle = '#c084fc'; gc.beginPath(); gc.arc(227, 42, 6, 0, Math.PI * 2); gc.fill();
+        if (has('ube')) {
+          gc.fillStyle = '#9333ea'; gc.beginPath(); gc.arc(231, 45, 16, 0, Math.PI * 2); gc.fill();
+          gc.fillStyle = '#c084fc'; gc.beginPath(); gc.arc(226, 41, 5.5, 0, Math.PI * 2); gc.fill();
         }
-        if (step >= 5) { // Leche Flan crown!
-          gc.fillStyle = '#facc15'; gc.fillRect(240, 32, 26, 15);
-          gc.fillStyle = '#b45309'; gc.fillRect(240, 30, 26, 5);
+        if (has('flan')) {
+          gc.fillStyle = '#facc15'; gc.fillRect(241, 31, 26, 15);
+          gc.fillStyle = '#b45309'; gc.fillRect(241, 29, 26, 5);
         }
-        // Glass Rim & Long Spoon
+
+        // Glass Rim & Long Mixing Spoon
         gc.strokeStyle = '#bae6fd'; gc.lineWidth = 3;
         gc.beginPath(); gc.moveTo(205, 42); gc.lineTo(275, 42); gc.lineTo(265, 138); gc.lineTo(215, 138); gc.closePath(); gc.stroke();
         gc.strokeStyle = '#cbd5e1'; gc.lineWidth = 4;
         gc.beginPath(); gc.moveTo(260, 118); gc.lineTo(294, 18 + Math.sin(t * 3) * 2); gc.stroke();
+        gc.restore();
+
+        const ord = orders[Math.min(cups, 2)];
         gc.fillStyle = '#fde68a'; gc.font = 'bold 16px VT323, monospace';
-        gc.fillText(`CUP ${cups + 1} / 3`, 352, 74);
-        gc.fillStyle = '#93c5fd'; gc.fillText(`LAYERS: ${step} / 5`, 352, 98);
+        gc.fillText(`CUP ${Math.min(cups + 1, 3)} / 3`, 346, 68);
+        gc.fillStyle = '#93c5fd'; gc.fillText(`MIXED: ${added.length} / ${ord.seq.length}`, 346, 92);
       });
 
       const grid = body.querySelector('#hh-g');
-      ing.forEach((it, idx) => {
+      ING.forEach(it => {
         const b = document.createElement('button'); b.className = 'mg-choice'; b.textContent = it.lbl;
+        b.dataset.ingId = it.id;
         b.addEventListener('click', () => {
-          if (idx === step) {
-            ctx.AudioSys.sfxCoin(); step++;
-            if (step >= ing.length) {
+          const ord = orders[Math.min(cups, 2)];
+          if (!ord || cups >= 3) return;
+          const expected = ord.seq[added.length];
+          if (it.id === expected) {
+            ctx.AudioSys.sfxCoin();
+            added.push(it.id);
+            renderTicket();
+            if (added.length >= ord.seq.length) {
               cups++;
               body.querySelector('#hh-cups').textContent = `${cups} / 3`;
               if (cups >= 3) {
                 registerModalTimeout(() => {
-                  const pay = workPayBonus(195);
+                  const pay = workPayBonus(210);
                   g.money += pay; g.dailyIncome = (g.dailyIncome || 0) + pay;
-                  g.energy = clamp(g.energy - 16, 0, 100); g.mood = clamp(g.mood + 12, 0, 100);
-                  g.dailyQuests.halohalo = true; unlockAch('first_pay'); gainXP(30);
+                  g.energy = clamp(g.energy - 16, 0, 100); g.mood = clamp(g.mood + 14, 0, 100);
+                  g.dailyQuests.halohalo = true; unlockAch('first_pay'); gainXP(32);
                   ctx.AudioSys.sfxGood(); ctx.ui.closeModal();
                   ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `🍧 +₱${pay}!`, '#ffd166');
-                  ctx.ui.addToast(`🍧 Halo-Halo Master! Earned +₱${pay}!`, 'gold');
+                  ctx.ui.addToast(`🍧 Custom Halo-Halo Mix Master! Earned +₱${pay}!`, 'gold');
                   ctx.ui.advanceTime(35); saveGame();
                 }, 260);
                 return;
               }
               registerModalTimeout(() => {
-                step = 0;
-                const nx = body.querySelector('#hh-next');
-                if (nx) nx.textContent = ing[0].lbl;
-              }, 260);
-            } else {
-              body.querySelector('#hh-next').textContent = ing[step].lbl;
+                added = [];
+                renderTicket();
+              }, 280);
             }
           } else {
-            ctx.AudioSys.sfxBad(); step = 0;
-            body.querySelector('#hh-next').textContent = ing[0].lbl + ' (Restarted layer!)';
+            ctx.AudioSys.sfxBad();
+            shakeTimer = 1;
+            added = [];
+            renderTicket('Wrong scoop! Check order!');
           }
         });
         grid.appendChild(b);
@@ -1434,6 +1502,388 @@ export function createMinigames() {
       }, false);
     }
     renderRound();
+  };
+
+  // 18. BAKAL GYM HEAVY BAG COMBO RUSH (Animated 480x170 Boxing Ring + Power Meter!)
+  mg.startGymPunchMinigame = () => {
+    const g = ctx.game;
+    const cost = g.creativeMode ? 0 : 40;
+    if (!g.creativeMode && g.flags.gymWorkoutDay === g.day) {
+      ctx.ui.addToast('🥊 Already finished today’s Bakal Gym boxing session! Come back tomorrow!', 'warn');
+      return;
+    }
+    if (g.money < cost) { ctx.ui.addToast('Need ₱40 for Bakal Gym boxing session!', 'warn'); return; }
+    if (!g.creativeMode && g.energy < 16) { ctx.ui.addToast('💧 Need 16+ Lakas to train on the heavy bag!', 'warn'); return; }
+
+    let hits = 0, perfects = 0, cursor = 10, dir = 1, bagAngle = 0, bagVel = 0, flash = 0, alive = true;
+    const goal = 8;
+
+    ctx.ui.openModal('🥊 BAKAL GYM — HEAVY BAG COMBO RUSH (Hit 8 Combos!)', (body) => {
+      body.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:18px;margin-bottom:6px;">
+        <span>Combos: <strong id="gp-cnt" style="color:#ffd166;">0 / ${goal}</strong></span>
+        <span>Perfect KOs: <strong id="gp-perf" style="color:#4ade80;">0</strong></span></div>
+        <div class="mg-stage-wrap"><canvas id="gp-cv" width="480" height="170"></canvas></div>
+        <div class="grill-bar-wrap"><div class="grill-sweet"></div><div class="grill-bullseye"></div><div class="grill-cursor" id="gp-cur"></div></div>
+        <div style="text-align:center;margin-top:8px;">
+          <button class="px-btn primary" id="gp-punch" data-space-act="1" style="padding:11px 28px;">🥊 PUNCH! [SPACE]</button>
+        </div>`;
+
+      const cv = body.querySelector('#gp-cv'), gc = cv.getContext('2d');
+      const curEl = body.querySelector('#gp-cur');
+
+      registerModalRaf((t) => {
+        // Spring-pendulum heavy bag physics!
+        bagVel += (-bagAngle * 14 - bagVel * 2.8) * 0.016;
+        bagAngle += bagVel * 0.016;
+        flash = Math.max(0, flash - 0.07);
+
+        const bg = gc.createLinearGradient(0, 0, 0, 170);
+        bg.addColorStop(0, '#18181b'); bg.addColorStop(0.75, '#27272a'); bg.addColorStop(1, '#3f3f46');
+        gc.fillStyle = bg; gc.fillRect(0, 0, 480, 170);
+        // Boxing ring ropes
+        gc.strokeStyle = '#ef4444'; gc.lineWidth = 3;
+        [68, 96, 124].forEach(ry => { gc.beginPath(); gc.moveTo(0, ry); gc.lineTo(480, ry); gc.stroke(); });
+        // Spotlight
+        gc.fillStyle = 'rgba(254,240,138,0.12)';
+        gc.beginPath(); gc.moveTo(210, 0); gc.lineTo(270, 0); gc.lineTo(350, 170); gc.lineTo(130, 170); gc.closePath(); gc.fill();
+
+        // Swinging Leather Heavy Bag
+        gc.save(); gc.translate(256, 8); gc.rotate(bagAngle);
+        gc.strokeStyle = '#cbd5e1'; gc.lineWidth = 3;
+        gc.beginPath(); gc.moveTo(0, 0); gc.lineTo(0, 32); gc.stroke();
+        gc.fillStyle = flash > 0.2 ? '#f97316' : '#dc2626';
+        gc.beginPath(); gc.roundRect(-28, 32, 56, 98, 16); gc.fill();
+        gc.fillStyle = '#18181b'; gc.fillRect(-28, 52, 56, 16);
+        gc.fillStyle = '#fde047'; gc.font = 'bold 13px monospace'; gc.fillText('BAKAL', -20, 64);
+        gc.restore();
+
+        // Animated Boxing Glove punching from left!
+        const gloveX = 148 + flash * 66;
+        gc.fillStyle = '#2563eb';
+        gc.beginPath(); gc.arc(gloveX, 94 + Math.sin(t * 7) * 4, 20, 0, Math.PI * 2); gc.fill();
+        gc.fillStyle = '#f8fafc'; gc.fillRect(gloveX - 28, 86, 14, 18);
+        if (flash > 0.15) {
+          gc.strokeStyle = `rgba(250,204,21,${flash})`; gc.lineWidth = 3;
+          gc.beginPath(); gc.arc(236, 94, (1 - flash) * 58 + 12, 0, Math.PI * 2); gc.stroke();
+        }
+      });
+
+      const loopId = registerModalInterval(() => {
+        if (!alive) { clearInterval(loopId); return; }
+        cursor += dir * (2.6 + hits * 0.15);
+        if (cursor >= 96) { cursor = 96; dir = -1; }
+        if (cursor <= 2)  { cursor = 2;  dir = 1; }
+        if (curEl) curEl.style.left = cursor + '%';
+      }, 22);
+
+      body.querySelector('#gp-punch').addEventListener('click', () => {
+        if (!alive) return;
+        if (cursor >= 34 && cursor <= 66) {
+          const isGold = cursor >= 44 && cursor <= 56;
+          hits++;
+          if (isGold) perfects++;
+          bagVel = isGold ? 6.8 : 4.4;
+          flash = 1;
+          ctx.AudioSys.sfxGood();
+          body.querySelector('#gp-cnt').textContent = `${hits} / ${goal}`;
+          body.querySelector('#gp-perf').textContent = String(perfects);
+          if (hits >= goal) {
+            alive = false; clearInterval(loopId); ctx.ui.closeModal();
+            g.money -= cost;
+            g.flags.gymWorkoutDay = g.day;
+            g.energy = clamp(g.energy - 16, 0, 100);
+            g.mood = clamp(g.mood + 22 + perfects * 2, 0, 100);
+            const sparBonus = perfects >= 3 ? 85 : 45;
+            g.money += sparBonus; g.dailyIncome = (g.dailyIncome || 0) + sparBonus;
+            gainXP(35 + perfects * 4);
+            ctx.AudioSys.sfxGood();
+            ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `🥊 KO COMBO! +₱${sparBonus} Tip!`, '#f87171');
+            ctx.ui.addToast(`🥊 Solid Heavy Bag Session (${perfects} Perfect KOs)! +22 Saya, +35 XP & +₱${sparBonus} Sparring Prize!`, 'gold');
+            ctx.ui.advanceTime(45); saveGame();
+          }
+        } else {
+          bagVel = 1.4;
+          ctx.AudioSys.sfxBad();
+          ctx.ui.addToast('🥊 Whiffed! Time your punch inside the green/gold zone!', 'warn');
+        }
+      });
+    });
+  };
+
+  // 19. KANTO RETRO CLAW MACHINE MINIGAME (Animated 480x195 Glass Cabinet + Left/Right + Drop Grab!)
+  mg.startClawMachineMinigame = () => {
+    const g = ctx.game;
+    if (g.flags.clawDay !== g.day) { g.flags.clawDay = g.day; g.flags.clawPlays = 0; }
+    const cost = g.creativeMode ? 0 : 25;
+    if (!g.creativeMode && (g.flags.clawPlays || 0) >= 5) {
+      ctx.ui.addToast('🕹️ Machine restocking plushies! Max 5 Claw Machine plays per day!', 'warn');
+      return;
+    }
+    if (g.money < cost) { ctx.ui.addToast('Need ₱25 arcade token to play the Claw Machine!', 'warn'); return; }
+
+    if (!g.creativeMode) g.money -= cost;
+    g.flags.clawPlays = (g.flags.clawPlays || 0) + 1;
+
+    const prizes = [
+      { x: 112, y: 158, r: 17, col: '#f472b6', kind: 'plush', name: 'Cute Kalabaw Plushie 🧸', val: 0 },
+      { x: 178, y: 156, r: 16, col: '#facc15', kind: 'cash',  name: 'Golden Coin Capsule (+₱95) 🪙', val: 95 },
+      { x: 244, y: 160, r: 17, col: '#38bdf8', kind: 'plush', name: 'Cute Kalabaw Plushie 🧸', val: 0 },
+      { x: 308, y: 156, r: 16, col: '#4ade80', kind: 'cash',  name: 'Lucky Cash Capsule (+₱65) 💵', val: 65 },
+      { x: 374, y: 158, r: 17, col: '#fb923c', kind: 'mood',  name: 'Giant Perya Candy Jar (+28 Saya) 🍬', val: 0 },
+      { x: 422, y: 155, r: 15, col: '#fde047', kind: 'cash',  name: 'VIP Jackpot Capsule (+₱120) ✨', val: 120 }
+    ];
+    let clawX = 96, clawY = 34, moveDir = 0, phase = 'aim', caught = null, finished = false;
+
+    ctx.ui.openModal(`🕹️ KANTO RETRO CLAW MACHINE (Play ${g.flags.clawPlays}/5 · ₱${cost})`, (body) => {
+      body.innerHTML = `<p style="margin:0 0 6px;font-size:17px;">Move the claw over a prize with <strong>◀ LEFT / ▶ RIGHT</strong>, then press <strong>⬇️ DROP CLAW [SPACE]</strong>!</p>
+        <div class="mg-stage-wrap"><canvas id="cl-cv" width="480" height="195"></canvas></div>
+        <div style="display:flex;justify-content:center;gap:10px;margin-top:8px;flex-wrap:wrap;">
+          <button class="px-btn blue" id="cl-l" style="padding:10px 18px;">◀ LEFT</button>
+          <button class="px-btn primary" id="cl-drop" data-space-act="1" style="padding:10px 24px;">⬇️ DROP CLAW [SPACE]</button>
+          <button class="px-btn blue" id="cl-r" style="padding:10px 18px;">▶ RIGHT</button>
+        </div>`;
+
+      const cv = body.querySelector('#cl-cv'), gc = cv.getContext('2d');
+      const resolvePrize = (pr) => {
+        if (finished) return;
+        finished = true;
+        ctx.ui.closeModal();
+        if (pr) {
+          g.mood = clamp(g.mood + 20, 0, 100);
+          gainXP(22);
+          ctx.AudioSys.sfxGood();
+          if (pr.kind === 'plush') {
+            g.inventory.claw_plush = (g.inventory.claw_plush || 0) + 1;
+            ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, '🧸 WON KALABAW PLUSHIE!', '#f472b6');
+            ctx.ui.addToast('🕹️ CLAW GRAB! Won a Cute Kalabaw Plushie (in Bag — gift for +2 Hearts!)', 'gold');
+          } else if (pr.kind === 'cash') {
+            g.money += pr.val; g.dailyIncome = (g.dailyIncome || 0) + pr.val;
+            ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `🪙 +₱${pr.val} CLAW WIN!`, '#fde047');
+            ctx.ui.addToast(`🕹️ CLAW JACKPOT! Grabbed ${pr.name}!`, 'gold');
+          } else {
+            g.mood = clamp(g.mood + 28, 0, 100);
+            ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, '🍬 +28 SAYA!', '#fb923c');
+            ctx.ui.addToast(`🕹️ Grabbed ${pr.name}!`, 'gold');
+          }
+        } else {
+          g.mood = clamp(g.mood + 6, 0, 100);
+          ctx.AudioSys.sfxBad();
+          ctx.ui.addToast('🕹️ Almost! The claw slipped off the prize — try lining up right over center!', 'warn');
+        }
+        ctx.ui.advanceTime(10); saveGame();
+      };
+
+      let lastT = null;
+      registerModalRaf((t) => {
+        const dt = lastT === null ? 0.016 : Math.min(0.25, Math.max(0.008, t - lastT));
+        lastT = t;
+        if (phase === 'aim') {
+          clawX = clamp(clawX + moveDir * 220 * dt, 76, 434);
+        } else if (phase === 'drop') {
+          clawY += 245 * dt;
+          if (clawY >= 140) {
+            clawY = 140;
+            // Check nearest prize within grab tolerance
+            let best = null, bestD = 999;
+            prizes.forEach(pr => {
+              const d = Math.abs(pr.x - clawX);
+              if (d < bestD) { bestD = d; best = pr; }
+            });
+            if (best && bestD < 20 && Math.random() < (bestD < 10 ? 0.85 : 0.55)) {
+              caught = best;
+              ctx.AudioSys.sfxCoin();
+            }
+            phase = 'lift';
+          }
+        } else if (phase === 'lift') {
+          clawY -= 220 * dt;
+          if (caught) { caught.x = clawX; caught.y = clawY + 22; }
+          if (clawY <= 34) { clawY = 34; phase = 'return'; }
+        } else if (phase === 'return') {
+          clawX = Math.max(46, clawX - 270 * dt);
+          if (caught) { caught.x = clawX; caught.y = clawY + 22; }
+          if (clawX <= 46) {
+            phase = 'done';
+            registerModalTimeout(() => resolvePrize(caught), 180);
+          }
+        }
+
+        const bg = gc.createLinearGradient(0, 0, 0, 195);
+        bg.addColorStop(0, '#0f0728'); bg.addColorStop(1, '#2e1065');
+        gc.fillStyle = bg; gc.fillRect(0, 0, 480, 195);
+        // Prize chute on left
+        gc.fillStyle = '#090d1e'; gc.fillRect(14, 128, 64, 58);
+        gc.strokeStyle = '#38bdf8'; gc.lineWidth = 2; gc.strokeRect(14, 128, 64, 58);
+        gc.fillStyle = '#93c5fd'; gc.font = 'bold 12px monospace'; gc.fillText('CHUTE', 24, 158);
+        // Glass floor & top rail
+        gc.fillStyle = '#1e1b4b'; gc.fillRect(80, 174, 386, 14);
+        gc.fillStyle = '#ec4899'; gc.fillRect(14, 12, 452, 10);
+
+        // Draw prizes
+        prizes.forEach(pr => {
+          gc.fillStyle = pr.col;
+          gc.beginPath(); gc.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); gc.fill();
+          gc.strokeStyle = '#fff'; gc.lineWidth = 2; gc.stroke();
+          gc.fillStyle = '#0f172a'; gc.font = 'bold 13px sans-serif'; gc.textAlign = 'center';
+          gc.fillText(pr.kind === 'cash' ? '₱' : (pr.kind === 'plush' ? '🧸' : '🍬'), pr.x, pr.y + 5);
+        });
+        gc.textAlign = 'left';
+
+        // Vertical Guide Laser when aiming
+        if (phase === 'aim') {
+          gc.strokeStyle = 'rgba(250,204,21,0.32)'; gc.setLineDash([5, 5]); gc.lineWidth = 2;
+          gc.beginPath(); gc.moveTo(clawX, clawY + 14); gc.lineTo(clawX, 174); gc.stroke(); gc.setLineDash([]);
+        }
+        // Trolley, Cable & Articulated Steel Claw
+        gc.fillStyle = '#facc15'; gc.fillRect(clawX - 16, 10, 32, 14);
+        gc.strokeStyle = '#e2e8f0'; gc.lineWidth = 3;
+        gc.beginPath(); gc.moveTo(clawX, 24); gc.lineTo(clawX, clawY); gc.stroke();
+        const spread = (phase === 'lift' || phase === 'return') ? 10 : 18;
+        gc.strokeStyle = '#facc15'; gc.lineWidth = 3.5;
+        gc.beginPath();
+        gc.moveTo(clawX - spread, clawY + 18); gc.lineTo(clawX - 8, clawY + 4); gc.lineTo(clawX, clawY);
+        gc.lineTo(clawX + 8, clawY + 4); gc.lineTo(clawX + spread, clawY + 18);
+        gc.stroke();
+        // Animated corner stars
+        gc.fillStyle = Math.sin(t * 6) > 0 ? '#fde047' : '#f472b6';
+        gc.fillRect(16, 14, 6, 6); gc.fillRect(458, 14, 6, 6);
+      });
+
+      const bindHoldDir = (sel, d) => {
+        const el = body.querySelector(sel);
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); moveDir = d; });
+        const stop = () => { if (moveDir === d) moveDir = 0; };
+        el.addEventListener('pointerup', stop); el.addEventListener('pointerleave', stop); el.addEventListener('pointercancel', stop);
+        el.addEventListener('click', () => { if (phase === 'aim') clawX = clamp(clawX + d * 24, 76, 434); });
+      };
+      bindHoldDir('#cl-l', -1); bindHoldDir('#cl-r', 1);
+      body.querySelector('#cl-drop').addEventListener('click', () => {
+        if (phase !== 'aim') return;
+        moveDir = 0;
+        phase = 'drop';
+        ctx.AudioSys.sfxClick();
+      });
+    }, false);
+  };
+
+  // 20. OPM HARANA ACOUSTIC GUITAR BUSKING MINIGAME (Animated 480x170 Guitar Fretboard!)
+  mg.startHaranaBuskingMinigame = () => {
+    const g = ctx.game;
+    if (g.flags.haranaDay !== g.day) { g.flags.haranaDay = g.day; g.flags.haranaPlays = 0; }
+    if (!g.creativeMode && (g.flags.haranaPlays || 0) >= 2) {
+      ctx.ui.addToast('🎸 Crowd needs a breather! Max 2 OPM Harana busking sets per day!', 'warn');
+      return;
+    }
+    if (!g.creativeMode && g.energy < 12) { ctx.ui.addToast('💧 Need 12+ Lakas to play an OPM Harana set!', 'warn'); return; }
+
+    const CHORDS = [
+      { key: '1', name: 'G',  y: 42,  col: '#facc15', freq: 392.0 },
+      { key: '2', name: 'D',  y: 72,  col: '#38bdf8', freq: 440.0 },
+      { key: '3', name: 'Em', y: 102, col: '#f472b6', freq: 493.88 },
+      { key: '4', name: 'C',  y: 132, col: '#4ade80', freq: 523.25 }
+    ];
+    let notes = [], score = 0, combo = 0, spawned = 0, strumFlash = 0, alive = true;
+    const totalNotes = 12;
+
+    ctx.ui.openModal('🎸 OPM HARANA BUSKING — Strum Chords on the Golden Bar!', (body) => {
+      body.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:18px;margin-bottom:6px;">
+        <span>Chords Hit: <strong id="hr-sc" style="color:#ffd166;">0 / ${totalNotes}</strong></span>
+        <span>Crowd Combo: <strong id="hr-cb" style="color:#4ade80;">0×</strong></span></div>
+        <div class="mg-stage-wrap"><canvas id="hr-cv" width="480" height="170"></canvas></div>
+        <div class="rhythm-btns" id="hr-btns">
+          ${CHORDS.map((c, i) => `<button class="px-btn" data-mg-key="${c.key}" data-ch="${i}" style="border-color:${c.col};padding:10px 4px;">🎸 ${c.name} [${c.key}]</button>`).join('')}
+        </div>`;
+
+      const cv = body.querySelector('#hr-cv'), gc = cv.getContext('2d');
+      const finishSet = () => {
+        if (!alive) return;
+        alive = false;
+        ctx.ui.closeModal();
+        g.flags.haranaPlays = (g.flags.haranaPlays || 0) + 1;
+        const gearMult = 1 + (g.gear && g.gear.acoustic_guitar ? 0.35 : 0) + (g.gear && g.gear.ukulele_pro ? 0.20 : 0);
+        const tips = Math.round(workPayBonus(95 + score * 11) * gearMult);
+        g.money += tips; g.dailyIncome = (g.dailyIncome || 0) + tips;
+        g.energy = clamp(g.energy - 12, 0, 100);
+        g.mood = clamp(g.mood + 22, 0, 100);
+        g.karma += 1;
+        unlockAch('first_pay'); gainXP(30);
+        ctx.AudioSys.sfxGood();
+        ctx.ui.addPopup3D(g.player.x, 3.0, g.player.z, `🎸 +₱${tips} HARANA TIPS!`, '#fde047');
+        ctx.ui.addToast(`🎸 Harana Encore (${score}/${totalNotes} chords)! Earned +₱${tips} Tips, +22 Saya & +1 Karma!`, 'gold');
+        ctx.ui.advanceTime(30); saveGame();
+      };
+
+      const strum = (chIdx) => {
+        if (!alive) return;
+        strumFlash = 1;
+        const hitIdx = notes.findIndex(n => !n.done && n.ch === chIdx && Math.abs(n.x - 92) < 42);
+        if (hitIdx >= 0) {
+          notes[hitIdx].done = true;
+          score++; combo++;
+          ctx.AudioSys.playTone(CHORDS[chIdx].freq, 0.22, 'triangle', 0.12);
+          body.querySelector('#hr-sc').textContent = `${score} / ${totalNotes}`;
+          body.querySelector('#hr-cb').textContent = `${combo}×`;
+        } else {
+          combo = 0;
+          ctx.AudioSys.sfxBad();
+          body.querySelector('#hr-cb').textContent = '0×';
+        }
+      };
+
+      body.querySelectorAll('[data-ch]').forEach(btn => {
+        btn.addEventListener('click', () => strum(Number(btn.dataset.ch)));
+      });
+
+      const spawner = registerModalInterval(() => {
+        if (!alive) { clearInterval(spawner); return; }
+        if (spawned < totalNotes) {
+          notes.push({ ch: Math.floor(Math.random() * 4), x: 465, done: false });
+          spawned++;
+        } else if (notes.every(n => n.done || n.x < 10)) {
+          clearInterval(spawner);
+          finishSet();
+        }
+      }, 740);
+
+      let lastHT = null;
+      registerModalRaf((t) => {
+        const dt = lastHT === null ? 0.016 : Math.min(0.1, Math.max(0.008, t - lastHT));
+        lastHT = t;
+        strumFlash = Math.max(0, strumFlash - 4.8 * dt);
+        // Warm Rosewood Acoustic Guitar Fretboard
+        const bg = gc.createLinearGradient(0, 0, 0, 170);
+        bg.addColorStop(0, '#451a03'); bg.addColorStop(0.5, '#78350f'); bg.addColorStop(1, '#451a03');
+        gc.fillStyle = bg; gc.fillRect(0, 0, 480, 170);
+        // Soundhole circle at strum zone
+        gc.fillStyle = '#1c1917'; gc.beginPath(); gc.arc(92, 87, 56, 0, Math.PI * 2); gc.fill();
+        gc.strokeStyle = '#facc15'; gc.lineWidth = 3; gc.stroke();
+        // Frets
+        gc.strokeStyle = 'rgba(253,230,138,0.28)'; gc.lineWidth = 2;
+        for (let fx = 160; fx < 470; fx += 58) { gc.beginPath(); gc.moveTo(fx, 18); gc.lineTo(fx, 156); gc.stroke(); }
+        // Golden Strum Hit-Zone Line
+        gc.fillStyle = `rgba(250,204,21,${0.22 + strumFlash * 0.35})`;
+        gc.fillRect(72, 18, 40, 138);
+        // 4 Guitar Strings
+        CHORDS.forEach(c => {
+          gc.strokeStyle = '#fef3c7'; gc.lineWidth = 2;
+          gc.beginPath(); gc.moveTo(20, c.y); gc.lineTo(470, c.y); gc.stroke();
+          gc.fillStyle = c.col; gc.font = 'bold 15px monospace'; gc.fillText(c.name, 24, c.y + 5);
+        });
+        // Moving Chord Orbs
+        notes.forEach(n => {
+          if (n.done) return;
+          n.x -= 240 * dt;
+          if (n.x < 12) { n.done = true; combo = 0; }
+          const c = CHORDS[n.ch];
+          gc.fillStyle = c.col; gc.beginPath(); gc.arc(n.x, c.y, 13, 0, Math.PI * 2); gc.fill();
+          gc.strokeStyle = '#fff'; gc.lineWidth = 2; gc.stroke();
+          gc.fillStyle = '#0f172a'; gc.font = 'bold 13px monospace'; gc.textAlign = 'center';
+          gc.fillText(c.name, n.x, c.y + 5);
+        });
+        gc.textAlign = 'left';
+      });
+    }, false);
   };
 
   return mg;

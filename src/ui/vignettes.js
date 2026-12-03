@@ -446,7 +446,78 @@ export function mountShopVignette(container, kind) {
       g.strokeStyle = '#94a3b8'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 26); g.stroke();
       g.fillStyle = '#dc2626'; g.beginPath(); g.roundRect(-22, 26, 44, 68, 12); g.fill();
       g.restore();
-      drawBanner('🏋️ BAKAL GYM & HILOT WELLNESS · STAMINA BOOST & PROTEIN!', '#f87171');
+      drawBanner('🥊 BAKAL GYM & BOXING CLUB · HEAVY BAG RUSH & PROTEIN!', '#f87171');
+    } else if (kind === 'hilot') {
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#2e1065'); bg.addColorStop(1, '#4c1d95');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Bamboo wall slats & warm candle glow
+      g.fillStyle = 'rgba(253, 224, 71, 0.10)';
+      for (let x = 20; x < W; x += 48) g.fillRect(x, 0, 14, H);
+      drawLampBeam(140, 'rgba(253,224,71,0.22)'); drawLampBeam(340, 'rgba(216,180,254,0.22)');
+      // Swaying Banana Leaf Hilot Bed + Ventosa Glass Cups + Steaming Salabat Tea
+      g.fillStyle = '#78350f'; g.beginPath(); g.roundRect(140, 74, 200, 38, 8); g.fill();
+      g.fillStyle = '#15803d'; g.beginPath(); g.ellipse(240, 74, 86, 12, 0, 0, Math.PI * 2); g.fill();
+      [196, 240, 284].forEach((vx, vi) => {
+        const pulse = Math.sin(t * 2.5 + vi) * 1.5;
+        g.fillStyle = 'rgba(254, 240, 138, 0.45)'; g.beginPath(); g.arc(vx, 64 + pulse, 11, Math.PI, 0); g.fill();
+        g.strokeStyle = '#fde68a'; g.lineWidth = 2; g.stroke();
+      });
+      // Flickering Sampaguita Candles & Steaming Salabat
+      [76, 404].forEach((cx, ci) => {
+        g.fillStyle = '#fffbeb'; g.fillRect(cx - 8, 76, 16, 36);
+        const flk = Math.sin(t * 9 + ci * 2) * 2.5;
+        g.fillStyle = '#facc15'; g.beginPath(); g.ellipse(cx, 68 + flk * 0.3, 5, 9, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fb923c'; g.beginPath(); g.arc(cx, 71, 3.5, 0, Math.PI * 2); g.fill();
+      });
+      drawSteam(240, 56, 3, 0);
+      drawBanner('💆 ATE LORNA PINOY HILOT & VENTOSA SPA · SALABAT & WELLNESS!', '#d8b4fe');
+    } else if (kind === 'clawshop') {
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0f0728'); bg.addColorStop(1, '#311058');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Glowing Neon Arcade Cabinet Frame
+      g.strokeStyle = '#ec4899'; g.lineWidth = 4; g.strokeRect(110, 14, 260, 102);
+      g.fillStyle = 'rgba(56, 189, 248, 0.14)'; g.fillRect(114, 18, 252, 94);
+      // Animated Swinging Steel Claw moving left & right
+      const clawX = 240 + Math.sin(t * 1.9) * 86;
+      const dropY = 38 + Math.max(0, Math.sin(t * 2.6)) * 24;
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(clawX, 18); g.lineTo(clawX, dropY); g.stroke();
+      g.strokeStyle = '#facc15'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(clawX - 14, dropY + 14); g.lineTo(clawX, dropY); g.lineTo(clawX + 14, dropY + 14); g.stroke();
+      // Cute Colorful Plushies & Golden Prize Capsules on Cabinet Floor
+      [['#f472b6', 148], ['#facc15', 196], ['#38bdf8', 244], ['#4ade80', 292], ['#fb923c', 334]].forEach(([col, px], pi) => {
+        g.fillStyle = col; g.beginPath(); g.arc(px, 98, 14, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#0f172a'; g.fillRect(px - 5, 94, 3, 3); g.fillRect(px + 2, 94, 3, 3);
+        if (pi === 1) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
+      });
+      // Blinking side arcade marquees
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = (Math.floor(t * 5) + i) % 2 === 0 ? '#fde047' : '#f472b6';
+        g.beginPath(); g.arc(62, 26 + i * 16, 4.5, 0, Math.PI * 2); g.arc(418, 26 + i * 16, 4.5, 0, Math.PI * 2); g.fill();
+      }
+      drawBanner('🕹️ KANTO RETRO CLAW & ARCADE · WIN PLUSHIES & CASH CAPSULES!', '#f472b6');
+    } else if (kind === 'musicshop') {
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#451a03'); bg.addColorStop(1, '#78350f');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      drawLampBeam(150, 'rgba(253,224,71,0.22)'); drawLampBeam(330, 'rgba(253,224,71,0.22)');
+      // 3 Hanging Hand-Crafted Cebu Guitars & Bamboo Ukulele
+      [[118, '#d97706', 1], [240, '#b45309', 1.12], [362, '#f59e0b', 0.85]].forEach(([gx, col, sc], gi) => {
+        const sw = Math.sin(t * 2.2 + gi) * 0.05;
+        g.save(); g.translate(gx, 22); g.rotate(sw); g.scale(sc, sc);
+        g.fillStyle = '#451a03'; g.fillRect(-4, 0, 8, 42);
+        g.fillStyle = col; g.beginPath(); g.ellipse(0, 56, 22, 26, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#1c1917'; g.beginPath(); g.arc(0, 52, 8, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fde68a'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-2, 4); g.lineTo(-2, 74); g.moveTo(2, 4); g.lineTo(2, 74); g.stroke();
+        g.restore();
+      });
+      // Floating Golden OPM Musical Notes
+      ['♪', '♫', '♪', '♬'].forEach((nt, ni) => {
+        const ny = 96 - ((t * 28 + ni * 24) % 74);
+        const nx = 64 + ni * 112 + Math.sin(t * 3 + ni) * 10;
+        g.fillStyle = '#fde047'; g.font = 'bold 20px sans-serif'; g.fillText(nt, nx, ny);
+      });
+      drawBanner('🎸 MANG TONY OPM GUITAR & HARANA SHOP · SERENADE FOR TIPS!', '#fde047');
     } else if (kind === 'carwash') {
       g.fillStyle = '#0c4a6e'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#1e293b'; g.fillRect(0, 96, W, 26);

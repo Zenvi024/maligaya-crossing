@@ -65,15 +65,29 @@ canvas#gameCanvas { display: block; width: 100%; height: 100%; }
 .goal-sub { font-size: 14px; color: var(--teal); line-height: 1.05; margin-top: 2px; font-weight: bold; white-space: nowrap; }
 .karma-tag { font-size: 13.5px; color: #d8b4fe; line-height: 1.05; margin-top: 1px; white-space: nowrap; }
 
-.clock-box { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-.day-text { font-family: 'Press Start 2P', monospace; font-size: 7.5px; color: var(--gold); white-space: nowrap; }
-.time-text { font-size: 17px; color: #fff; line-height: 1; font-weight: bold; white-space: nowrap; }
+.clock-box { display: flex; align-items: center; gap: 9px; flex-wrap: nowrap; }
+.day-text { font-family: 'Press Start 2P', monospace; font-size: 8px; color: var(--gold); white-space: nowrap; }
+.time-text { font-size: 18px; color: #fff; line-height: 1; font-weight: bold; white-space: nowrap; }
 .weather-badge {
-  font-size: 14px; padding: 2px 5px; border-radius: 5px; white-space: nowrap;
+  font-size: 15px; padding: 3px 7px; border-radius: 6px; white-space: nowrap;
   background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.24);
 }
-.hud-btns { display: flex; gap: 2.5px; flex-wrap: nowrap; align-items: center; }
-#hud .px-btn { font-size: 6.5px; padding: 4px 4.5px; }
+.hud-btns { display: flex; gap: 5px; flex-wrap: nowrap; align-items: center; }
+#hud .px-btn { font-size: 7.5px; padding: 6px 8px; white-space: nowrap; }
+
+.menu-quick-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 10px;
+}
+.menu-qtile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 9px 5px; border-radius: 9px; cursor: pointer;
+  background: rgba(30, 41, 59, 0.92); border: 1.5px solid rgba(245, 185, 66, 0.55);
+  color: #f8fafc; font-family: 'VT323', monospace; font-size: 16px;
+  box-shadow: 0 3px 0 #000; transition: transform 0.1s, border-color 0.12s, background 0.12s;
+}
+.menu-qtile:hover { background: #263560; border-color: #fde047; transform: translateY(-1px); }
+.menu-qtile .mq-ico { font-size: 20px; line-height: 1; }
+.menu-qtile .mq-key { font-size: 12px; color: #93c5fd; line-height: 1; }
 
 .px-btn {
   pointer-events: auto; cursor: pointer;
@@ -651,13 +665,21 @@ body.modal-open #touch-controls, body.dlg-open #touch-controls { opacity: 0; poi
 }
 
 /* MOBILE-ONLY CONTAINERS (Hidden cleanly on Desktop!) */
-#mobile-hud, #mobile-subbar, #mobile-drawer, #joy-zone, .mob-extra-btn { display: none; }
+#mobile-hud, #mobile-subbar, #mobile-drawer, #joy-zone, .mob-extra-btn, #mob-land-bars { display: none; }
 
-/* VIRTUAL 360 ANALOG JOYSTICK */
+/* VIRTUAL 360 ADAPTIVE FLOATING ANALOG JOYSTICK */
 #joy-zone {
   position: relative; width: 112px; height: 112px;
   pointer-events: auto; touch-action: none;
   align-items: center; justify-content: center;
+  opacity: 0.72; transition: opacity 0.14s ease;
+}
+#joy-zone.floating-active {
+  opacity: 1; z-index: 34;
+}
+#joy-zone.floating-active #joy-base {
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.55), 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 #joy-base {
   position: relative; width: 102px; height: 102px; border-radius: 50%;
@@ -678,22 +700,22 @@ body.modal-open #touch-controls, body.dlg-open #touch-controls { opacity: 0; poi
 
 /* RESPONSIVE BREAKPOINTS (Tablet, Mobile Portrait & Mobile Landscape) */
 @media (max-width: 1390px) and (min-width: 821px) {
-  .stats-grid { gap: 6px; padding: 4px 8px; }
-  .stat-pill { min-width: 68px; }
-  .stat-label { font-size: 14.5px; }
+  .stats-grid { gap: 7px; padding: 5px 9px; }
+  .stat-pill { min-width: 72px; }
+  .stat-label { font-size: 15px; }
   .money-box { padding: 1px 8px 1px 2px; }
-  .money-val { font-size: 13px; }
-  .goal-sub { font-size: 13px; }
-  .karma-tag { font-size: 12.5px; }
-  .clock-box { gap: 5px; }
-  .day-text { font-size: 7px; }
-  .time-text { font-size: 15.5px; }
-  .weather-badge { font-size: 13px; padding: 1px 4px; }
-  #hud .px-btn { font-size: 6px; padding: 4px 3.5px; }
+  .money-val { font-size: 13.5px; }
+  .goal-sub { font-size: 13.5px; }
+  .karma-tag { font-size: 13px; }
+  .clock-box { gap: 7px; }
+  .day-text { font-size: 7.5px; }
+  .time-text { font-size: 16.5px; }
+  .weather-badge { font-size: 14px; padding: 2px 6px; }
+  #hud .px-btn { font-size: 7px; padding: 5.5px 7px; }
 }
 @media (max-width: 1120px) {
-  .stat-pill { min-width: 62px; }
-  .px-btn { font-size: 6px; padding: 3.5px 4px; }
+  .stat-pill { min-width: 64px; }
+  .px-btn { font-size: 6.5px; padding: 4px 5px; }
 }
 @media (max-width: 920px) {
   .modal-preview-panel { display: none !important; }
@@ -791,7 +813,7 @@ body.modal-open #touch-controls, body.dlg-open #touch-controls { opacity: 0; poi
   .toast { font-size: 15px; padding: 4px 10px; text-align: center; border-radius: 999px; }
   #msg-popups { top: 84px; right: 8px; max-width: 245px; }
 
-  /* Ergonomic Dual-Thumb Controls: 360° Joystick left, Smart Action Pill right! */
+  /* Ergonomic Dual-Thumb Controls: Adaptive Floating 360° Joystick left, Smart Action Pill right! */
   #touch-controls { bottom: 14px; left: 12px; right: 12px; align-items: flex-end; }
   #joy-zone { display: flex; }
   .dpad-grid { display: none; }
@@ -825,6 +847,7 @@ body.modal-open #touch-controls, body.dlg-open #touch-controls { opacity: 0; poi
     border-radius: 18px 18px 0 0; border-bottom: none;
     padding: 14px 14px 20px;
   }
+  .menu-quick-grid { grid-template-columns: repeat(3, 1fr); }
   .item-row { flex-wrap: wrap; gap: 6px; padding: 9px 10px; }
   .modal-body .px-btn { min-height: 36px; padding: 7px 10px; font-size: 8px; }
   #dialogue-overlay { bottom: 10px; width: calc(100% - 16px); padding: 11px 13px; }
@@ -839,11 +862,34 @@ body.modal-open #touch-controls, body.dlg-open #touch-controls { opacity: 0; poi
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
+  /* FULL EXPANDED STAT BARS IN MOBILE LANDSCAPE! */
+  #mob-stats-btn .mob-minibars, #mob-stats-btn #mob-chev { display: none !important; }
+  #mob-stats-btn { flex-shrink: 0; padding: 4px 8px; }
+  #mob-land-bars {
+    display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0;
+    padding: 0 4px;
+  }
+  .mob-lbar { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 68px; }
+  .mob-lbar-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; color: #f8fafc; line-height: 1; white-space: nowrap; text-shadow: 1px 1px 0 #000;
+  }
+  .mob-lbar-top b { color: #fde047; font-weight: bold; }
+  .mob-lbar-track {
+    width: 100%; height: 8px; background: #141c32;
+    border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 4px; overflow: hidden;
+  }
+  .mob-lbar-track i { display: block; height: 100%; transition: width 0.2s ease; border-radius: 3px; }
+
+  #mobile-subbar { top: 48px; }
+  #gps-compass { top: 76px; }
+  #toast-box { top: 76px; }
   #joy-zone { width: 96px; height: 96px; }
   #joy-base { width: 88px; height: 88px; }
   #joy-knob { width: 38px; height: 38px; }
   #touch-controls { bottom: 8px; left: 10px; right: 10px; }
   .modal-backdrop { align-items: center; padding: 8px; }
   .modal-box { max-width: 580px; max-height: 92vh; border-radius: 12px; border-bottom: 3px solid var(--gold); }
+  .menu-quick-grid { grid-template-columns: repeat(4, 1fr); }
   #radial-wheel { transform: scale(0.76); }
 }

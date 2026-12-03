@@ -685,6 +685,11 @@ function update(dt) {
         const speedBonus = ts.timeLeft > 25 ? 25 : 0;
         const smartBonus = g.gear && g.gear.smartwatch ? 0.15 : 0;
         const pay = Math.round((ts.fare + speedBonus) * (1 + g.skills.diskarte * 0.12 + smartBonus));
+        // CRITICAL: Clear shift state & hide beacons FIRST so drop-off can NEVER repeat!
+        g.todaShift = null;
+        if (w.todaBeacon) w.todaBeacon.visible = false;
+        if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
+        w.syncRideMesh();
         g.money += pay;
         g.dailyIncome = (g.dailyIncome || 0) + pay;
         g.energy = clamp(g.energy - 8, 0, 100);
@@ -693,28 +698,89 @@ function update(dt) {
         unlockAch('first_pay');
         gainXP(32);
         ctx.AudioSys.sfxGood();
-        w.particles.spawnSparkles(p.x, 2.2, p.z, 0xfde047);
+        if (w.particles && w.particles.spawnSparkles) w.particles.spawnSparkles(p.x, 2.2, p.z, 0xfde047);
         ui.addPopup3D(p.x, 3.4, p.z, `🛺 +₱${pay} TODA FARE!`, '#4ade80');
         ui.addToast(`🛺 Passenger dropped off safely! Earned ₱${pay}${speedBonus ? ' (incl. Speed Tip!)' : ''}!`, 'gold');
-        g.todaShift = null;
-        if (w.todaBeacon) w.todaBeacon.visible = false;
-        if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
-        w.syncRideMesh();
         ui.advanceTime(20);
         saveGame();
       }
     }
     if (g.todaShift && g.todaShift.timeLeft <= 0) {
-      ctx.AudioSys.sfxBad();
-      ui.addToast('⏱️ TODA passenger couldn’t wait any longer! Return to TODA Terminal for another fare.', 'warn');
       g.todaShift = null;
       if (w.todaBeacon) w.todaBeacon.visible = false;
       if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
       w.syncRideMesh();
+      ctx.AudioSys.sfxBad();
+      ui.addToast('⏱️ TODA passenger couldn’t wait any longer! Return to TODA Terminal for another fare.', 'warn');
     }
   } else {
     if (w.todaBeacon) w.todaBeacon.visible = false;
     if (w.todaPickupNpc) w.todaPickupNpc.visible = false;
+  }
+
+  // LIVE PHYSICAL 3D BARANGAY HEALTH CENTER MEDICAL MISSION PATROL!
+  if (g.medMission && g.sceneMode === 'town') {
+    const mm = g.medMission;
+    mm.timeLeft -= dt;
+    let remaining = 0;
+    mm.patients.forEach((pt, idx) => {
+      const m = w.medMissionMeshes && w.medMissionMeshes[idx];
+      if (!m) return;
+      if (!pt.done) {
+        remaining++;
+        m.visible = true;
+        m.position.set(pt.x, 0, pt.z);
+        if (m.userData.npc) {
+          m.userData.npc.rotation.y = Math.atan2(p.x - pt.x, p.z - pt.z);
+          if (m.userData.npc.userData.limbs) {
+            m.userData.npc.userData.limbs.armR.rotation.x = -2.3 + Math.sin(tNow * 7 + idx) * 0.4;
+          }
+        }
+        if (m.userData.cross) {
+          m.userData.cross.rotation.y += dt * 2.6;
+          m.userData.cross.position.y = 3.05 + Math.sin(tNow * 4 + idx) * 0.22;
+        }
+        if (Math.hypot(p.x - pt.x, p.z - pt.z) < 4.0) {
+          pt.done = true;
+          mm.helped++;
+          m.visible = false;
+          ctx.AudioSys.sfxGood();
+          if (w.particles && w.particles.spawnSparkles) w.particles.spawnSparkles(pt.x, 1.8, pt.z, 0x38d9a9);
+          ui.addPopup3D(pt.x, 3.0, pt.z, `🩺 ${pt.patient} Checked! (${mm.helped}/${mm.patients.length})`, '#38d9a9');
+          ui.addToast(`🩺 Completed ${pt.need} for ${pt.patient}! (${mm.helped}/${mm.patients.length})`, 'gold');
+          ui.updateHUD();
+        }
+      } else {
+        m.visible = false;
+      }
+    });
+    if (remaining === 0) {
+      const pay = Math.round(210 * (1 + g.skills.diskarte * 0.15 + (g.career === 'councilor' ? 0.4 : 0) + (g.gear && g.gear.smartwatch ? 0.15 : 0)));
+      g.medMission = null;
+      if (w.medMissionMeshes) w.medMissionMeshes.forEach(m => { m.visible = false; });
+      g.money += pay;
+      g.dailyIncome = (g.dailyIncome || 0) + pay;
+      g.karma += 4;
+      g.energy = clamp(g.energy - 14, 0, 100);
+      g.mood = clamp(g.mood + 16, 0, 100);
+      g.flags.clinicVolDay = g.day;
+      g.medMissionsCompleted = (g.medMissionsCompleted || 0) + 1;
+      unlockAch('first_pay');
+      gainXP(40);
+      ctx.AudioSys.sfxGood();
+      if (w.particles && w.particles.spawnSparkles) w.particles.spawnSparkles(p.x, 2.2, p.z, 0x38d9a9, 18);
+      ui.addPopup3D(p.x, 3.4, p.z, `🩺 MEDICAL MISSION DONE! +₱${pay}!`, '#38d9a9');
+      ui.addToast(`🩺 Barangay Medical Mission Complete! Earned +₱${pay}, +4 Karma & +40 XP!`, 'gold');
+      ui.advanceTime(40);
+      saveGame();
+    } else if (mm.timeLeft <= 0) {
+      g.medMission = null;
+      if (w.medMissionMeshes) w.medMissionMeshes.forEach(m => { m.visible = false; });
+      ctx.AudioSys.sfxBad();
+      ui.addToast('⏱️ Medical Mission shift ended! Return to Barangay Health Center to try again.', 'warn');
+    }
+  } else if (w.medMissionMeshes) {
+    w.medMissionMeshes.forEach(m => { if (m.visible) m.visible = false; });
   }
 
   // LIVE PHYSICAL 3D BARANGAY ECO-PATROL CLEANUP SHIFT!
@@ -736,7 +802,7 @@ function update(dt) {
           ep.collected++;
           m.visible = false;
           ctx.AudioSys.sfxCoin();
-          w.particles.spawnSparkles(tg.x, 1.4, tg.z, 0x4ade80);
+          if (w.particles && w.particles.spawnSparkles) w.particles.spawnSparkles(tg.x, 1.4, tg.z, 0x4ade80);
           ui.addPopup3D(tg.x, 2.5, tg.z, `♻️ ${ep.collected}/6 CLEANED!`, '#4ade80');
         }
       } else {
@@ -745,6 +811,8 @@ function update(dt) {
     });
     if (remaining === 0) {
       const pay = Math.round(160 * (1 + g.skills.diskarte * 0.12 + (g.gear && g.gear.smartwatch ? 0.15 : 0)));
+      g.ecoPatrol = null;
+      if (w.ecoPatrolMeshes) w.ecoPatrolMeshes.forEach(m => { m.visible = false; });
       g.money += pay;
       g.dailyIncome = (g.dailyIncome || 0) + pay;
       g.karma += 3;
@@ -755,21 +823,20 @@ function update(dt) {
       ctx.AudioSys.sfxGood();
       ui.addPopup3D(p.x, 3.2, p.z, `♻️ ECO-PATROL DONE! +₱${pay}!`, '#4ade80');
       ui.addToast(`♻️ Barangay Eco-Patrol Complete! +₱${pay} & +3 Karma!`, 'gold');
-      g.ecoPatrol = null;
       ui.advanceTime(35);
       saveGame();
     } else if (ep.timeLeft <= 0) {
+      g.ecoPatrol = null;
       w.ecoPatrolMeshes.forEach(m => { m.visible = false; });
       ctx.AudioSys.sfxBad();
       ui.addToast('⏱️ Eco-Patrol timer ended! Try again tomorrow or visit Barangay Hall.', 'warn');
-      g.ecoPatrol = null;
     }
   } else if (w.ecoPatrolMeshes) {
     w.ecoPatrolMeshes.forEach(m => { if (m.visible) m.visible = false; });
   }
 
   // Polite Timed Random Neighbor Circular Side-Quest Bubble (85-115s delay, never spams!)
-  if (g.sceneMode === 'town' && !ctx.activeModal && !ctx.activeDialogue && !ctx.cutsceneActive && !g.todaShift && !g.delivery && !g.ecoPatrol) {
+  if (g.sceneMode === 'town' && !ctx.activeModal && !ctx.activeDialogue && !ctx.cutsceneActive && !g.todaShift && !g.delivery && !g.ecoPatrol && !g.medMission) {
     g.bubbleCooldown = (g.bubbleCooldown ?? 45) - dt;
     if (g.bubbleCooldown <= 0) {
       g.bubbleCooldown = 85 + Math.random() * 30;
@@ -827,10 +894,11 @@ function update(dt) {
   p.y += p.vy * dt;
   if (p.y <= 0) { p.y = 0; p.vy = 0; p.onGround = true; }
 
-  // Player Mesh, Gear, Vehicles & Accessories
+  // Player Mesh, Gear, Vehicles & Accessories (Seated comfortably beneath tricycle canopy!)
   const isDriving = !!(g.riding && canDriveHere);
   w.playerMesh.visible = g.camMode !== 3;
-  w.playerMesh.position.set(p.x, p.y + (isDriving ? (g.riding === 'ownerjeep' ? 0.52 : 0.35) : 0), p.z);
+  const rideY = isDriving ? (g.riding === 'ownerjeep' ? 0.44 : (g.riding === 'tricycle' ? 0.14 : 0.32)) : 0;
+  w.playerMesh.position.set(p.x, p.y + rideY, p.z);
   w.playerMesh.rotation.y = p.yaw;
   animateLimbs(w.playerMesh, p.walkPhase, (Math.abs(p.vx) > 0.5 || Math.abs(p.vz) > 0.5) && p.onGround, isDriving);
   w.playerUmbrella.visible = ((g.sceneMode === 'town' || g.sceneMode === 'farm') && (g.weather === 'rain' || g.weather === 'typhoon') && g.gear.payong && g.riding !== 'ownerjeep' && g.riding !== 'tricycle');
@@ -1030,7 +1098,17 @@ function update(dt) {
     if (w.starFieldPoints) { w.starFieldPoints.visible = isNight && !isStorm; w.starFieldPoints.position.set(p.x, 0, p.z); w.starFieldPoints.rotation.y += dt * 0.008; }
     if (w.dustMotes) { w.dustMotes.visible = goldenHr && ctx.gfxSettings.vfx; w.dustMotes.position.y = Math.sin(tNow * 0.6) * 0.4; }
     w.lampHalos.forEach(lh => { lh.visible = lampsOn; });
-    w.skylineWinMats.forEach((wm, i) => wm.color.setHex(isNight ? (Math.sin(tNow * 2 + i) > -0.7 ? 0xfde047 : 0x38bdf8) : 0x334155));
+    const skylineLit = (h >= 17.5 || h < 6.2);
+    if (w.skylineFacadeMeshes && w.skylineDayMat && w.skylineNightMat) {
+      const targetMat = skylineLit ? w.skylineNightMat : w.skylineDayMat;
+      if (w.skylineFacadeMeshes[0] && w.skylineFacadeMeshes[0].material !== targetMat) {
+        w.skylineFacadeMeshes.forEach(m => { m.material = targetMat; });
+      }
+    }
+    if (w.skylineBeacons) {
+      w.skylineBeacons.forEach(b => { b.mesh.visible = skylineLit && (Math.sin(tNow * 3.4 + b.phase) > -0.15); });
+    }
+    w.skylineWinMats.forEach((wm, i) => wm.color.setHex(skylineLit ? (Math.sin(tNow * 1.8 + i) > -0.7 ? 0x38bdf8 : 0xfde047) : 0x475569));
 
     if (w.sorbetesCart) {
       w.sorbetesCart.position.x += w.sorbetesDir * 2.1 * dt;
@@ -1262,7 +1340,7 @@ function update(dt) {
     }
   }
 
-  // GPS Compass Bar & 3D Cyan Waypoint Beam (tracks TODA Shift -> Eco-Patrol -> Delivery -> GPS Pin!)
+  // GPS Compass Bar & 3D Cyan Waypoint Beam (tracks TODA -> Medical Mission -> Eco-Patrol -> Delivery -> GPS Pin!)
   const gpsBar = document.getElementById('gps-compass');
   let activeTarget = null;
   if (g.todaShift) {
@@ -1271,6 +1349,12 @@ function update(dt) {
       name: g.todaShift.phase === 'pickup' ? `🛺 PICK UP at ${tgt.name}` : `🛺 DROP OFF at ${tgt.name}`,
       x: tgt.x, z: tgt.z, isPin: false
     };
+  } else if (g.medMission) {
+    const rem = g.medMission.patients.filter(pt => !pt.done);
+    if (rem.length) {
+      rem.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      activeTarget = { name: `🩺 ${rem[0].patient} (${g.medMission.helped}/${g.medMission.patients.length})`, x: rem[0].x, z: rem[0].z, isPin: false };
+    }
   } else if (g.ecoPatrol) {
     const rem = g.ecoPatrol.targets.filter(t => !t.done);
     if (rem.length) {
@@ -1348,6 +1432,7 @@ function update(dt) {
 }
 
 // Crash-safe requestAnimationFrame loop
+let _modalRenderedOnce = false;
 function loop(ts) {
   rafId = requestAnimationFrame(loop);
   if (!lastTime) lastTime = ts;
@@ -1355,7 +1440,19 @@ function loop(ts) {
   lastTime = ts;
   try {
     update(dt);
-    ctx.world.renderer.render(ctx.world.scene, ctx.world.camera);
+    // While a full-screen 2D modal/minigame is open, preserve 1 crisp WebGL backdrop frame
+    // instead of re-rendering 77k 3D triangles underneath CSS blur — locks 2D minigames at 60 FPS!
+    if (ctx.activeModal && ctx.game.started && !ctx.photoMode) {
+      if (!_modalRenderedOnce || ctx._dirty3D) {
+        ctx.world.renderer.render(ctx.world.scene, ctx.world.camera);
+        _modalRenderedOnce = true;
+        ctx._dirty3D = false;
+      }
+    } else {
+      _modalRenderedOnce = false;
+      ctx._dirty3D = false;
+      ctx.world.renderer.render(ctx.world.scene, ctx.world.camera);
+    }
   } catch (err) {
     console.error('Frame error:', err);
   }
@@ -1544,34 +1641,21 @@ function setupControls() {
     if (k === ' ') keys.jump = false;
   });
 
-  // Independent Multi-Touch 360° Yaw + Vertical Pitch Mouse Look (Look Up at Sky / Down at Ground!)
-  let camPointerId = null, lastX = 0, lastY = 0;
-  const cEl = document.getElementById('gameCanvas');
-  cEl.addEventListener('pointerdown', (e) => {
-    if (camPointerId !== null) return;
-    camPointerId = e.pointerId;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    if (ctx.mobileHudExpanded) ui.toggleMobileDrawer(false);
-  });
-  window.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== camPointerId || !ctx.game.started || ctx.game.paused) return;
-    ctx.game.camAngle -= (e.clientX - lastX) * 0.008;
-    const dy = e.clientY - lastY;
-    ctx.game.camPitch = clamp((typeof ctx.game.camPitch === 'number' ? ctx.game.camPitch : 0.34) + dy * 0.0058, -0.35, 1.15);
-    lastX = e.clientX;
-    lastY = e.clientY;
-  });
-  const endCamDrag = (e) => { if (e.pointerId === camPointerId) camPointerId = null; };
-  window.addEventListener('pointerup', endCamDrag);
-  window.addEventListener('pointercancel', endCamDrag);
+  // Expose core camera/vehicle/photo helpers on ui so the complete ☰ Menu & Radial Wheel work cleanly
+  ui.toggleRide = toggleRide;
+  ui.togglePhotoMode = togglePhotoMode;
+  ui.cycleCamera = cycleCamera;
+  ui.openContextualMap = openContextualMap;
 
-  // Smooth Multi-Touch 360° Virtual Analog Joystick!
+  // Smooth Adaptive Floating Left-Screen 360° Mobile Joystick + Right-Side 360°/Pitch Camera Look!
+  const isMobileVp = () => window.innerWidth <= 820 || (window.innerHeight <= 500 && window.innerWidth > window.innerHeight);
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
+  let camPointerId = null, lastX = 0, lastY = 0;
   let joyPointerId = null;
   let joyCenterX = 0, joyCenterY = 0;
-  const joyMaxR = 36;
+  const joyMaxR = 38;
+
   const updateJoyFromPoint = (clientX, clientY) => {
     const dx = clientX - joyCenterX;
     const dy = clientY - joyCenterY;
@@ -1584,34 +1668,95 @@ function setupControls() {
     ctx.joyVec.x = kx / joyMaxR;
     ctx.joyVec.y = ky / joyMaxR;
   };
+
+  const startFloatingJoy = (e, anchorAtTouch) => {
+    if (!joyZone) return;
+    ctx.AudioSys.init();
+    joyPointerId = e.pointerId;
+    const rect = joyZone.getBoundingClientRect();
+    const hw = (rect.width || 104) / 2;
+    const hh = (rect.height || 104) / 2;
+    if (anchorAtTouch) {
+      const cx = clamp(e.clientX, hw + 8, Math.max(hw + 12, window.innerWidth * 0.48));
+      const cy = clamp(e.clientY, 72 + hh, window.innerHeight - hh - 8);
+      joyCenterX = cx;
+      joyCenterY = cy;
+      joyZone.classList.add('floating-active');
+      joyZone.style.position = 'fixed';
+      joyZone.style.left = `${Math.round(cx - hw)}px`;
+      joyZone.style.top = `${Math.round(cy - hh)}px`;
+      joyZone.style.bottom = 'auto';
+    } else {
+      joyCenterX = rect.left + hw;
+      joyCenterY = rect.top + hh;
+      joyZone.classList.add('floating-active');
+    }
+    updateJoyFromPoint(e.clientX, e.clientY);
+  };
+
+  const endJoy = (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    joyPointerId = null;
+    ctx.joyVec.x = 0;
+    ctx.joyVec.y = 0;
+    if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+    if (joyZone) {
+      joyZone.classList.remove('floating-active');
+      joyZone.style.position = '';
+      joyZone.style.left = '';
+      joyZone.style.top = '';
+      joyZone.style.bottom = '';
+    }
+  };
+
+  const cEl = document.getElementById('gameCanvas');
+  cEl.addEventListener('pointerdown', (e) => {
+    if (ctx.mobileHudExpanded) ui.toggleMobileDrawer(false);
+    // On mobile portrait OR landscape in Joystick mode, pressing ANYWHERE on the left half spawns/anchors the joystick under your thumb!
+    if (
+      ctx.game.started && !ctx.game.paused && !ctx.activeModal && !ctx.activeDialogue &&
+      isMobileVp() && ctx.mobileControlMode === 'joystick' &&
+      joyPointerId === null && e.clientX < window.innerWidth * 0.48 && e.clientY > 64
+    ) {
+      e.preventDefault();
+      startFloatingJoy(e, true);
+      return;
+    }
+    if (camPointerId !== null) return;
+    camPointerId = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+
   if (joyZone) {
     joyZone.addEventListener('pointerdown', (e) => {
+      if (joyPointerId !== null) return;
       e.preventDefault();
       e.stopPropagation();
-      ctx.AudioSys.init();
-      joyPointerId = e.pointerId;
-      if (joyZone.setPointerCapture) { try { joyZone.setPointerCapture(e.pointerId); } catch (_) {} }
-      const rect = joyZone.getBoundingClientRect();
-      joyCenterX = rect.left + rect.width / 2;
-      joyCenterY = rect.top + rect.height / 2;
-      updateJoyFromPoint(e.clientX, e.clientY);
+      startFloatingJoy(e, isMobileVp());
     });
-    joyZone.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== joyPointerId) return;
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId === joyPointerId) {
       e.preventDefault();
       updateJoyFromPoint(e.clientX, e.clientY);
-    });
-    const endJoy = (e) => {
-      if (e.pointerId !== joyPointerId) return;
-      joyPointerId = null;
-      ctx.joyVec.x = 0;
-      ctx.joyVec.y = 0;
-      if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
-    };
-    joyZone.addEventListener('pointerup', endJoy);
-    joyZone.addEventListener('pointercancel', endJoy);
-    window.addEventListener('pointerup', endJoy);
-  }
+      return;
+    }
+    if (e.pointerId !== camPointerId || !ctx.game.started || ctx.game.paused) return;
+    ctx.game.camAngle -= (e.clientX - lastX) * 0.008;
+    const dy = e.clientY - lastY;
+    ctx.game.camPitch = clamp((typeof ctx.game.camPitch === 'number' ? ctx.game.camPitch : 0.34) + dy * 0.0058, -0.35, 1.15);
+    lastX = e.clientX;
+    lastY = e.clientY;
+  }, { passive: false });
+
+  const endPointers = (e) => {
+    if (e.pointerId === camPointerId) camPointerId = null;
+    endJoy(e);
+  };
+  window.addEventListener('pointerup', endPointers);
+  window.addEventListener('pointercancel', endPointers);
 
   const bindHold = (id, keyName) => {
     const el = document.getElementById(id); if (!el) return;
@@ -1623,23 +1768,23 @@ function setupControls() {
   bindHold('btn-left', 'left'); bindHold('btn-right', 'right'); bindHold('btn-up', 'forward');
   bindHold('btn-down', 'back'); bindHold('btn-jump', 'jump'); bindHold('btn-rot-l', 'rotL'); bindHold('btn-rot-r', 'rotR');
 
-  document.getElementById('btn-act').addEventListener('click', () => { ctx.AudioSys.init(); ui.handleInteract(); });
-  document.getElementById('interact-hint').addEventListener('click', () => { ctx.AudioSys.init(); ui.handleInteract(); });
-  document.getElementById('btn-phone').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSmartphone('home'); });
-  document.getElementById('btn-skills').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSkillsAndHearts(); });
-  document.getElementById('btn-ride').addEventListener('click', () => { ctx.AudioSys.init(); if (ctx.game.started && !ctx.activeModal) toggleRide(); });
-  document.getElementById('btn-bag').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openBagMenu(); });
-  document.getElementById('btn-quest').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openQuestMenu(); });
-  document.getElementById('btn-map').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
-  document.getElementById('minimap-box').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
-  document.getElementById('btn-wheel').addEventListener('click', () => { ctx.AudioSys.init(); ui.toggleRadialWheel(); });
-  document.getElementById('btn-zen').addEventListener('click', () => { ctx.AudioSys.init(); ui.toggleZenHud(); });
-  document.getElementById('zen-restore-btn').addEventListener('click', () => { ctx.AudioSys.init(); ui.toggleZenHud(); });
-  document.getElementById('btn-help').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openControlsSheet(); });
-  document.getElementById('btn-menu').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGameMenu(); });
+  const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+  bindClick('btn-act', () => { ctx.AudioSys.init(); ui.handleInteract(); });
+  bindClick('interact-hint', () => { ctx.AudioSys.init(); ui.handleInteract(); });
+  bindClick('btn-phone', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSmartphone('home'); });
+  bindClick('btn-skills', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSkillsAndHearts(); });
+  bindClick('btn-ride', () => { ctx.AudioSys.init(); if (ctx.game.started && !ctx.activeModal) toggleRide(); });
+  bindClick('btn-bag', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openBagMenu(); });
+  bindClick('btn-quest', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openQuestMenu(); });
+  bindClick('btn-map', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
+  bindClick('minimap-box', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) openContextualMap(); });
+  bindClick('btn-wheel', () => { ctx.AudioSys.init(); ui.toggleRadialWheel(); });
+  bindClick('btn-zen', () => { ctx.AudioSys.init(); ui.toggleZenHud(); });
+  bindClick('zen-restore-btn', () => { ctx.AudioSys.init(); ui.toggleZenHud(); });
+  bindClick('btn-help', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openControlsSheet(); });
+  bindClick('btn-menu', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGameMenu(); });
 
   // Ultra-Slim Mobile HUD, Drawer & Right-Thumb Extra Buttons!
-  const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
   bindClick('mob-stats-btn', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); ui.toggleMobileDrawer(); });
   bindClick('mob-btn-phone', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSmartphone('home'); });
   bindClick('mob-btn-wheel', () => { ctx.AudioSys.init(); ui.toggleRadialWheel(); });
@@ -1652,9 +1797,9 @@ function setupControls() {
   bindClick('btn-cam-mob',   () => { if (ctx.game.started && !ctx.activeModal) cycleCamera(); });
   bindClick('btn-ride-mob',  () => { ctx.AudioSys.init(); if (ctx.game.started && !ctx.activeModal) toggleRide(); });
 
-  document.getElementById('gps-clear').addEventListener('click', () => { ctx.gpsPin = null; ctx.AudioSys.sfxClick(); });
-  document.getElementById('rad-close').addEventListener('click', () => ui.toggleRadialWheel(false));
-  document.getElementById('radial-overlay').addEventListener('click', (e) => { if (e.target.id === 'radial-overlay') ui.toggleRadialWheel(false); });
+  bindClick('gps-clear', () => { ctx.gpsPin = null; ctx.AudioSys.sfxClick(); });
+  bindClick('rad-close', () => ui.toggleRadialWheel(false));
+  bindClick('radial-overlay', (e) => { if (e.target.id === 'radial-overlay') ui.toggleRadialWheel(false); });
   document.querySelectorAll('.radial-btn').forEach(btn => btn.addEventListener('click', () => {
     const act = btn.dataset.rad; ui.toggleRadialWheel(false);
     if (act === 'phone') ui.openSmartphone('home');
@@ -1669,19 +1814,20 @@ function setupControls() {
     else if (act === 'save') ui.openSaveManager();
     else if (act === 'menu') ui.openGameMenu();
   }));
-  document.getElementById('btn-save').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSaveManager(); });
-  document.getElementById('btn-photo').addEventListener('click', () => { ctx.AudioSys.init(); togglePhotoMode(); });
-  document.getElementById('btn-gfx').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGfxPanel(); });
-  document.getElementById('pm-filter').addEventListener('click', () => cyclePhotoFilter());
-  document.getElementById('pm-snap').addEventListener('click', () => snapPhotoPostcard());
-  document.getElementById('pm-sun').addEventListener('input', (e) => { ctx.game.timeMin = Number(e.target.value); ui.updateHUD(); });
-  document.getElementById('pm-bars').addEventListener('click', () => { ctx.AudioSys.sfxClick(); document.body.classList.toggle('cinema-bars'); });
-  document.getElementById('pm-exit').addEventListener('click', () => togglePhotoMode());
-  document.getElementById('btn-cam').addEventListener('click', () => cycleCamera());
-  document.getElementById('btn-weather-toggle').addEventListener('click', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); const ws = ['sunny', 'rain', 'typhoon', 'brownout']; ctx.game.weather = ws[(ws.indexOf(ctx.game.weather) + 1) % 4]; ui.addToast(`🌦️ Weather: ${ctx.game.weather.toUpperCase()}`, 'gold'); ui.updateHUD(); });
-  document.getElementById('btn-audio').addEventListener('click', () => ctx.AudioSys.toggle());
-  document.getElementById('btn-skip-commute').addEventListener('click', () => ui.finishCommuterRide());
-  document.getElementById('modal-close-btn').addEventListener('click', () => { ctx.AudioSys.sfxClick(); ui.closeModal(); });
+  bindClick('btn-save', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openSaveManager(); });
+  bindClick('btn-photo', () => { ctx.AudioSys.init(); togglePhotoMode(); });
+  bindClick('btn-gfx', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); if (ctx.game.started && !ctx.activeDialogue) ui.openGfxPanel(); });
+  bindClick('pm-filter', () => cyclePhotoFilter());
+  bindClick('pm-snap', () => snapPhotoPostcard());
+  const pmSun = document.getElementById('pm-sun');
+  if (pmSun) pmSun.addEventListener('input', (e) => { ctx.game.timeMin = Number(e.target.value); ui.updateHUD(); });
+  bindClick('pm-bars', () => { ctx.AudioSys.sfxClick(); document.body.classList.toggle('cinema-bars'); });
+  bindClick('pm-exit', () => togglePhotoMode());
+  bindClick('btn-cam', () => cycleCamera());
+  bindClick('btn-weather-toggle', () => { ctx.AudioSys.init(); ctx.AudioSys.sfxClick(); const ws = ['sunny', 'rain', 'typhoon', 'brownout']; ctx.game.weather = ws[(ws.indexOf(ctx.game.weather) + 1) % 4]; ui.addToast(`🌦️ Weather: ${ctx.game.weather.toUpperCase()}`, 'gold'); ui.updateHUD(); });
+  bindClick('btn-audio', () => ctx.AudioSys.toggle());
+  bindClick('btn-skip-commute', () => ui.finishCommuterRide());
+  bindClick('modal-close-btn', () => { ctx.AudioSys.sfxClick(); ui.closeModal(); });
 
   const setMode = (m) => {
     ctx.selectedMode = m;
@@ -1771,7 +1917,7 @@ function bootstrap() {
   ui.updateHUD();
   ui.syncHudLayout();
 
-  window.addEventListener('resize', () => { ctx.world.resize3D(); ui.syncHudLayout(); });
+  window.addEventListener('resize', () => { ctx.world.resize3D(); ctx._dirty3D = true; ui.syncHudLayout(); });
   window.addEventListener('blur', () => { clearAllKeys(); lastTime = 0; });
   window.addEventListener('focus', () => { clearAllKeys(); lastTime = 0; });
   document.addEventListener('visibilitychange', () => {

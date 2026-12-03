@@ -65,27 +65,15 @@
       </div>
       <div class="weather-badge" id="hud-weather">🌇 Takipsilim</div>
       <div class="hud-btns">
-        <button class="px-btn blue" id="btn-phone" title="Smartphone OS & Trophy Medalya (P)">📱 PHONE</button>
-        <button class="px-btn green" id="btn-skills" title="Skill Trees & Hearts (K)">⭐ SKILLS</button>
-        <button class="px-btn" id="btn-ride" title="Mount/Dismount Bike (R)" style="display:none;">🚲 RIDE</button>
-        <button class="px-btn" id="btn-bag" title="Bayong / Ingredients (I)">🎒 BAG</button>
-        <button class="px-btn" id="btn-quest" title="Quests & Career (J)">📜 STORY</button>
-        <button class="px-btn" id="btn-map" title="Full-Screen GPS Map & Transit (M)">🗺️ MAP</button>
-        <button class="px-btn purple" id="btn-save" title="Save / Load (F5)">💾 SAVE</button>
-        <button class="px-btn" id="btn-cam" title="Switch Camera / First-Person POV (C / V)">🎥 CAM</button>
-        <button class="px-btn purple" id="btn-photo" title="3D Photo Mode (O)">📸</button>
-        <button class="px-btn" id="btn-gfx" title="Graphics, Quality & Audio Mixer (G)">⚙️ GFX</button>
         <button class="px-btn primary" id="btn-wheel" title="GTA Radial Quick-Wheel (Tab)">⚡ WHEEL</button>
-        <button class="px-btn" id="btn-zen" title="Hide HUD / Zen Screenshot Mode (H)">👁️</button>
-        <button class="px-btn" id="btn-help" title="Controls Cheat-Sheet (?)">?</button>
-        <button class="px-btn purple" id="btn-menu" title="Game Menu, Restart & Creative Mode (Esc)">☰ MENU</button>
-        <button class="px-btn green" id="btn-weather-toggle" style="display:none;" title="Sandbox Weather & Typhoon">🌦️ SKY</button>
-        <button class="px-btn" id="btn-audio" title="Mute/Unmute Audio">🔊 SFX</button>
+        <button class="px-btn blue" id="btn-phone" title="Smartphone OS & Trophy Medalya (P)">📱 PHONE</button>
+        <button class="px-btn green" id="btn-map" title="Full-Screen GPS Map & Transit (M)">🗺️ MAP</button>
+        <button class="px-btn purple" id="btn-menu" title="Complete Game Menu, Tools & Settings (Esc)">☰ MENU</button>
       </div>
     </div>
   </header>
 
-  <!-- ULTRA-SLIM MOBILE TOP BAR & DRAWER (Shown cleanly on phones & landscape mobile!) -->
+  <!-- ULTRA-SLIM MOBILE TOP BAR & DRAWER (Expanded Full Stat Bars in Landscape!) -->
   <div id="mobile-hud" aria-label="Mobile Status Bar">
     <button id="mob-stats-btn" type="button" aria-label="Toggle Stats Drawer">
       <span id="mob-money">₱150</span>
@@ -97,6 +85,12 @@
       </span>
       <span id="mob-chev">▾</span>
     </button>
+    <div id="mob-land-bars" aria-label="Full Landscape Status Meters">
+      <div class="mob-lbar"><div class="mob-lbar-top"><span>🍚 Gutom</span><b id="mob-lv-hunger">90</b></div><div class="mob-lbar-track"><i id="mob-lb-hunger" style="width:90%;background:#ff922b;"></i></div></div>
+      <div class="mob-lbar"><div class="mob-lbar-top"><span>⚡ Lakas</span><b id="mob-lv-energy">95</b></div><div class="mob-lbar-track"><i id="mob-lb-energy" style="width:95%;background:#38d9a9;"></i></div></div>
+      <div class="mob-lbar"><div class="mob-lbar-top"><span>😊 Saya</span><b id="mob-lv-mood">80</b></div><div class="mob-lbar-track"><i id="mob-lb-mood" style="width:80%;background:#f06595;"></i></div></div>
+      <div class="mob-lbar"><div class="mob-lbar-top"><span>📚 Aral</span><b id="mob-lv-study">15%</b></div><div class="mob-lbar-track"><i id="mob-lb-study" style="width:15%;background:#4dabf7;"></i></div></div>
+    </div>
     <div id="mob-right-cluster">
       <span id="mob-time">D1 5:00P 🌇</span>
       <button class="mob-ico-btn blue"    id="mob-btn-phone" title="Smartphone & Almanac" aria-label="Phone">📱</button>

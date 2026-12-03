@@ -496,27 +496,93 @@ def run_tests():
         assert lamp_stats["totalCones"] >= 20 and lamp_stats["litCones"] == lamp_stats["totalCones"], f"Not all streetlight cones lit simultaneously: {lamp_stats}"
         print(f"   ✓ ALL {lamp_stats['litPools']}/{lamp_stats['totalPools']} Streetlights + GLSL Sky/Water Shaders lit simultaneously at night!")
 
-        # 10. Verify Maligaya TODA Terminal -> Start Physical 3D TODA Tricycle Shift + Capture Night Streetlights & Trike!
+        # 10. FULL TODA TRICYCLE PICKUP -> SIDECAR -> DROP-OFF E2E TEST (Anti-Groundhog-Day Regression!) + Headroom Shot!
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(11.0 * 60); window.__MALIGAYA__.enterScene('town', 31, 20.0); const g = window.__MALIGAYA__.getState(); g.creativeMode = false; g.energy = 85; g.money = 500; g.todaCompleted = 0; window.__MALIGAYA__.getAcc().buri = true; window.__MALIGAYA__.syncAll(); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.25)
         page.keyboard.press("KeyF")
         time.sleep(0.25)
         assert page.locator("#td-go").is_visible(), f"Maligaya TODA Terminal modal did not open! nearby={page.evaluate('() => window.__MALIGAYA__.getNearby()')}"
         page.click("#td-go")
-        time.sleep(0.35)
+        time.sleep(0.25)
         page.evaluate("() => window.__MALIGAYA__.stepOnce()")
-        toda_ok = page.evaluate("""() => {
+        toda_start = page.evaluate("""() => {
             const g = window.__MALIGAYA__.getState();
             const ls = window.__MALIGAYA__.getLampStats();
-            return !!(g.todaShift && g.riding === 'tricycle' && ls.todaBeaconVis && ls.todaNpcVis);
+            return { ok: !!(g.todaShift && g.riding === 'tricycle' && ls.todaBeaconVis && ls.todaNpcVis), pickup: g.todaShift && g.todaShift.pickup, dropoff: g.todaShift && g.todaShift.dropoff };
         }""")
-        assert toda_ok, "Physical 3D TODA Tricycle Shift failed to start or spawn beacon/NPC!"
-        page.evaluate("() => { window.__MALIGAYA__.setCamera(23.5, 9.2, 32.5, 31, 2.5, 17.5); }")
+        assert toda_start["ok"], f"Physical 3D TODA Tricycle Shift failed to start: {toda_start}"
+        # Capture close-up of Jun-Jun (even with Buri hat!) seated comfortably underneath the raised Tricycle canopy!
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(34.5, 2.2, 23.2, 31.2, 1.45, 20.0); }")
         time.sleep(0.25)
-        page.screenshot(path=os.path.join(SHOT_DIR, "29_toda_night_streetlights.png"))
-        # Clear active shift before other tests
-        page.evaluate("() => { window.__MALIGAYA__.getState().todaShift = null; window.__MALIGAYA__.syncAll(); }")
-        print("   ✓ Physical 3D TODA Tricycle Shift + All-At-Once Night Streetlights verified!")
+        page.screenshot(path=os.path.join(SHOT_DIR, "34_tricycle_headroom.png"))
 
-        # 11. Verify Bakal Gym + Live Side Stat-Effect Preview Panel + Enlarged 480x148 Shop Vignette!
+        # Physically drive to pickup, board passenger, then drop off & step 10 frames to verify ZERO repeat/freeze/Groundhog Day!
+        toda_done = page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            const m0 = g.money, e0 = g.energy;
+            window.__MALIGAYA__.teleport(g.todaShift.pickup.x, g.todaShift.pickup.z, 0);
+            window.__MALIGAYA__.stepOnce();
+            const boardedPhase = g.todaShift ? g.todaShift.phase : 'none';
+            window.__MALIGAYA__.teleport(g.todaShift.dropoff.x, g.todaShift.dropoff.z, 0);
+            for (let i = 0; i < 10; i++) window.__MALIGAYA__.stepOnce();
+            return {
+              boardedPhase,
+              shiftCleared: g.todaShift === null,
+              moneyGain: g.money - m0,
+              energyDrop: Math.round(e0 - g.energy),
+              completed: g.todaCompleted,
+              day: g.day
+            };
+        }""")
+        assert toda_done["boardedPhase"] == "dropoff", f"TODA passenger failed to board sidecar: {toda_done}"
+        assert toda_done["shiftCleared"], f"TODA shift did NOT clear on drop-off (Groundhog Day risk!): {toda_done}"
+        assert 90 <= toda_done["moneyGain"] <= 350, f"TODA payout repeated or wrong: {toda_done}"
+        assert toda_done["completed"] == 1, f"TODA completion count should be 1, got {toda_done}"
+        assert 5 <= toda_done["energyDrop"] <= 14, f"TODA drained energy repeatedly: {toda_done}"
+        print(f"   ✓ FULL TODA Pickup → Drop-Off E2E verified (+₱{toda_done['moneyGain']}, 0 Groundhog Day loops!) + Tricycle headroom shot captured!")
+
+        # 10b. Capture Grounded LRT-2 Station Canopy/Stairwell + Realistic Metro Manila Dusk Skyline + Night Streetlights!
+        page.keyboard.press("KeyH")  # Zen clean architectural shots
+        time.sleep(0.15)
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(11.0 * 60); window.__MALIGAYA__.enterScene('town', 4, -14.0); }")
+        time.sleep(0.3)
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(18.5, 9.5, -5.0, 2.5, 8.5, -28.0); }")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "35_lrt2_grounded.png"))
+        # Realistic Faraway Metro Manila BGC/Makati Skyline (Dusk/Night glowing glass towers + red aviation beacons!)
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(18.6 * 60); window.__MALIGAYA__.enterScene('town', 0, 62.0); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.35)
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(0, 18.0, 52.0, 0, 26.0, 165.0); }")
+        time.sleep(0.25)
+        page.screenshot(path=os.path.join(SHOT_DIR, "36_manila_skyline_dusk.png"))
+        # Night Streetlights All-At-Once + TODA Terminal
+        page.evaluate("() => { window.__MALIGAYA__.setTimeMin(20.0 * 60); window.__MALIGAYA__.enterScene('town', 31, 20.0); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.3)
+        page.evaluate("() => { window.__MALIGAYA__.setCamera(23.5, 9.2, 32.5, 31, 2.5, 17.5); }")
+        time.sleep(0.2)
+        page.screenshot(path=os.path.join(SHOT_DIR, "29_toda_night_streetlights.png"))
+        page.keyboard.press("KeyH")  # Restore HUD
+        time.sleep(0.15)
+        print("   ✓ Captured Grounded LRT-2 Station, Realistic Metro Manila Skyline & Night Streetlights!")
+
+        # 11. Verify Decluttered Desktop Top HUD (4 clean buttons, compact height <= 78px) + Complete ☰ Menu!
+        hud_check = page.evaluate("""() => {
+            const h = document.getElementById('hud').getBoundingClientRect();
+            const btns = document.querySelectorAll('#hud .hud-btns button').length;
+            return { height: h.height, btns };
+        }""")
+        assert hud_check["btns"] == 4, f"Desktop HUD should have exactly 4 decluttered buttons, got {hud_check}"
+        assert hud_check["height"] <= 78, f"Desktop HUD too tall / wrapped: {hud_check}"
+        page.click("#btn-menu")
+        time.sleep(0.25)
+        q_tiles = page.locator(".menu-quick-grid .menu-qtile").count()
+        assert q_tiles >= 12, f"Expected 12 quick command tiles in ☰ Menu, got {q_tiles}"
+        page.screenshot(path=os.path.join(SHOT_DIR, "39_complete_menu.png"))
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+        print(f"   ✓ Decluttered Desktop HUD ({hud_check['btns']} buttons, {hud_check['height']:.1f}px) + Complete 12-tile ☰ Menu verified!")
+
+        # 11b. Verify Bakal Gym (separated from Hilot Spa!) + NO Duplicate Stat Text + Live Side Stat Preview Panel!
         page.evaluate("""() => {
             window.__MALIGAYA__.setTimeMin(11.0 * 60);
             window.__MALIGAYA__.enterScene('town', -11, 69.2);
@@ -527,19 +593,96 @@ def run_tests():
         time.sleep(0.3)
         page.keyboard.press("KeyF")
         time.sleep(0.3)
-        preview_ok = page.evaluate("""() => {
+        gym_check = page.evaluate("""() => {
             const sh = document.getElementById('modal-shell');
             const vig = document.querySelector('.shop-vignette-wrap canvas');
             const chips = document.querySelectorAll('.fx-chip').length;
-            return !!(sh && sh.classList.contains('has-preview') && vig && vig.width >= 480 && chips >= 3);
+            const hasOldSpa = !!document.getElementById('gy-sp');
+            const dupDescs = Array.from(document.querySelectorAll('.item-row')).filter(r => {
+                const d = r.querySelector('.item-desc');
+                const hasChips = !!r.querySelector('.fx-chips');
+                if (!d || !hasChips || getComputedStyle(d).display === 'none') return false;
+                return /[+-]\\d+\\s*(Gutom|Lakas|Saya)/i.test(d.textContent || '');
+            }).length;
+            return { preview: !!(sh && sh.classList.contains('has-preview')), vigW: vig ? vig.width : 0, chips, hasOldSpa, dupDescs };
         }""")
-        assert preview_ok, "Shop Live Side Stat-Effect Preview Panel or 480x148 vignette missing!"
+        assert gym_check["preview"] and gym_check["vigW"] >= 480 and gym_check["chips"] >= 3, f"Shop preview/vignette failed: {gym_check}"
+        assert not gym_check["hasOldSpa"], "Hilot Spa should be separated out of Bakal Gym!"
+        assert gym_check["dupDescs"] == 0, f"Duplicate stat text still shown alongside .fx-chips: {gym_check}"
         page.hover("#modal-body .item-row:nth-child(3)")
         time.sleep(0.15)
         page.screenshot(path=os.path.join(SHOT_DIR, "30_shop_preview_vignette.png"))
         page.keyboard.press("Escape")
         time.sleep(0.15)
-        print("   ✓ Shop Live Stat-Effect Preview Panel, Stat Chips & 480×148 Vignette verified!")
+        print("   ✓ Bakal Gym separated from Hilot Spa + Zero duplicate stat text + Live Preview Panel verified!")
+
+        # 11c. Verify Dedicated Ate Lorna's Pinoy Hilot Spa, Halo-Halo Randomized Mixing, Claw Machine, OPM Harana & Medical Mission Patrol!
+        # Hilot Spa
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('town', -32.1, 69.2); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.25)
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        assert page.locator("#hl-hi").is_visible() and page.locator("#hl-vn").is_visible(), "Dedicated Ate Lorna Hilot Spa did not open!"
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+
+        # Randomized Halo-Halo Mixing Game (7 ingredients + live order ticket!)
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('town', -18, 20.2); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.25)
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        page.click("#hh-w")
+        time.sleep(0.25)
+        hh_ing_cnt = page.locator("#hh-g [data-ing-id]").count()
+        assert hh_ing_cnt == 7 and page.locator("#hh-ticket").is_visible(), f"Halo-Halo randomized mixing UI invalid (count={hh_ing_cnt})"
+        page.screenshot(path=os.path.join(SHOT_DIR, "37_halohalo_mixing.png"))
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+
+        # Kanto Retro Claw & Arcade + Animated 2D Claw Machine Minigame!
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('town', 10.5, 30.2); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.25)
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        assert page.locator("#cl-go").is_visible(), "Kanto Retro Claw Shop modal did not open!"
+        page.click("#cl-go")
+        time.sleep(0.25)
+        assert page.locator("#cl-cv").is_visible() and page.locator("#cl-drop").is_visible(), "2D Claw Machine minigame did not launch!"
+        page.screenshot(path=os.path.join(SHOT_DIR, "38_claw_machine.png"))
+        page.click("#cl-r")
+        page.click("#cl-drop")
+        page.wait_for_function("() => document.querySelectorAll('#modal-backdrop.open').length === 0", timeout=8000)
+
+        # OPM Harana & Guitar Shop!
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('town', 34.5, 30.2); window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.25)
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        assert page.locator("#ms-play").is_visible() and page.locator("#ms-g").is_visible(), "OPM Harana & Guitar Shop did not open!"
+        page.keyboard.press("Escape")
+        time.sleep(0.15)
+
+        # Physical 3D Barangay Health Center Medical Mission Patrol E2E!
+        page.evaluate("() => { window.__MALIGAYA__.enterScene('town', 45.5, 4.2); const g = window.__MALIGAYA__.getState(); g.flags.clinicVolDay = 0; g.energy = 85; window.__MALIGAYA__.stepOnce(); }")
+        time.sleep(0.25)
+        page.keyboard.press("KeyF")
+        time.sleep(0.25)
+        assert page.locator("#cv").is_visible(), "Barangay Health Center modal did not open!"
+        page.click("#cv")
+        time.sleep(0.25)
+        med_res = page.evaluate("""() => {
+            const g = window.__MALIGAYA__.getState();
+            if (!g.medMission || g.medMission.patients.length !== 4) return { ok: false };
+            const m0 = g.money;
+            for (const pt of g.medMission.patients) {
+              window.__MALIGAYA__.teleport(pt.x, pt.z, 0);
+              window.__MALIGAYA__.stepOnce();
+            }
+            window.__MALIGAYA__.stepOnce();
+            return { ok: true, cleared: g.medMission === null, gain: g.money - m0, doneCnt: g.medMissionsCompleted };
+        }""")
+        assert med_res["ok"] and med_res["cleared"] and med_res["gain"] >= 180 and med_res["doneCnt"] >= 1, f"Physical 3D Medical Mission Patrol failed: {med_res}"
+        print(f"   ✓ Hilot Spa, Randomized Halo-Halo (7 ingredients), 2D Claw Machine, OPM Harana Shop & Physical 3D Medical Mission (+₱{med_res['gain']}) ALL verified!")
 
         # 12. Verify Fishing Spacebar Bug is 100% FIXED!
         page.evaluate("""() => {
@@ -643,7 +786,7 @@ def run_tests():
         assert not boxes_overlap(r1440["hud"], r1440["mm"]), f"1440x900 overlap hud/mm: {r1440}"
         print("   ✓ Zero HUD overlaps at 1440x900")
 
-        # Mobile Portrait 390x844 — Verify ultra-slim top bar, 360° Joystick, contextual Action pill & ZERO overlaps!
+        # Mobile Portrait 390x844 — Verify ultra-slim top bar, Adaptive Floating Left-Screen Joystick & ZERO overlaps!
         page.set_viewport_size({"width": 390, "height": 844})
         time.sleep(0.45)
         page.screenshot(path=os.path.join(SHOT_DIR, "14_mobile_390.png"))
@@ -666,6 +809,15 @@ def run_tests():
         assert not boxes_overlap(r390["mobHud"], r390["subbar"]), f"mobHud overlaps subbar: {r390}"
         assert not boxes_overlap(r390["joy"], r390["act"]), f"joystick overlaps action pill: {r390}"
         assert not boxes_overlap(r390["jmp"], r390["act"]), f"jump overlaps action pill: {r390}"
+
+        # Test Adaptive Floating Left-Screen Joystick in Portrait (touch arbitrary left-screen point!)
+        page.mouse.move(110, 420)
+        page.mouse.down()
+        page.mouse.move(145, 420, steps=4)
+        float_active = page.evaluate("() => { const j = document.getElementById('joy-zone'); return !!(j && j.classList.contains('floating-active') && j.style.position === 'fixed'); }")
+        page.mouse.up()
+        assert float_active, "Adaptive Floating Left-Screen Joystick did NOT spawn under left-half press in Portrait!"
+
         # Test tapping stats bar to expand Mobile Drawer, then closing it!
         page.click("#mob-stats-btn")
         time.sleep(0.2)
@@ -673,20 +825,36 @@ def run_tests():
         page.screenshot(path=os.path.join(SHOT_DIR, "26_mobile_drawer.png"))
         page.click("#mob-stats-btn")
         time.sleep(0.15)
-        print(f"   ✓ Mobile Portrait 390x844 verified! Slim top bar = {r390['mobHud']['height']:.1f}px, 360° Joystick + Smart Action Pill, ZERO overlaps!")
+        print(f"   ✓ Mobile Portrait 390x844 verified! Slim top bar = {r390['mobHud']['height']:.1f}px, Adaptive Floating Joystick, ZERO overlaps!")
 
-        # Mobile Landscape 844x390 — Verify clean landscape layout & ZERO overlaps!
+        # Mobile Landscape 844x390 — Verify FULL EXPANDED STAT BARS + Adaptive Floating Joystick + ZERO overlaps!
         page.set_viewport_size({"width": 844, "height": 390})
         time.sleep(0.45)
         page.screenshot(path=os.path.join(SHOT_DIR, "27_mobile_landscape.png"))
         r844 = page.evaluate("""() => {
             const get = (s) => { const el = document.querySelector(s); if (!el) return null; const st = getComputedStyle(el); if (st.display === 'none') return null; const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
-            return { mobHud: get('#mobile-hud'), subbar: get('#mobile-subbar'), joy: get('#joy-zone'), act: get('#btn-act') };
+            return {
+              mobHud: get('#mobile-hud'),
+              landBars: get('#mob-land-bars'),
+              miniBars: get('.mob-minibars'),
+              subbar: get('#mobile-subbar'),
+              joy: get('#joy-zone'),
+              act: get('#btn-act')
+            };
         }""")
         assert r844["mobHud"] is not None and r844["mobHud"]["height"] <= 56, f"Landscape mobHud too tall: {r844}"
+        assert r844["landBars"] is not None and r844["landBars"]["width"] >= 260, f"Mobile Landscape FULL expanded stat bars NOT visible: {r844}"
+        assert r844["miniBars"] is None, f"Collapsed mini-bars should be hidden in Mobile Landscape: {r844}"
         assert not boxes_overlap(r844["mobHud"], r844["subbar"]), f"Landscape mobHud overlaps subbar: {r844}"
         assert not boxes_overlap(r844["joy"], r844["act"]), f"Landscape joystick overlaps action pill: {r844}"
-        print("   ✓ Mobile Landscape 844x390 verified with ZERO overlaps!")
+        # Test Adaptive Floating Left-Screen Joystick in Landscape!
+        page.mouse.move(190, 210)
+        page.mouse.down()
+        page.mouse.move(230, 210, steps=4)
+        land_float = page.evaluate("() => { const j = document.getElementById('joy-zone'); return !!(j && j.classList.contains('floating-active') && j.style.position === 'fixed'); }")
+        page.mouse.up()
+        assert land_float, "Adaptive Floating Left-Screen Joystick did NOT spawn under left-half press in Landscape!"
+        print("   ✓ Mobile Landscape 844x390 verified: FULL expanded 4 stat bars + Adaptive Floating Joystick + ZERO overlaps!")
 
         # Also test standalone google-sites-embed.html!
         page2 = context.new_page()

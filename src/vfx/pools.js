@@ -258,6 +258,27 @@ export class ParticlePools {
     });
   }
 
+  spawnSparkles(x, y, z, color = 0xfde047, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.45;
+      const spd = 1.6 + Math.random() * 2.8;
+      this.boxes.spawn({
+        x: x + (Math.random() - 0.5) * 0.6,
+        y: y + (Math.random() - 0.5) * 0.4,
+        z: z + (Math.random() - 0.5) * 0.6,
+        vx: Math.cos(ang) * spd,
+        vy: 2.2 + Math.random() * 2.8,
+        vz: Math.sin(ang) * spd,
+        vrx: 6, vry: 8, vrz: 5,
+        gravity: -6.2,
+        groundClamp: 0.08,
+        sx: 0.22, sy: 0.22, sz: 0.22,
+        color,
+        life: 0.72 + Math.random() * 0.35
+      });
+    }
+  }
+
   update(dt, tNow) {
     this.boxes.update(dt, tNow);
     this.rings.update(dt, tNow);

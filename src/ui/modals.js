@@ -1070,25 +1070,76 @@ export function attachModalsAndInteractions(ui) {
         ['pearl_necklace', 'gold_cufflinks', 'pine_perfume', 'vip_fireworks', 'jeep_miniature'],
         false, 'std', 'boutique'
       );
-      else if (id === 'gym') ui.openModal('🏋️ BAKAL GYM & PINOY HILOT WELLNESS HUB', (b) => {
+      else if (id === 'gym') ui.openModal('🥊 BAKAL GYM & BOXING CLUB', (b) => {
         const memCost = g.creativeMode ? 0 : 450;
         const wkCost = g.creativeMode ? 0 : 40;
         const shCost = g.creativeMode ? 0 : 65;
-        const spCost = g.creativeMode ? 0 : 120;
         const wkDone = !g.creativeMode && g.flags.gymWorkoutDay === g.day;
-        const spDone = !g.creativeMode && g.flags.gymSpaDay === g.day;
         b.innerHTML = `<p style="margin-top:0;">Coach Rico: "Lakas ng katawan, lakas ng diskarte!" · Membership: <strong style="color:${g.gymMember ? '#4ade80' : '#94a3b8'};">${g.gymMember ? 'ACTIVE (+8% Speed, -15% Hunger Drain)' : 'Walk-In'}</strong> · Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p>
           <div class="item-list">
             <div class="item-row" style="border-color:#4ade80;"><div class="item-info"><div class="item-name">💪 Lifetime Bakal Gym Membership (${g.gymMember ? 'ACTIVE ✓' : '₱' + memCost})</div><div class="item-desc">Permanent +8% Walk/Sprint Speed &amp; 15% slower Hunger drain!</div></div><button class="px-btn green" id="gy-mem" ${g.gymMember || g.money < memCost ? 'disabled' : ''}>${g.gymMember ? 'MEMBER' : '₱' + memCost}</button></div>
-            <div class="item-row"><div class="item-info"><div class="item-name">🥊 Pinoy Boxing &amp; Weights Session (₱${wkCost} · 1×/day)</div><div class="item-desc">-16 Lakas · +18 Saya · +30 XP · 45 mins</div></div><button class="px-btn primary" id="gy-wk" ${wkDone || g.money < wkCost || (!g.creativeMode && g.energy < 16) ? 'disabled' : ''}>${wkDone ? 'DONE ✓' : 'TRAIN ₱' + wkCost}</button></div>
+            <div class="item-row" style="border-color:#ef4444;"><div class="item-info"><div class="item-name">🥊 Heavy Bag Boxing Combo Rush (₱${wkCost} · 1×/day)</div><div class="item-desc">Animated punching bag minigame! Win ₱45–₱85 sparring tip · -16 Lakas · +22 Saya · +35 XP · 45 mins</div></div><button class="px-btn primary" id="gy-wk" ${wkDone || g.money < wkCost || (!g.creativeMode && g.energy < 16) ? 'disabled' : ''}>${wkDone ? 'DONE ✓' : 'TRAIN ₱' + wkCost}</button></div>
             <div class="item-row"><div class="item-info"><div class="item-name">🥤 Choco-Whey Protein Shake (₱${shCost})</div><div class="item-desc">Instant boost! +32 Gutom · +28 Lakas · +10 Saya</div></div><button class="px-btn blue" id="gy-sh" ${g.money < shCost ? 'disabled' : ''}>BUY ₱${shCost}</button></div>
-            <div class="item-row" style="border-color:#c084fc;"><div class="item-info"><div class="item-name">💆 Traditional Pinoy Hilot &amp; Ventosa Spa (₱${spCost} · 1×/day)</div><div class="item-desc">Full 100% Lakas · Full 100% Saya · 45 mins</div></div><button class="px-btn purple" id="gy-sp" ${spDone || g.money < spCost ? 'disabled' : ''}>${spDone ? 'DONE ✓' : 'SPA ₱' + spCost}</button></div>
           </div>`;
         mountShopVignette(b, 'gym');
         b.querySelector('#gy-mem').addEventListener('click', () => { g.money -= memCost; g.gymMember = true; g.karma += 1; ctx.AudioSys.sfxGood(); ui.addToast('💪 Welcome to Bakal Gym! Permanent +8% Speed & Stamina!', 'gold'); saveGame(); ui.closeModal(); });
-        b.querySelector('#gy-wk').addEventListener('click', () => { g.money -= wkCost; g.flags.gymWorkoutDay = g.day; g.energy = clamp(g.energy - 16, 0, 100); g.mood = clamp(g.mood + 18, 0, 100); gainXP(30); ctx.AudioSys.sfxGood(); ui.addToast('🥊 Solid Bakal Gym session! +18 Saya & +30 XP!', 'gold'); ui.closeModal(); ui.advanceTime(45); saveGame(); });
+        b.querySelector('#gy-wk').addEventListener('click', () => { ui.closeModal(); mg.startGymPunchMinigame(); });
         b.querySelector('#gy-sh').addEventListener('click', () => { g.money -= shCost; g.hunger = clamp(g.hunger + 32, 0, 100); g.energy = clamp(g.energy + 28, 0, 100); g.mood = clamp(g.mood + 10, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🥤 Choco-Whey Protein Shake! +32 Gutom & +28 Lakas!', 'gold'); saveGame(); ui.closeModal(); });
-        b.querySelector('#gy-sp').addEventListener('click', () => { g.money -= spCost; g.flags.gymSpaDay = g.day; g.energy = 100; g.mood = 100; ctx.AudioSys.sfxGood(); ui.addToast('💆 Traditional Hilot Spa! 100% Lakas & 100% Saya restored!', 'gold'); ui.closeModal(); ui.advanceTime(45); saveGame(); });
+      });
+      else if (id === 'hilot') ui.openModal("💆 ATE LORNA'S PINOY HILOT & VENTOSA SPA", (b) => {
+        const hiCost = g.creativeMode ? 0 : 110;
+        const vnCost = g.creativeMode ? 0 : 85;
+        const teaCost = g.creativeMode ? 0 : 35;
+        const oilCost = g.creativeMode ? 0 : 65;
+        const hiDone = !g.creativeMode && g.flags.gymSpaDay === g.day;
+        b.innerHTML = `<p style="margin-top:0;">Ate Lorna: "Relaks ka muna, anak — mainit na langis ng niyog at dahon ng saging!" · Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p>
+          <div class="item-list">
+            <div class="item-row" style="border-color:#c084fc;"><div class="item-info"><div class="item-name">💆 Full Traditional Pinoy Hilot Massage (₱${hiCost} · 1×/day)</div><div class="item-desc">Restores 100% Lakas &amp; 100% Saya · 45 mins</div></div><button class="px-btn purple" id="hl-hi" ${hiDone || g.money < hiCost ? 'disabled' : ''}>${hiDone ? 'DONE ✓' : 'SPA ₱' + hiCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🕯️ Warm Ventosa Cupping Therapy (₱${vnCost})</div><div class="item-desc">Deep shoulder relief! +65 Lakas · +55 Saya · +1 Karma · 30 mins</div></div><button class="px-btn blue" id="hl-vn" ${g.money < vnCost ? 'disabled' : ''}>BOOK ₱${vnCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🍵 Hot Ginger Salabat Tea (₱${teaCost})</div><div class="item-desc">Soothing Pinoy brew! +12 Gutom · +30 Lakas · +20 Saya</div></div><button class="px-btn green" id="hl-tea" ${g.money < teaCost ? 'disabled' : ''}>DRINK ₱${teaCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🌿 Buy Sampaguita Hilot Oil Gift (₱${oilCost})</div><div class="item-desc">Packaged herbal gift! +2 Friendship Hearts &amp; +2 Karma when gifted!</div></div><button class="px-btn primary" id="hl-oil" ${g.money < oilCost ? 'disabled' : ''}>BUY ₱${oilCost}</button></div>
+          </div>`;
+        mountShopVignette(b, 'hilot');
+        b.querySelector('#hl-hi').addEventListener('click', () => { g.money -= hiCost; g.flags.gymSpaDay = g.day; g.energy = 100; g.mood = 100; ctx.AudioSys.sfxGood(); ui.addToast('💆 Ate Lorna’s Traditional Hilot! 100% Lakas & 100% Saya restored!', 'gold'); ui.closeModal(); ui.advanceTime(45); saveGame(); });
+        b.querySelector('#hl-vn').addEventListener('click', () => { g.money -= vnCost; g.energy = clamp(g.energy + 65, 0, 100); g.mood = clamp(g.mood + 55, 0, 100); g.karma += 1; ctx.AudioSys.sfxGood(); ui.addToast('🕯️ Relaxing Ventosa Cupping! +65 Lakas, +55 Saya & +1 Karma!', 'gold'); ui.closeModal(); ui.advanceTime(30); saveGame(); });
+        b.querySelector('#hl-tea').addEventListener('click', () => { g.money -= teaCost; g.hunger = clamp(g.hunger + 12, 0, 100); g.energy = clamp(g.energy + 30, 0, 100); g.mood = clamp(g.mood + 20, 0, 100); ctx.AudioSys.sfxBuy(); ui.addToast('🍵 Mainit na Salabat Tea! +30 Lakas & +20 Saya!', 'gold'); saveGame(); ui.closeModal(); });
+        b.querySelector('#hl-oil').addEventListener('click', () => { g.money -= oilCost; g.inventory.sampaguita_oil = (g.inventory.sampaguita_oil || 0) + 1; ctx.AudioSys.sfxBuy(); ui.addToast('🌿 Bought Sampaguita Hilot Oil! Gift to Nanay Rosa or any neighbor!', 'gold'); saveGame(); ui.closeModal(); });
+      });
+      else if (id === 'clawshop') ui.openModal('🕹️ KANTO RETRO CLAW & ARCADE', (b) => {
+        if (g.flags.clawDay !== g.day) { g.flags.clawDay = g.day; g.flags.clawPlays = 0; }
+        const cost = g.creativeMode ? 0 : 25;
+        const plushQty = g.inventory.claw_plush || 0;
+        const maxed = !g.creativeMode && (g.flags.clawPlays || 0) >= 5;
+        b.innerHTML = `<p style="margin-top:0;">Line up the steel claw over plushies &amp; golden coin capsules! Plays today: <strong style="color:#f472b6;">${g.flags.clawPlays || 0}/5</strong> · Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p>
+          <div class="item-list">
+            <div class="item-row" style="border-color:#ec4899;"><div class="item-info"><div class="item-name">🕹️ Play Animated 2D Claw Machine (₱${cost})</div><div class="item-desc">Steer &amp; drop claw to grab Kalabaw Plushies or ₱65–₱120 Coin Capsules! +20 Saya · 10 mins</div></div><button class="px-btn primary" id="cl-go" ${maxed || g.money < cost ? 'disabled' : ''}>${maxed ? 'LIMIT 5/5' : 'PLAY ₱' + cost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🧸 Trade Won Kalabaw Plushies (${plushQty} in bag)</div><div class="item-desc">Exchange spare plushies for ₱85 each, or keep them as +2 Heart NPC gifts!</div></div><button class="px-btn green" id="cl-sell" ${plushQty <= 0 ? 'disabled' : ''}>SELL +₱${plushQty * 85}</button></div>
+          </div>`;
+        mountShopVignette(b, 'clawshop');
+        b.querySelector('#cl-go').addEventListener('click', () => { ui.closeModal(); mg.startClawMachineMinigame(); });
+        b.querySelector('#cl-sell').addEventListener('click', () => {
+          const val = plushQty * 85;
+          g.inventory.claw_plush = 0; g.money += val; g.dailyIncome = (g.dailyIncome || 0) + val;
+          ctx.AudioSys.sfxCoin(); ui.addToast(`🧸 Traded ${plushQty} Plushie(s) for +₱${val}!`, 'gold'); saveGame(); ui.closeModal();
+        });
+      });
+      else if (id === 'musicshop') ui.openModal("🎸 MANG TONY'S OPM HARANA & GUITAR SHOP", (b) => {
+        if (g.flags.haranaDay !== g.day) { g.flags.haranaDay = g.day; g.flags.haranaPlays = 0; }
+        const maxed = !g.creativeMode && (g.flags.haranaPlays || 0) >= 2;
+        const gCost = g.creativeMode ? 0 : 420;
+        const uCost = g.creativeMode ? 0 : 260;
+        const ownG = !!(g.gear && g.gear.acoustic_guitar);
+        const ownU = !!(g.gear && g.gear.ukulele_pro);
+        b.innerHTML = `<p style="margin-top:0;">Mang Tony: "Harana na sa Plaza, anak! Own a Cebu Guitar for +35% busking tips!" · Sets today: <strong style="color:#fde047;">${g.flags.haranaPlays || 0}/2</strong> · Cash: <strong style="color:#ffd166;">₱${Math.round(g.money).toLocaleString()}</strong></p>
+          <div class="item-list">
+            <div class="item-row" style="border-color:#facc15;"><div class="item-info"><div class="item-name">🎸 Play OPM Harana Guitar Busking Minigame (${g.flags.haranaPlays || 0}/2 today)</div><div class="item-desc">Strum OPM chords on the fretboard! Earn ₱125–₱240+ tips · -12 Lakas · +22 Saya · +1 Karma · 30 mins</div></div><button class="px-btn primary" id="ms-play" ${maxed || (!g.creativeMode && g.energy < 12) ? 'disabled' : ''}>${maxed ? 'DONE 2/2' : 'BUSK 🎸'}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🎸 Cebu Craft Acoustic Guitar (${ownG ? 'OWNED ✓' : '₱' + gCost})</div><div class="item-desc">Permanent +35% OPM Harana busking tips &amp; +15% Videoke Saya!</div></div><button class="px-btn green" id="ms-g" ${ownG || g.money < gCost ? 'disabled' : ''}>${ownG ? 'OWNED' : 'BUY ₱' + gCost}</button></div>
+            <div class="item-row"><div class="item-info"><div class="item-name">🪕 Tropical Bamboo Ukulele (${ownU ? 'OWNED ✓' : '₱' + uCost})</div><div class="item-desc">Permanent +20% Harana busking tips &amp; +8 morning Saya!</div></div><button class="px-btn blue" id="ms-u" ${ownU || g.money < uCost ? 'disabled' : ''}>${ownU ? 'OWNED' : 'BUY ₱' + uCost}</button></div>
+          </div>`;
+        mountShopVignette(b, 'musicshop');
+        b.querySelector('#ms-play').addEventListener('click', () => { ui.closeModal(); mg.startHaranaBuskingMinigame(); });
+        b.querySelector('#ms-g').addEventListener('click', () => { g.money -= gCost; g.gear.acoustic_guitar = true; ctx.AudioSys.sfxGood(); ui.addToast('🎸 Bought Cebu Craft Acoustic Guitar! +35% Harana Busking Tips!', 'gold'); saveGame(); ui.closeModal(); });
+        b.querySelector('#ms-u').addEventListener('click', () => { g.money -= uCost; g.gear.ukulele_pro = true; ctx.AudioSys.sfxGood(); ui.addToast('🪕 Bought Tropical Bamboo Ukulele! +20% Harana Tips!', 'gold'); saveGame(); ui.closeModal(); });
       });
       else if (id === 'lrt') {
         unlockAch('lrt_rider'); ctx.AudioSys.sfxLRT();
@@ -1301,12 +1352,16 @@ export function attachModalsAndInteractions(ui) {
           r.appendChild(bt); b.querySelector('#ul').appendChild(r);
         });
       });
-      else if (id === 'clinic') ui.openModal('🏥 Barangay Health Center', (b) => {
-        b.innerHTML = `<div class="item-list">
-          <div class="item-row"><div class="item-info"><div class="item-name">🩺 Volunteer (+₱${workPayBonus(150, false, true)})</div><div class="item-desc">+2 Karma · -18 Lakas</div></div><button class="px-btn primary" id="cv" ${!g.creativeMode && g.energy < 18 ? 'disabled' : ''}>TULONG</button></div>
-          <div class="item-row"><div class="item-info"><div class="item-name">💊 Botika</div><div class="item-desc">Vitamins &amp; Biogesic</div></div><button class="px-btn green" id="cb">BUY</button></div></div>`;
-        b.querySelector('#cv').addEventListener('click', () => { const pay = workPayBonus(150, false, true); g.money += pay; g.karma += 2; g.energy = clamp(g.energy - 18, 0, 100); ctx.AudioSys.sfxGood(); ui.addToast(`🩺 Health Volunteer! +₱${pay} & +2 Karma!`, 'gold'); ui.closeModal(); ui.advanceTime(120); saveGame(); });
-        b.querySelector('#cb').addEventListener('click', () => ui.openGenericShop('🏥 Botika', 'Gamot!', ['vitamins', 'biogesic']));
+      else if (id === 'clinic') ui.openModal('🏥 Barangay Health Center & Medical Mission', (b) => {
+        const canMed = !g.medMission && (g.creativeMode || g.flags.clinicVolDay !== g.day);
+        const estPay = workPayBonus(210, false, true);
+        b.innerHTML = `<p style="margin-top:0;">Nurse Joy: "Salamat sa tulong, Jun-Jun! Puntahan natin ang 4 na kapitbahay sa Barangay para sa BP check at bitamina!" · Missions Done: <strong style="color:#38d9a9;">${g.medMissionsCompleted || 0}</strong></p>
+        <div class="item-list">
+          <div class="item-row" style="border-color:#38d9a9;"><div class="item-info"><div class="item-name">🩺 Physical 3D Barangay Medical Mission Patrol (1×/day · +₱${estPay})</div><div class="item-desc">Physically visit 4 waving neighbors with glowing Red Cross beacons across town! +4 Karma · +40 XP · -14 Lakas · +16 Saya · 40 mins</div></div><button class="px-btn primary" id="cv" ${!canMed || (!g.creativeMode && g.energy < 14) ? 'disabled' : ''}>${g.medMission ? 'ACTIVE' : (canMed ? 'START PATROL' : 'DONE ✓')}</button></div>
+          <div class="item-row"><div class="item-info"><div class="item-name">💊 Barangay Botika (Pharmacy)</div><div class="item-desc">Buy Enervon-Style Vitamins &amp; Biogesic for Nanay Rosa</div></div><button class="px-btn green" id="cb">BOTIKA</button></div>
+        </div>`;
+        b.querySelector('#cv').addEventListener('click', () => { ui.closeModal(); ui.startMedMission(); });
+        b.querySelector('#cb').addEventListener('click', () => ui.openGenericShop('🏥 Barangay Botika', 'Gamot at Bitamina!', ['vitamins', 'biogesic']));
       });
       else if (id === 'sanglaan') {
         const openSanglaan = () => ui.openModal('🏦 Maligaya Sanglaan & Savings', (b) => {

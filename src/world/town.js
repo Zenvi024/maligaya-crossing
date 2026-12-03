@@ -50,7 +50,7 @@ export function createWorld() {
     peryaCarouselMesh: null, peryaCarouselHorses: [], peryaVikingMesh: null,
     peryaOctopusMesh: null, peryaOctopusArms: [], peryaGlowBulbs: [],
     petAccGroups: [],
-    todaBeacon: null, todaPickupNpc: null, ecoPatrolMeshes: [],
+    todaBeacon: null, todaPickupNpc: null, ecoPatrolMeshes: [], medMissionMeshes: [],
     bulletinBoardPos: { x: -35.5, z: 4.2 },
     farmGatePos: { x: -73.8, z: -20.5 },
 
@@ -75,6 +75,7 @@ export function createWorld() {
     targetSunCol: new THREE.Color(0xfff1c9),
 
     starFieldPoints: null, dustMotes: null, lampHalos: [], skylineWinMats: [],
+    skylineFacadeMeshes: [], skylineDayMat: null, skylineNightMat: null, skylineBeacons: [],
     sorbetesCart: null, sorbetesDir: 1, fishballCart: null, courtBall: null, courtKids: [],
     banderitaFlags: [], maligayaCreekMesh: null, rainbowGroup: null,
     waterRippleTex: null, porchLightMats: [], sampaguitaGarlands: [], karinTvMat: null,
@@ -328,22 +329,24 @@ export function createWorld() {
       w.vespaMesh.add(vBody, vShield, vSeat, vHandle, vLamp, vw1, vw2);
       w.vespaMesh.visible = false; grp.add(w.vespaMesh);
 
-      // Personal Driveable 3D FILIPINO TODA TRICYCLE WITH SIDECAR & PASSENGER SEAT!
+      // Personal Driveable 3D FILIPINO TODA TRICYCLE WITH SIDECAR & PASSENGER SEAT (Generous headroom!)
       w.tricycleMesh = new THREE.Group();
       const triMotoMat = new THREE.MeshPhongMaterial({ color: 0x16a34a, shininess: 85 });
       const triCabMat  = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 95 });
       const triRoofMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
-      const triMotoBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 1.85), triMotoMat); triMotoBody.position.set(0, 0.62, 0);
-      const triHandle   = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.10, 0.12), rimMat); triHandle.position.set(0, 1.32, 0.72);
-      const triHeadLamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); triHeadLamp.position.set(0, 1.24, 0.95);
+      const triMotoBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.50, 1.85), triMotoMat); triMotoBody.position.set(0, 0.60, 0);
+      const triHandle   = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.10, 0.12), rimMat); triHandle.position.set(0, 1.24, 0.72);
+      const triHeadLamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); triHeadLamp.position.set(0, 1.18, 0.95);
       const triSideTub  = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.72, 1.72), triCabMat); triSideTub.position.set(0.96, 0.66, -0.05);
-      const triSideWind = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.56, 0.08), new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })); triSideWind.position.set(0.96, 1.28, 0.72);
-      const triRoof     = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 1.98), triRoofMat); triRoof.position.set(0.62, 1.82, -0.06);
-      const triSign     = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.28), new THREE.MeshBasicMaterial({ map: makeSignTexture('MALIGAYA TODA #14', '#14532d', '#fde047', '#fff'), side: THREE.DoubleSide }));
-      triSign.position.set(0.96, 1.98, 0.85);
-      [[0.36, 0.75], [1.48, 0.75], [0.36, -0.88], [1.48, -0.88]].forEach(([px, pz]) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 5), rimMat);
-        post.position.set(px, 1.35, pz); w.tricycleMesh.add(post);
+      const triSideWind = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.66, 0.08), new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })); triSideWind.position.set(0.96, 1.38, 0.72);
+      const triDriverWind = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.08), new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 })); triDriverWind.position.set(0.0, 1.56, 0.76);
+      const triRoof     = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.12, 2.04), triRoofMat); triRoof.position.set(0.56, 2.30, -0.05);
+      const triRoofTrim = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.07, 2.08), triCabMat); triRoofTrim.position.set(0.56, 2.22, -0.05);
+      const triSign     = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.28), new THREE.MeshBasicMaterial({ map: makeSignTexture('MALIGAYA TODA #14', '#14532d', '#fde047', '#fff'), side: THREE.DoubleSide }));
+      triSign.position.set(0.56, 2.46, 0.88);
+      [[-0.36, 0.75], [0.36, 0.75], [1.48, 0.75], [-0.36, -0.88], [0.36, -0.88], [1.48, -0.88]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.44, 6), rimMat);
+        post.position.set(px, 1.58, pz); w.tricycleMesh.add(post);
       });
       const tw1 = makeSpokeWheel(0.38, 0.78, 0), tw2 = makeSpokeWheel(0.38, -0.78, 0), tw3 = makeSpokeWheel(0.38, -0.15, 1.56);
       w.tricycleWheels = [tw1, tw2, tw3];
@@ -355,7 +358,7 @@ export function createWorld() {
       pax.add(paxTorso, paxHead, paxHair);
       pax.visible = false;
       w.todaSidecarPassenger = pax;
-      w.tricycleMesh.add(triMotoBody, triHandle, triHeadLamp, triSideTub, triSideWind, triRoof, triSign, tw1, tw2, tw3, pax);
+      w.tricycleMesh.add(triMotoBody, triHandle, triHeadLamp, triSideTub, triSideWind, triDriverWind, triRoof, triRoofTrim, triSign, tw1, tw2, tw3, pax);
       w.tricycleMesh.visible = false;
       grp.add(w.tricycleMesh);
 
@@ -1203,42 +1206,91 @@ export function createWorld() {
       const cm = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.75, 0.45), new THREE.MeshLambertMaterial({ color: [0x38bdf8, 0xf43f5e, 0xfacc15, 0x34d399][ci] }));
       cm.position.set(cx, 14.6, -31.8); w.townGroup.add(cm);
     });
-    const nextSign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.72), new THREE.MeshBasicMaterial({ map: makeSignTexture('NEXT TRAIN: 2 MIN · CUBAO', '#090d1e', '#4ade80', '#38bdf8') }));
-    nextSign.position.set(0, 17.1, -29.3); w.townGroup.add(nextSign);
-
     const glassArchMat = new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, shininess: 95, side: THREE.DoubleSide });
     const steelMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const blueRoofM = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    const trimGoldM = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+
+    // Grounded Glass Canopy Arch resting directly on steel platform edge beams!
+    // CylinderGeometry length (Y) rotates onto X via rotation.z = PI/2; half-arch (0..PI) curves cleanly UP (+Y) along Z!
     const canopy = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 24, 14, 1, true, 0, Math.PI), glassArchMat);
-    canopy.rotation.z = Math.PI / 2; canopy.rotation.y = Math.PI / 2; canopy.position.set(0, 14.5, -34); w.townGroup.add(canopy);
+    canopy.rotation.z = Math.PI / 2; canopy.position.set(0, 14.5, -34); w.townGroup.add(canopy);
     [-11.5, -4, 4, 11.5].forEach(rx => {
       const rib = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.14, 6, 16, Math.PI), steelMat);
       rib.rotation.y = Math.PI / 2; rib.position.set(rx, 14.5, -34); w.townGroup.add(rib);
+      // Steel tie-brackets connecting canopy arch base squarely into viaduct deck edges
+      [-38.2, -29.8].forEach(bz => {
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.8, 0.32), steelMat);
+        tie.position.set(rx, 13.9, bz); w.townGroup.add(tie);
+      });
     });
-    const stSign = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.1), new THREE.MeshBasicMaterial({ map: makeSignTexture('LRT-2 MALIGAYA STATION', '#0f172a', '#38bdf8', '#ffd166') }));
-    stSign.position.set(0, 15.8, -29.4); w.townGroup.add(stSign);
+    // Solid Steel Fascia Beam along south edge of LRT platform (holds Station & Next-Train signs flush — zero floating!)
+    const fasciaBeam = new THREE.Mesh(new THREE.BoxGeometry(24.2, 2.2, 0.42), steelMat);
+    fasciaBeam.position.set(0, 15.2, -29.75); w.townGroup.add(fasciaBeam);
+    const fasciaTrim = new THREE.Mesh(new THREE.BoxGeometry(24.3, 0.18, 0.48), blueRoofM);
+    fasciaTrim.position.set(0, 16.32, -29.75); w.townGroup.add(fasciaTrim);
+    const stSign = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 1.08), new THREE.MeshBasicMaterial({ map: makeSignTexture('LRT-2 MALIGAYA STATION', '#0f172a', '#38bdf8', '#ffd166') }));
+    stSign.position.set(-2.2, 14.95, -29.50); w.townGroup.add(stSign);
+    const nextSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.68), new THREE.MeshBasicMaterial({ map: makeSignTexture('NEXT TRAIN: 2 MIN · CUBAO', '#090d1e', '#4ade80', '#38bdf8') }));
+    nextSign.position.set(-2.2, 15.88, -29.50); w.townGroup.add(nextSign);
 
-    // Covered Philippine LRT-2 Switchback Staircase Tower (flush beside station, x = 6.2..9.8)
-    const blueRoofM = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    // Grounded Concourse Skybridge connecting LRT Station building (z=-25) cleanly up to elevated platform (z=-31.4)
+    const skyBridge = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.6, 4.6), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+    skyBridge.position.set(0, 10.6, -29.8); w.townGroup.add(skyBridge);
+    const sbGlass = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.8, 4.72), glassArchMat);
+    sbGlass.position.set(0, 10.8, -29.8); w.townGroup.add(sbGlass);
+
+    // Covered Grounded Philippine LRT-2 Switchback Staircase Tower (x = 6.2..9.8, z = -31.2..-19.2)
+    // EVERY roof corner rests squarely on a full grounded steel column — ZERO floating elements!
     const stairBatch = new InstancedBatcher(w.townGroup);
     stairBatch
-      .define('col',  new THREE.BoxGeometry(0.32, 13.4, 0.32), steelMat)
-      .define('step', new THREE.BoxGeometry(1.7, 0.38, 0.68), conc);
+      .define('colTall', new THREE.BoxGeometry(0.36, 14.6, 0.36), steelMat, { castShadow: true })
+      .define('colLow',  new THREE.BoxGeometry(0.36, 8.6, 0.36),  steelMat, { castShadow: true })
+      .define('step',    new THREE.BoxGeometry(1.75, 0.42, 0.72), conc);
 
-    [[6.2, -31.0], [9.8, -31.0], [6.2, -23.5], [9.8, -23.5]].forEach(([px, pz]) => stairBatch.add('col', [px, 6.7, pz]));
+    // 4 full-height grounded columns for Upper Stair Bay (y=0..14.6) + 2 grounded columns for Lower Entry Bay (y=0..8.6)
+    [[6.2, -31.2], [9.8, -31.2], [6.2, -25.2], [9.8, -25.2]].forEach(([px, pz]) => stairBatch.add('colTall', [px, 7.3, pz]));
+    [[6.2, -19.2], [9.8, -19.2]].forEach(([px, pz]) => stairBatch.add('colLow', [px, 4.3, pz]));
+
     for (let s = 0; s < 10; s++) {
       const f = s / 9;
-      stairBatch.add('step', [7.0, 12.6 - f * 5.9, -31.2 + f * 5.6]);
-      stairBatch.add('step', [9.0, 6.4 - f * 6.1, -25.4 + f * 6.2]);
+      stairBatch.add('step', [7.05, 12.6 - f * 5.8, -31.0 + f * 5.6]);
+      stairBatch.add('step', [8.95, 6.4 - f * 6.0, -25.0 + f * 5.6]);
     }
     stairBatch.build();
 
-    const midLand = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.45, 2.8), conc); midLand.position.set(8.0, 6.6, -24.5); w.townGroup.add(midLand);
-    const midRoof = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.25, 3.2), blueRoofM); midRoof.position.set(8.0, 9.6, -24.5); w.townGroup.add(midRoof);
-    const upRoof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 8.8), blueRoofM); upRoof.position.set(7.0, 12.4, -28.4); upRoof.rotation.x = 0.72; w.townGroup.add(upRoof);
-    const loRoof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 9.0), blueRoofM); loRoof.position.set(9.0, 6.2, -22.3); loRoof.rotation.x = 0.70; w.townGroup.add(loRoof);
-    const enPortal = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: makeSignTexture('LRT-2 STAIRS', '#0284c7', '#ffd166', '#fff'), side: THREE.DoubleSide }));
-    enPortal.position.set(9.0, 3.2, -19.0); w.townGroup.add(enPortal);
-    w.townColliders.push({ minX: 6.0, maxX: 10.1, minZ: -31.5, maxZ: -19.4 });
+    // Solid concrete landing, ground apron & sloped concrete stair stringers underneath steps
+    const midLand = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.50, 2.8), conc); midLand.position.set(8.0, 6.6, -25.2); w.townGroup.add(midLand);
+    const botApron = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.20, 2.2), conc); botApron.position.set(8.0, 0.10, -19.2); w.townGroup.add(botApron);
+    const upStringer = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.55, 8.4), conc);
+    upStringer.position.set(7.05, 9.4, -28.2); upStringer.rotation.x = 0.79; w.townGroup.add(upStringer);
+    const loStringer = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.55, 8.4), conc);
+    loStringer.position.set(8.95, 3.1, -22.2); loStringer.rotation.x = 0.81; w.townGroup.add(loStringer);
+
+    // Horizontal Grounded Two-Tier Steel & Blue Corrugated Roofs bolted directly onto the 6 steel columns!
+    const upBayRoof = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.34, 6.55), blueRoofM);
+    upBayRoof.position.set(8.0, 14.65, -28.2); w.townGroup.add(upBayRoof);
+    const upBayRim = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.14, 6.65), trimGoldM);
+    upBayRim.position.set(8.0, 14.44, -28.2); w.townGroup.add(upBayRim);
+
+    const loBayRoof = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.34, 6.45), blueRoofM);
+    loBayRoof.position.set(8.0, 8.65, -22.2); w.townGroup.add(loBayRoof);
+    const loBayRim = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.14, 6.55), trimGoldM);
+    loBayRim.position.set(8.0, 8.44, -22.2); w.townGroup.add(loBayRim);
+
+    // Steel side safety rails & cross-braces enclosing the staircase cleanly
+    [6.2, 9.8].forEach(rx => {
+      const upperRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 6.0), steelMat);
+      upperRail.position.set(rx, 7.3, -28.2); w.townGroup.add(upperRail);
+      const lowerRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 6.0), steelMat);
+      lowerRail.position.set(rx, 3.8, -22.2); w.townGroup.add(lowerRail);
+    });
+    // Grounded Front Entrance Header Beam + Sign mounted flush onto the front columns (z = -19.2)
+    const portalBeam = new THREE.Mesh(new THREE.BoxGeometry(3.96, 0.88, 0.40), steelMat);
+    portalBeam.position.set(8.0, 3.6, -19.2); w.townGroup.add(portalBeam);
+    const enPortal = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.68), new THREE.MeshBasicMaterial({ map: makeSignTexture('LRT-2 STAIRS · ENTRANCE', '#0284c7', '#ffd166', '#fff'), side: THREE.DoubleSide }));
+    enPortal.position.set(8.0, 3.6, -18.96); w.townGroup.add(enPortal);
+    w.townColliders.push({ minX: 6.0, maxX: 10.1, minZ: -31.5, maxZ: -19.0 });
   }
 
   function build3DJeepney(c, s, r) {
@@ -1873,7 +1925,7 @@ export function createWorld() {
       .define('roadStud',      new THREE.BoxGeometry(0.28, 0.04, 0.22), studM)
       .define('bollardPost',   new THREE.CylinderGeometry(0.18, 0.22, 0.85, 8), bolMat)
       .define('bollardCap',    new THREE.SphereGeometry(0.20, 6, 6), bolCap)
-      .define('mountain',      new THREE.ConeGeometry(28, 1, 5), mtMat)
+      .define('mountain',      new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), whiteLam)
       .define('curb',          new THREE.BoxGeometry(1, 0.16, 0.35), curbMat)
       .define('grate',         new THREE.BoxGeometry(1.1, 0.04, 0.55), grateMat)
       .define('crosswalk',     new THREE.BoxGeometry(1.6, 0.03, 0.55), cwMat)
@@ -1890,7 +1942,7 @@ export function createWorld() {
       .define('wildflower',    new THREE.DodecahedronGeometry(0.22, 0), whiteLam)
       .define('hydrant',       new THREE.CylinderGeometry(0.18, 0.22, 0.85, 8), hydM)
       .define('bin',           new THREE.BoxGeometry(0.45, 0.78, 0.45), whiteLam)
-      .define('skyTower',      new THREE.BoxGeometry(1, 1, 12), skyTMat);
+      .define('skyTower',      new THREE.BoxGeometry(1, 1, 1), skyTMat);
 
     // Road Studs along Main Blvd, South Blvd & Deep South Blvd
     for (let sx = -120; sx <= 120; sx += 12) {
@@ -1905,10 +1957,13 @@ export function createWorld() {
       staticBatch.add('bollardCap',  [bx, 0.88, bz]);
     });
 
-    // Sierra Madre Mountain Ridge Silhouette
-    for (let mx = -140; mx <= 140; mx += 28) {
-      const mh = 26 + Math.abs(Math.sin(mx * 0.04)) * 22;
-      staticBatch.add('mountain', [mx, mh / 2 - 2, -96], null, [1, mh, 1]);
+    // Layered Rolling Sierra Madre Mountain Ridge (Natural foothills + misty distant blue peaks!)
+    for (let mx = -168; mx <= 168; mx += 34) {
+      const mh1 = 19 + Math.abs(Math.sin(mx * 0.032)) * 16;
+      const mw1 = 36 + (Math.abs(mx) % 14);
+      staticBatch.add('mountain', [mx, -1.5, -102], null, [mw1, mh1, 24], 0x2b5347);
+      const mh2 = 28 + Math.abs(Math.cos(mx * 0.028 + 0.7)) * 22;
+      staticBatch.add('mountain', [mx + 16, -2.0, -126], null, [mw1 * 1.25, mh2, 28], 0x344e67);
     }
 
     // Split Sidewalk Curbs (clean gaps at Cross Ave x=-4.8..4.8 AND West/East Avenues x=±92!)
@@ -2237,16 +2292,150 @@ export function createWorld() {
       }
     });
 
-    // Distant Metro Manila Skyline
-    for (let sx = -185; sx <= 185; sx += 23) {
-      const sh = 24 + Math.abs(Math.sin(sx * 0.09)) * 42;
-      const sw = 10 + (Math.abs(sx) % 7);
-      staticBatch.add('skyTower', [sx, sh / 2 - 1, 168], null, [sw, sh, 1]);
-      const wMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
-      w.skylineWinMats.push(wMat);
-      const wStrip = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.72, sh * 0.7), wMat);
-      wStrip.position.set(sx, sh * 0.55, 161.8); wStrip.rotation.y = Math.PI; w.townGroup.add(wStrip);
-    }
+    // Realistic Distant Metro Manila Skyline (BGC & Makati Glass Skyscrapers, Setbacks, Spires & Red Aviation Beacons!)
+    const makeSkyscraperTex = (nightMode) => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const g = c.getContext('2d');
+      // Architectural curtain-wall backdrop
+      const grad = g.createLinearGradient(0, 0, 0, 256);
+      if (nightMode) {
+        grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#1e293b'); grad.addColorStop(1, '#0b1120');
+      } else {
+        grad.addColorStop(0, '#476b8a'); grad.addColorStop(0.45, '#334e68'); grad.addColorStop(1, '#1e293b');
+      }
+      g.fillStyle = grad; g.fillRect(0, 0, 128, 256);
+      // Individual office window panes across 28 floors × 10 columns
+      for (let row = 0; row < 28; row++) {
+        const y = 6 + row * 8.8;
+        const isMechFloor = (row === 0 || row === 13 || row === 27);
+        if (isMechFloor) {
+          g.fillStyle = nightMode ? '#090d16' : '#1e293b';
+          g.fillRect(0, y, 128, 6.5);
+          continue;
+        }
+        // Horizontal concrete slab line
+        g.fillStyle = nightMode ? '#0b1120' : '#263447';
+        g.fillRect(0, y + 6.4, 128, 2.4);
+        for (let col = 0; col < 10; col++) {
+          const x = 4 + col * 12.2;
+          const hash = Math.sin(row * 37.3 + col * 91.7) * 43758.5453;
+          const r = hash - Math.floor(hash);
+          if (nightMode) {
+            if (r > 0.62) g.fillStyle = r > 0.88 ? '#fef08a' : (r > 0.76 ? '#fde68a' : '#bae6fd');
+            else if (r > 0.45) g.fillStyle = '#334155';
+            else g.fillStyle = '#111827';
+          } else {
+            // Subtle sunlit sky reflection variance across glass panes
+            g.fillStyle = r > 0.72 ? '#7dd3fc' : (r > 0.38 ? '#608cb3' : '#3b5875');
+          }
+          g.fillRect(x, y, 9.4, 5.8);
+        }
+      }
+      // Subtle vertical steel mullions
+      g.fillStyle = nightMode ? 'rgba(9,13,22,0.7)' : 'rgba(15,23,42,0.45)';
+      for (let col = 0; col <= 10; col++) g.fillRect(2 + col * 12.2, 0, 1.8, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    };
+    const skyDayTex = makeSkyscraperTex(false);
+    const skyNightTex = makeSkyscraperTex(true);
+    w.skylineDayMat = new THREE.MeshLambertMaterial({ map: skyDayTex });
+    w.skylineNightMat = new THREE.MeshBasicMaterial({ map: skyNightTex });
+    const spireMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+    const crownGlassMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const beaconRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false });
+    const towerBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const spireGeo = new THREE.CylinderGeometry(0.14, 0.48, 1, 6);
+    const beaconGeo = new THREE.SphereGeometry(0.62, 6, 6);
+
+    // 26 Architecturally Varied BGC / Makati Skyscrapers across 2 depth rows (stepped setbacks, twin towers & spires!)
+    const skylineSpecs = [
+      // Foreground BGC / Ortigas Mid-Rise & High-Rise Row (z = 148..156)
+      { x: -162, z: 152, w: 13, h: 30, d: 11, setback: 0.65, spire: 0 },
+      { x: -138, z: 150, w: 15, h: 42, d: 12, setback: 0.72, spire: 9, crown: true },
+      { x: -115, z: 154, w: 12, h: 28, d: 10, setback: 0,    spire: 0 },
+      { x: -92,  z: 149, w: 16, h: 52, d: 13, setback: 0.68, spire: 12, twin: true },
+      { x: -64,  z: 152, w: 14, h: 38, d: 11, setback: 0.70, spire: 0, crown: true },
+      { x: -42,  z: 148, w: 15, h: 48, d: 12, setback: 0.64, spire: 10 },
+      { x: -18,  z: 151, w: 17, h: 58, d: 13, setback: 0.66, spire: 14, crown: true },
+      { x: 10,   z: 149, w: 14, h: 46, d: 12, setback: 0.72, spire: 8 },
+      { x: 34,   z: 152, w: 18, h: 62, d: 14, setback: 0.62, spire: 16, crown: true },
+      { x: 60,   z: 150, w: 13, h: 36, d: 11, setback: 0.75, spire: 0 },
+      { x: 84,   z: 149, w: 16, h: 54, d: 13, setback: 0.65, spire: 12, twin: true },
+      { x: 112,  z: 153, w: 14, h: 40, d: 11, setback: 0.70, spire: 7 },
+      { x: 138,  z: 151, w: 15, h: 44, d: 12, setback: 0.68, spire: 9, crown: true },
+      { x: 164,  z: 154, w: 12, h: 32, d: 10, setback: 0,    spire: 0 },
+      // Background Hero Supertall Makati CBD Skyline Row (z = 166..174)
+      { x: -148, z: 168, w: 16, h: 54, d: 14, setback: 0.65, spire: 12 },
+      { x: -124, z: 170, w: 18, h: 66, d: 14, setback: 0.60, spire: 16, crown: true },
+      { x: -78,  z: 167, w: 19, h: 74, d: 15, setback: 0.58, spire: 18, crown: true },
+      { x: -52,  z: 171, w: 15, h: 56, d: 13, setback: 0.68, spire: 10 },
+      { x: -30,  z: 166, w: 20, h: 82, d: 16, setback: 0.56, spire: 22, crown: true },
+      { x: -4,   z: 170, w: 17, h: 68, d: 14, setback: 0.64, spire: 14 },
+      { x: 22,   z: 167, w: 21, h: 86, d: 16, setback: 0.55, spire: 24, crown: true },
+      { x: 48,   z: 171, w: 16, h: 64, d: 14, setback: 0.66, spire: 14 },
+      { x: 74,   z: 168, w: 18, h: 72, d: 15, setback: 0.60, spire: 16, crown: true },
+      { x: 100,  z: 170, w: 15, h: 52, d: 13, setback: 0.70, spire: 8 },
+      { x: 126,  z: 168, w: 17, h: 60, d: 14, setback: 0.64, spire: 14 },
+      { x: 152,  z: 172, w: 14, h: 48, d: 12, setback: 0.68, spire: 10 }
+    ];
+
+    skylineSpecs.forEach((t, ti) => {
+      const addShaft = (ox, oz, w0, h0, d0, setback, spireH, hasCrown) => {
+        // Podium base
+        staticBatch.add('skyTower', [ox, 4.5, oz], null, [w0 * 1.14, 9, d0 * 1.14]);
+        // Main glass curtain-wall shaft
+        const mainH = setback ? h0 * 0.74 : h0;
+        const shaft = new THREE.Mesh(towerBoxGeo, w.skylineDayMat);
+        shaft.scale.set(w0, mainH, d0);
+        shaft.position.set(ox, mainH / 2, oz);
+        w.townGroup.add(shaft);
+        w.skylineFacadeMeshes.push(shaft);
+        // Parapet roof trim
+        staticBatch.add('skyTower', [ox, mainH + 0.5, oz], null, [w0 + 0.6, 1.0, d0 + 0.6]);
+        let topY = mainH + 1.0;
+        // Stepped upper setback tier (authentic Makati/BGC silhouette!)
+        if (setback) {
+          const tierH = h0 * 0.28;
+          const tw = w0 * setback, td = d0 * setback;
+          const tier = new THREE.Mesh(towerBoxGeo, w.skylineDayMat);
+          tier.scale.set(tw, tierH, td);
+          tier.position.set(ox, mainH + tierH / 2, oz);
+          w.townGroup.add(tier);
+          w.skylineFacadeMeshes.push(tier);
+          staticBatch.add('skyTower', [ox, mainH + tierH + 0.45, oz], null, [tw + 0.5, 0.9, td + 0.5]);
+          topY = mainH + tierH + 0.9;
+        }
+        // Glowing architectural crown light strip on hero towers
+        if (hasCrown) {
+          const cw = w0 * (setback || 0.85) + 0.35;
+          const cr = new THREE.Mesh(new THREE.BoxGeometry(cw, 1.1, d0 * (setback || 0.85) + 0.35), crownGlassMat);
+          cr.position.set(ox, topY + 0.35, oz);
+          w.townGroup.add(cr);
+          w.skylineWinMats.push(crownGlassMat);
+          topY += 1.0;
+        }
+        // Tapered broadcast spire + blinking red aviation warning beacon
+        if (spireH > 0) {
+          const sp = new THREE.Mesh(spireGeo, spireMat);
+          sp.scale.set(1, spireH, 1);
+          sp.position.set(ox, topY + spireH / 2, oz);
+          w.townGroup.add(sp);
+          const bc = new THREE.Mesh(beaconGeo, beaconRedMat);
+          bc.position.set(ox, topY + spireH + 0.4, oz);
+          w.townGroup.add(bc);
+          w.skylineBeacons.push({ mesh: bc, phase: ti * 0.7 });
+        }
+      };
+      if (t.twin) {
+        addShaft(t.x - t.w * 0.44, t.z, t.w * 0.62, t.h, t.d * 0.85, t.setback, t.spire, true);
+        addShaft(t.x + t.w * 0.44, t.z + 2, t.w * 0.62, t.h * 0.92, t.d * 0.85, t.setback, t.spire * 0.8, false);
+      } else {
+        addShaft(t.x, t.z, t.w, t.h, t.d, t.setback, t.spire, !!t.crown);
+      }
+    });
 
     // Bake all static instanced batches in one pass!
     staticBatch.build();
@@ -2635,6 +2824,31 @@ export function createWorld() {
       eg.add(gem, er); eg.visible = false;
       w.townGroup.add(eg);
       w.ecoPatrolMeshes.push(eg);
+    }
+
+    // 4 Waving Neighbor Patients + Glowing Medical Cross (+) Beacons for Physical Barangay Medical Mission Patrol!
+    w.medMissionMeshes = [];
+    const medCrossMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const medRingMat = new THREE.MeshBasicMaterial({ color: 0x38d9a9, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+    const medBeamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+    const medShirtCols = [0x38bdf8, 0xfb923c, 0xc084fc, 0x4ade80];
+    for (let mi = 0; mi < 4; mi++) {
+      const mg = new THREE.Group();
+      const patNpc = buildVoxelPerson({ shirt: medShirtCols[mi], pants: 0x334155, hair: mi % 2 === 0 ? 0xcbd5e1 : 0x1e293b });
+      const crossGrp = new THREE.Group();
+      const cV = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.86, 0.22), medCrossMat);
+      const cH = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.26, 0.22), medCrossMat);
+      crossGrp.add(cV, cH);
+      crossGrp.position.y = 3.1;
+      const mRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.65, 18), medRingMat);
+      mRing.rotation.x = -Math.PI / 2; mRing.position.y = 0.08;
+      const mBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.0, 12, 10, 1, true), medBeamMat);
+      mBeam.position.y = 6.0;
+      mg.add(patNpc, crossGrp, mRing, mBeam);
+      mg.userData = { npc: patNpc, cross: crossGrp };
+      mg.visible = false;
+      w.townGroup.add(mg);
+      w.medMissionMeshes.push(mg);
     }
 
     // Patintero Chalk Grid painted on quiet Deep South street (x = -68, z = 67)

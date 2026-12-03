@@ -195,6 +195,8 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     todaShift: null,
     todaCompleted: 0,
     ecoPatrol: null,
+    medMission: null,
+    medMissionsCompleted: 0,
     delivery: null,
     deliveryCooldown: 0,
     bubbleCooldown: 35,
@@ -211,7 +213,8 @@ export function defaultState(mode = ctx.selectedMode, diff = ctx.selectedDiff) {
     gear: {
       payong: false, reviewer: false, scicalc: false, minifan: false,
       tsinelas: false, powerbank: false, fishing_rod: isSandbox, bug_net: isSandbox, shovel: isSandbox,
-      smartwatch: false, headphones: false, drone_cam: false, espresso_maker: false, solar_panels: false
+      smartwatch: false, headphones: false, drone_cam: false, espresso_maker: false, solar_panels: false,
+      acoustic_guitar: false, ukulele_pro: false
     },
     ownedOutfits: { polo: true },
     outfit: 'polo',
@@ -492,6 +495,7 @@ export function serializeState() {
     preferredVehicle: g.preferredVehicle || null,
     gymMember: !!g.gymMember,
     todaCompleted: g.todaCompleted || 0,
+    medMissionsCompleted: g.medMissionsCompleted || 0,
     storyAct: g.storyAct || 1,
     deliveryCooldown: Math.max(0, Math.round(g.deliveryCooldown || 0)),
     gcMessages: (g.gcMessages || []).slice(0, 30),
@@ -612,6 +616,7 @@ export function applyLoadedState(d) {
     preferredVehicle: d.preferredVehicle || null,
     gymMember: !!d.gymMember,
     todaCompleted: d.todaCompleted || 0,
+    medMissionsCompleted: d.medMissionsCompleted || 0,
     storyAct: d.storyAct || 1,
     deliveryCooldown: d.deliveryCooldown || 0,
     gcMessages: Array.isArray(d.gcMessages) ? d.gcMessages : g.gcMessages,

@@ -8,7 +8,7 @@ import {
   CAMPUS_SPOTS, CHURCH_SPOTS, CBD_SPOTS, BAGUIO_SPOTS, FARM_SPOTS, MUSEUM_SPOTS,
   CROPS, FRUIT_TREES, YARD_DECOR_ITEMS, QUALITY_PRESETS,
   MASTER_PLAN_PROJECTS, HOME_DECOR_ITEMS, getActiveFestival,
-  TODA_STOPS, STORY_ACTS, RANDOM_BUBBLE_QUESTS, QUIZ_BANK
+  TODA_STOPS, MED_MISSION_STOPS, STORY_ACTS, RANDOM_BUBBLE_QUESTS, QUIZ_BANK
 } from '../data.js';
 import {
   ctx, defaultState, formatTime, saveGame, saveGfxPrefs, resetPlayerAccessories, recordAlmanac,
@@ -271,6 +271,32 @@ export function createHudSystem(clearAllKeys) {
           wrap.className = 'fx-chips';
           wrap.innerHTML = chips.join('');
           info.appendChild(wrap);
+          // Strip duplicated stat/time/karma tokens from .item-desc so meters NEVER repeat twice (clean on mobile & desktop!)
+          const descEl = info.querySelector('.item-desc');
+          if (descEl) {
+            let cleaned = descEl.textContent || '';
+            if (fx.hunger) cleaned = cleaned.replace(/[+-]\d+\s*Gutom/gi, '');
+            if (fx.energy) cleaned = cleaned.replace(/[+-]\d+\s*Lakas/gi, '');
+            if (fx.mood)   cleaned = cleaned.replace(/[+-]\d+\s*Saya/gi, '');
+            if (fx.study)  cleaned = cleaned.replace(/[+-]\d+%?\s*Aral/gi, '');
+            if (fx.karma)  cleaned = cleaned.replace(/[+-]\d+\s*Karma/gi, '');
+            if (fx.xp)     cleaned = cleaned.replace(/[+-]\d+\s*XP/gi, '');
+            if (fx.hearts) cleaned = cleaned.replace(/\+\d+\s*(?:[A-Za-z ]*\s)?Hearts?/gi, '');
+            if (fx.time)   cleaned = cleaned.replace(/\b\d+\s*(?:mins?|hrs?)\b/gi, '');
+            cleaned = cleaned
+              .replace(/\(?\s*[·,;&/|•-]+\s*\)?/g, (m) => (m.startsWith('(') && m.endsWith(')') ? '' : ' · '))
+              .replace(/\(\s*\)/g, '')
+              .replace(/(?:\s*[·,;&/|•-]\s*)+/g, ' · ')
+              .replace(/^(?:\s*[·,;&/|•!:-]\s*)+/, '')
+              .replace(/(?:\s*[·,;&/|•:-]\s*)+$/, '')
+              .replace(/\s{2,}/g, ' ')
+              .trim();
+            if (!cleaned || /^[\s!.,·•-]+$/.test(cleaned)) {
+              descEl.style.display = 'none';
+            } else {
+              descEl.textContent = cleaned;
+            }
+          }
         }
       }
       const onPreview = () => {
@@ -345,6 +371,7 @@ export function createHudSystem(clearAllKeys) {
     if (gs.uiScale === 'large') document.body.classList.add('ui-large');
     document.body.classList.toggle('gfx-cinema', !!gs.cinemaGlow);
     ui.syncMobileControlMode();
+    ctx._dirty3D = true;
     saveGfxPrefs();
     requestAnimationFrame(ui.syncHudLayout);
   };
@@ -542,6 +569,37 @@ export function createHudSystem(clearAllKeys) {
     g.ecoPatrol = { targets: spots.map(s => ({ ...s, done: false })), collected: 0, timeLeft: 115 };
     ctx.AudioSys.sfxGood();
     ui.addToast('♻️ Eco-Patrol LIVE! Collect all 6 glowing green street hotspots for ₱160 + 3 Karma!', 'gold');
+    ui.updateHUD();
+    return true;
+  };
+
+  // PHYSICAL 3D BARANGAY HEALTH CENTER MEDICAL MISSION PATROL (1×/day)!
+  ui.startMedMission = () => {
+    const g = ctx.game;
+    if (g.sceneMode !== 'town') {
+      ui.addToast('🩺 Head outdoors to Barangay Maligaya to start the Medical Mission Patrol!', 'warn');
+      return false;
+    }
+    if (g.medMission) {
+      ui.addToast('🩺 Medical Mission is already active! Follow the GPS compass to waving patients!', 'warn');
+      return false;
+    }
+    if (!g.creativeMode && g.flags.clinicVolDay === g.day) {
+      ui.addToast('✅ You already completed today’s Barangay Medical Mission! Return tomorrow!', 'warn');
+      return false;
+    }
+    if (!g.creativeMode && g.energy < 14) {
+      ui.addToast('💧 Need 14+ Lakas for the Barangay Medical Mission Patrol!', 'warn');
+      return false;
+    }
+    const chosen = [...MED_MISSION_STOPS].sort(() => Math.random() - 0.5).slice(0, 4);
+    g.medMission = {
+      patients: chosen.map(st => ({ ...st, done: false })),
+      helped: 0,
+      timeLeft: 135
+    };
+    ctx.AudioSys.sfxGood();
+    ui.addToast('🩺 Medical Mission LIVE! Visit 4 waving neighbors (Red Cross beacons) for ₱210+ & +4 Karma!', 'gold');
     ui.updateHUD();
     return true;
   };
@@ -749,7 +807,8 @@ export function createHudSystem(clearAllKeys) {
 
     const econText = `📈 Market: ${g.market.label}`;
     document.getElementById('econ-banner').textContent = econText;
-    document.getElementById('btn-weather-toggle').style.display = g.mode === 'sandbox' ? 'inline-block' : 'none';
+    const wtBtn = document.getElementById('btn-weather-toggle');
+    if (wtBtn) wtBtn.style.display = g.mode === 'sandbox' ? 'inline-block' : 'none';
 
     // Seasonal Festival Pill (Desktop & Mobile!)
     const activeFest = ui.getActiveFest();
@@ -766,6 +825,10 @@ export function createHudSystem(clearAllKeys) {
       dBan.textContent = g.todaShift.phase === 'pickup'
         ? `🛺 PICK UP PASSENGER at ${g.todaShift.pickup.name} (${Math.ceil(g.todaShift.timeLeft)}s)`
         : `🛺 DROP OFF at ${g.todaShift.dropoff.name} (${Math.ceil(g.todaShift.timeLeft)}s · +₱${g.todaShift.fare})`;
+    } else if (g.medMission) {
+      dBan.style.display = 'block';
+      dBan.style.background = 'rgba(56, 217, 169, 0.95)';
+      dBan.textContent = `🩺 MEDICAL MISSION PATROL: ${g.medMission.helped}/${g.medMission.patients.length} Patients (${Math.ceil(g.medMission.timeLeft)}s · +₱210)`;
     } else if (g.ecoPatrol) {
       dBan.style.display = 'block';
       dBan.style.background = 'rgba(16, 185, 129, 0.94)';
@@ -818,7 +881,7 @@ export function createHudSystem(clearAllKeys) {
           : '🏆 Legend of Maligaya Crossing — Keep growing your Barangay Empire!'));
     document.getElementById('quest-active').textContent = questText;
 
-    // Sync Ultra-Slim Mobile HUD, Subbar & Tap-to-Expand Drawer!
+    // Sync Ultra-Slim Mobile HUD, Expanded Landscape Full Bars, Subbar & Tap-to-Expand Drawer!
     const mMoney = document.getElementById('mob-money');
     if (mMoney) {
       mMoney.textContent = moneyText;
@@ -826,6 +889,13 @@ export function createHudSystem(clearAllKeys) {
       document.getElementById('mob-bar-energy').style.width = e + '%';
       document.getElementById('mob-bar-mood').style.width = m + '%';
       document.getElementById('mob-bar-study').style.width = s + '%';
+      const lvH = document.getElementById('mob-lv-hunger');
+      if (lvH) {
+        lvH.textContent = h; document.getElementById('mob-lb-hunger').style.width = h + '%';
+        document.getElementById('mob-lv-energy').textContent = e; document.getElementById('mob-lb-energy').style.width = e + '%';
+        document.getElementById('mob-lv-mood').textContent = m;   document.getElementById('mob-lb-mood').style.width = m + '%';
+        document.getElementById('mob-lv-study').textContent = s + '%'; document.getElementById('mob-lb-study').style.width = s + '%';
+      }
       const wxIcon = (weatherText.match(/^\S+/) || ['☀️'])[0];
       const shortTime = timeStr.replace(/^0/, '').replace(' AM', 'A').replace(' PM', 'P');
       document.getElementById('mob-time').textContent = `D${g.day} ${shortTime} ${wxIcon}`;
@@ -840,6 +910,9 @@ export function createHudSystem(clearAllKeys) {
         if (g.todaShift) {
           mFest.style.display = 'inline-block';
           mFest.textContent = g.todaShift.phase === 'pickup' ? `🛺 PICK ${Math.ceil(g.todaShift.timeLeft)}s` : `🛺 DROP ${Math.ceil(g.todaShift.timeLeft)}s`;
+        } else if (g.medMission) {
+          mFest.style.display = 'inline-block';
+          mFest.textContent = `🩺 ${g.medMission.helped}/${g.medMission.patients.length}`;
         } else if (g.ecoPatrol) {
           mFest.style.display = 'inline-block';
           mFest.textContent = `♻️ ${g.ecoPatrol.collected}/6`;
@@ -993,6 +1066,10 @@ export function createHudSystem(clearAllKeys) {
       mmCtx.strokeStyle = g.todaShift.phase === 'pickup' ? '#22c55e' : '#facc15'; mmCtx.lineWidth = 2.6;
       mmCtx.beginPath(); mmCtx.arc(toX(tgt.x), toY(tgt.z), pulse + 1, 0, Math.PI * 2); mmCtx.stroke();
     }
+    if (g.medMission) {
+      mmCtx.fillStyle = '#f43f5e';
+      g.medMission.patients.forEach(pt => { if (!pt.done) { mmCtx.beginPath(); mmCtx.arc(toX(pt.x), toY(pt.z), 3.6, 0, Math.PI * 2); mmCtx.fill(); } });
+    }
     if (g.ecoPatrol) {
       mmCtx.fillStyle = '#4ade80';
       g.ecoPatrol.targets.forEach(t => { if (!t.done) { mmCtx.beginPath(); mmCtx.arc(toX(t.x), toY(t.z), 3.2, 0, Math.PI * 2); mmCtx.fill(); } });
@@ -1017,7 +1094,7 @@ export function createHudSystem(clearAllKeys) {
     const g = ctx.game;
     const catOf = (id) => {
       if (['agrivet', 'nursery', 'hardware', 'furniture', 'flowers', 'baitshop', 'museum'].includes(id)) return 'farm';
-      if (['toda', 'ihaw', 'karinderya', 'comshop', 'mybiz', 'bilyaran', 'carwash', 'labada'].includes(id)) return 'jobs';
+      if (['toda', 'clinic', 'ihaw', 'karinderya', 'comshop', 'mybiz', 'bilyaran', 'carwash', 'labada', 'musicshop'].includes(id)) return 'jobs';
       if (['panaderia', 'sarisari', 'palengke', 'karinderya', 'ihaw', 'halohalo', 'kakanin', 'buko'].includes(id)) return 'food';
       if (['pamantasan', 'bahay', 'comshop'].includes(id)) return 'study';
       if (['lrt', 'mall', 'toda'].includes(id)) return 'transit';
@@ -1227,14 +1304,34 @@ export function createHudSystem(clearAllKeys) {
 
   ui.openGameMenu = () => {
     const g = ctx.game;
-    ui.openModal('☰ GAME MENU — PAUSE, CONTROLS & CREATIVE MODE', (body) => {
+    ui.openModal('☰ GAME MENU — COMMAND HUB & SETTINGS', (body) => {
       const cr = !!g.creativeMode;
       const isDpad = ctx.mobileControlMode === 'dpad';
-      body.innerHTML = `<div class="item-list">
+      const sfxOn = ctx.AudioSys ? !!ctx.AudioSys.enabled : true;
+      const quickTiles = [
+        ['gm-q-bag',   '🎒', 'Bag',       '[I]'],
+        ['gm-q-skill', '⭐', 'Skills',    '[K]'],
+        ['gm-q-story', '📜', '6-Act Story','[J]'],
+        ['gm-q-ride',  '🚙', 'Garage',    '[R]'],
+        ['gm-q-save',  '💾', 'Save/Load', '[F5]'],
+        ['gm-q-cam',   '🎥', 'Camera',    '[C]'],
+        ['gm-q-photo', '📸', 'Photo Mode','[O]'],
+        ['gm-q-gfx',   '⚙️', 'GFX & Vol', '[G]'],
+        ['gm-q-sfx',   sfxOn ? '🔊' : '🔇', sfxOn ? 'Audio ON' : 'Muted', 'SFX'],
+        ['gm-q-zen',   '👁️', 'Zen HUD',   '[H]'],
+        ['gm-q-help',  '❓', 'Controls',  '[?]'],
+        ...(g.mode === 'sandbox'
+          ? [['gm-q-wx', '🌦️', 'Cycle Sky', 'WX']]
+          : [['gm-q-map', '🗺️', 'GPS Map', '[M]']])
+      ];
+      body.innerHTML = `<div class="menu-quick-grid">${quickTiles.map(([id, ico, lbl, key]) =>
+        `<button class="menu-qtile" id="${id}" type="button"><span class="mq-ico">${ico}</span><span>${lbl}</span><span class="mq-key">${key}</span></button>`
+      ).join('')}</div>
+      <div class="item-list">
         <div class="item-row">
           <div class="item-info">
-            <div class="item-name">📱 Touch Controls: <strong style="color:#38bdf8;">${isDpad ? 'Classic D-Pad' : '360° Smooth Joystick'}</strong></div>
-            <div class="item-desc">Switch mobile left-thumb movement between smooth 360° analog stick and classic D-Pad!</div>
+            <div class="item-name">📱 Touch Controls: <strong style="color:#38bdf8;">${isDpad ? 'Classic D-Pad' : 'Adaptive Floating 360° Joystick'}</strong></div>
+            <div class="item-desc">Touch anywhere on the left half of your phone screen to steer smoothly, or switch to classic D-Pad!</div>
           </div>
           <button class="px-btn blue" id="gm-mob-ctrl">${isDpad ? '🕹️ USE JOYSTICK' : '➕ USE D-PAD'}</button>
         </div>
@@ -1265,14 +1362,6 @@ export function createHudSystem(clearAllKeys) {
           </div>
         </div>` : ''}
         <div class="item-row">
-          <div class="item-info"><div class="item-name">💾 Save / Load Progress</div><div class="item-desc">3 Save Slots + Export/Import Save Code</div></div>
-          <button class="px-btn purple" id="gm-save">OPEN</button>
-        </div>
-        <div class="item-row">
-          <div class="item-info"><div class="item-name">❓ Controls Cheat-Sheet</div><div class="item-desc">View all keyboard &amp; touch shortcuts</div></div>
-          <button class="px-btn" id="gm-help">VIEW</button>
-        </div>
-        <div class="item-row">
           <div class="item-info"><div class="item-name">🔄 Restart Day 1</div><div class="item-desc">Start a fresh Day 1 run in your current mode</div></div>
           <button class="px-btn primary" id="gm-restart">RESTART</button>
         </div>
@@ -1281,6 +1370,25 @@ export function createHudSystem(clearAllKeys) {
           <button class="px-btn" id="gm-title">TITLE</button>
         </div>
       </div>`;
+
+      const wireQ = (id, fn) => { const el = body.querySelector('#' + id); if (el) el.addEventListener('click', fn); };
+      wireQ('gm-q-bag',   () => { ui.closeModal(); ui.openBagMenu(); });
+      wireQ('gm-q-skill', () => { ui.closeModal(); ui.openSkillsAndHearts(); });
+      wireQ('gm-q-story', () => { ui.closeModal(); ui.openQuestMenu(); });
+      wireQ('gm-q-ride',  () => { ui.closeModal(); if (ui.toggleRide) ui.toggleRide(); });
+      wireQ('gm-q-save',  () => { ui.closeModal(); ui.openSaveManager(); });
+      wireQ('gm-q-cam',   () => { ui.closeModal(); if (ui.cycleCamera) ui.cycleCamera(); });
+      wireQ('gm-q-photo', () => { ui.closeModal(); if (ui.togglePhotoMode) ui.togglePhotoMode(); });
+      wireQ('gm-q-gfx',   () => { ui.closeModal(); ui.openGfxPanel(); });
+      wireQ('gm-q-sfx',   () => { ctx.AudioSys.toggle(); ui.openGameMenu(); });
+      wireQ('gm-q-zen',   () => { ui.closeModal(); ui.toggleZenHud(); });
+      wireQ('gm-q-help',  () => { ui.closeModal(); ui.openControlsSheet(); });
+      wireQ('gm-q-map',   () => { ui.closeModal(); if (ui.openContextualMap) ui.openContextualMap(); else ui.openFullMap(); });
+      wireQ('gm-q-wx',    () => {
+        const ws = ['sunny', 'rain', 'typhoon', 'brownout'];
+        g.weather = ws[(ws.indexOf(g.weather) + 1) % 4];
+        ctx.AudioSys.sfxClick(); ui.addToast(`🌦️ Weather: ${g.weather.toUpperCase()}`, 'gold'); ui.updateHUD();
+      });
 
       body.querySelector('#gm-mob-ctrl').addEventListener('click', () => {
         ctx.mobileControlMode = ctx.mobileControlMode === 'dpad' ? 'joystick' : 'dpad';
@@ -1375,8 +1483,6 @@ export function createHudSystem(clearAllKeys) {
           ctx.AudioSys.sfxClick(); ui.addToast(`🌦️ Weather: ${g.weather.toUpperCase()}`, 'gold'); ui.updateHUD();
         });
       }
-      body.querySelector('#gm-save').addEventListener('click', () => { ui.closeModal(); ui.openSaveManager(); });
-      body.querySelector('#gm-help').addEventListener('click', () => { ui.closeModal(); ui.openControlsSheet(); });
       body.querySelector('#gm-restart').addEventListener('click', () => {
         ctx.game = defaultState(g.mode, g.difficulty);
         ctx.game.started = true;

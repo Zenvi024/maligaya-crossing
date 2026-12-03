@@ -248,8 +248,13 @@ export const ITEMS = {
   pine_perfume:    { id: 'pine_perfume',    name: 'Baguio Pine Mist Perfume',   price: 290, type: 'gift', icon: '🧴', desc: 'Crisp mountain fragrance gift! +3 Hearts & +3 Karma!' },
   vip_fireworks:   { id: 'vip_fireworks',   name: 'VIP Fiesta Kwitis Pack',     price: 180, type: 'special', hunger: 0, energy: 10, mood: 45, icon: '🎆', desc: 'Launch a private 3D Fireworks Show anywhere! +45 Saya!' },
   jeep_miniature:  { id: 'jeep_miniature',  name: 'Hand-Painted Sarao Model',   price: 380, type: 'gift', icon: '🚌', desc: 'Collector miniature jeepney! Gift for +3 Hearts or keep as trophy!' },
-  // Bakal Gym & Wellness Items
-  protein_shake:   { id: 'protein_shake',   name: 'Choco-Peanut Protein Shake', price: 65,  type: 'food', hunger: 32, energy: 42, mood: 16, icon: '🥤', desc: '+32 Gutom, +42 Lakas, +16 Saya!' }
+  // Bakal Gym, Hilot Spa, Claw Machine & OPM Harana Items
+  protein_shake:   { id: 'protein_shake',   name: 'Choco-Peanut Protein Shake', price: 65,  type: 'food', hunger: 32, energy: 42, mood: 16, icon: '🥤', desc: '+32 Gutom, +42 Lakas, +16 Saya!' },
+  salabat_tea:     { id: 'salabat_tea',     name: 'Hot Ginger Salabat Tea',     price: 35,  type: 'food', hunger: 12, energy: 30, mood: 20, icon: '🍵', desc: 'Soothing Pinoy ginger brew! +12 Gutom, +30 Lakas, +20 Saya' },
+  sampaguita_oil:  { id: 'sampaguita_oil',  name: 'Sampaguita Hilot Oil',       price: 65,  type: 'gift', icon: '🌿', desc: 'Relaxing herbal spa gift! +2 Friendship Hearts & +2 Karma!' },
+  claw_plush:      { id: 'claw_plush',      name: 'Cute Kalabaw Plushie',       price: 85,  type: 'gift', icon: '🧸', desc: 'Won from Kanto Retro Claw Machine! Gift for +2 Hearts!' },
+  acoustic_guitar: { id: 'acoustic_guitar', name: 'Cebu Craft Acoustic Guitar', price: 420, type: 'gear', icon: '🎸', desc: 'Permanent +35% OPM Harana busking tips & +15% Videoke Saya!' },
+  ukulele_pro:     { id: 'ukulele_pro',     name: 'Tropical Bamboo Ukulele',    price: 260, type: 'gear', icon: '🪕', desc: 'Permanent +20% Harana busking tips & +8 morning Saya!' }
 };
 
 // Dynamically register seeds, harvested crops, orchard fruits, fish, bugs & heritage artifacts in ITEMS!
@@ -342,26 +347,29 @@ export const LOCATIONS = [
   { id: 'mybiz',      name: "Jun-Jun's Business HQ",      x: 19.2, z: 10,  w: 7.5,  h: 4.6,  d: 6.0,  face: 'north', style: 'biz',    mapColor: '#ffd166', wall: '#fef08a', roof: '#0ea5e9', sign: 'FOR RENT · YOUR BIZ',      action: '🧋 Manage Franchise Empire, Branches & Staff!' },
   { id: 'junkshop',   name: "Mang Tony Motors & Junk",    x: 31,   z: 10,  w: 9.5,  h: 5.4,  d: 7.5,  face: 'north', style: 'flat',   mapColor: '#94a3b8', wall: '#6c757d', roof: '#343a40', sign: 'MOTORS · JEEP · BIKES',    action: '🚙 Vehicle Garage, Buy Rides & Custom Paint!' },
   { id: 'toda',       name: 'Maligaya TODA Terminal',     x: 31,   z: 17.2,w: 8.6,  h: 4.5,  d: 4.6,  face: 'south', style: 'toda',   mapColor: '#22c55e', wall: '#dcfce7', roof: '#15803d', sign: 'MALIGAYA TODA · SAKAY NA!',action: '🛺 Drive Real 3D TODA Tricycle & Pick Up Passengers!' },
-  { id: 'clinic',     name: 'Barangay Health Center',     x: 45.5, z: 10,  w: 10.5, h: 6.0,  d: 7.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#f8f9fa', roof: '#20c997', sign: 'HEALTH CENTER · BOTIKA',   action: 'Health Check / Vitamins / Volunteer' },
+  { id: 'clinic',     name: 'Barangay Health Center',     x: 45.5, z: 10,  w: 10.5, h: 6.0,  d: 7.5,  face: 'north', style: 'civic',  mapColor: '#38d9a9', wall: '#f8f9fa', roof: '#20c997', sign: 'HEALTH CENTER · BOTIKA',   action: '🩺 Physical 3D Medical Mission Patrol & Botika!' },
   { id: 'techshop',   name: 'GadjetHub Tech & Lifestyle', x: 45.5, z: 17.2,w: 9.0,  h: 5.2,  d: 4.8,  face: 'south', style: 'flat',   mapColor: '#38bdf8', wall: '#0f172a', roof: '#0284c7', sign: 'GADJETHUB · TECH & DRONES',action: '📱 Buy Smartwatch, Headphones, Drone, Espresso & Solar!' },
   { id: 'mall',       name: 'MALIGAYA SUPERMALL',         x: 67,   z: 11,  w: 20,   h: 10.2, d: 13,   face: 'north', style: 'mall',   mapColor: '#38bdf8', wall: '#dbeafe', roof: '#1e3a8a', sign: 'MALIGAYA SUPERMALL',       action: '🚪 Pumasok sa Loob ng 3D Supermall!' },
 
-  // SOUTH DISTRICT, BASKETBALL COURT, OPEN-AIR PERYA FAIRGROUND & CREEKSIDE PROMENADE (Z = 38..44.5)
+  // SOUTH DISTRICT, BASKETBALL COURT, OPEN-AIR PERYA FAIRGROUND & CREEKSIDE PROMENADE (Z = 35..44.5)
   { id: 'perya',      name: 'Barangay Perya Carnival',    x: -77.5,z: 39.2,w: 19,   h: 6.5,  d: 16.5, face: 'north', style: 'perya',  mapColor: '#e879f9', wall: '#7e22ce', roof: '#facc15', sign: 'PERYA · RIDES & GAMES',    action: '🎡 Open-Air Perya: Ferris Wheel, Carousel, Viking, Octopus & Color Game!' },
   { id: 'bilyaran',   name: 'Kanto Bilyaran (3D Pool)',   x: -38,  z: 40,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#10b981', wall: '#065f46', roof: '#047857', sign: 'KANTO BILYARAN · POOL',    action: '🎱 Play 3-Ball Pool Match (Win ₱150–₱270!)' },
   { id: 'church',     name: 'Simbahan ng San Isidro',     x: -20,  z: 41,  w: 20,   h: 11.4, d: 13.5, face: 'north', style: 'church', mapColor: '#38d9a9', wall: '#e8d6b8', roof: '#9a3412', sign: 'SIMBAHAN SAN ISIDRO',      action: '🚪 Pumasok sa Simbahan (Altar, Kandila & Simbang Gabi!)' },
+  { id: 'clawshop',   name: 'Kanto Retro Claw & Arcade',  x: 10.5, z: 35.4,w: 8.4,  h: 5.2,  d: 6.2,  face: 'north', style: 'flat',   mapColor: '#ec4899', wall: '#1e1b4b', roof: '#ec4899', sign: 'KANTO CLAW · ARCADE',      action: '🕹️ Play Animated 2D Claw Machine — Win Plushies & Cash!' },
   { id: 'buko',       name: "Kuya Elmer's Buko Express",  x: 10.5, z: 44.2,w: 6.0,  h: 4.2,  d: 4.6,  face: 'south', style: 'stall',  mapColor: '#84cc16', wall: '#ecfccb', roof: '#4d7c0f', sign: 'BUKO JUICE · FRUITS',      action: '🥥 Fresh Buko Juice, Mango Shake & Sell Orchard Fruit!' },
   { id: 'sanglaan',   name: 'Maligaya Sanglaan & Bank',   x: 22,   z: 39,  w: 11,   h: 6.2,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#c084fc', wall: '#fbbf24', roof: '#1e3a8a', sign: 'SANGLAAN · MICRO-LOAN',    action: 'Safe Savings / Emergency ₱300 Loan' },
+  { id: 'musicshop',  name: 'OPM Harana & Guitar Shop',   x: 34.5, z: 35.4,w: 8.4,  h: 5.4,  d: 6.2,  face: 'north', style: 'gable',  mapColor: '#f59e0b', wall: '#fef3c7', roof: '#b45309', sign: 'OPM GUITARS · HARANA',     action: '🎸 Buy Guitars & Play OPM Harana Busking Minigame!' },
   { id: 'baitshop',   name: "Tatay Mario's Pamingwit",    x: 34.5, z: 44.2,w: 6.6,  h: 4.4,  d: 4.6,  face: 'south', style: 'stall',  mapColor: '#0ea5e9', wall: '#e0f2fe', roof: '#0369a1', sign: 'PAMINGWIT · BAIT HUT',     action: '🎣 Buy Fishing Rod, Bait, Bug Net & Sell Creek Fish!' },
   { id: 'pamantasan', name: 'Pamantasan ng Bayan',        x: 52,   z: 40,  w: 20,   h: 10.0, d: 11,   face: 'north', style: 'civic',  mapColor: '#4dabf7', wall: '#e9d8a6', roof: '#7f1d1d', sign: 'PAMANTASAN NG BAYAN',      action: '🚪 Pumasok sa 3D Classroom & Library!' },
   { id: 'carwash',    name: "Mang Ramon Car Wash",        x: 78,   z: 38,  w: 11,   h: 5.6,  d: 8.5,  face: 'north', style: 'flat',   mapColor: '#38bdf8', wall: '#0369a1', roof: '#facc15', sign: 'CAR WASH · VULCANIZING',   action: '🚿 Jeepney Car Wash Rush & Bike Speed Tune-Up!' },
 
-  // DEEP SOUTH AGRI-MARKET, WELLNESS, BOUTIQUE & NATURE MUSEUM STRIP (Z = +75)
+  // DEEP SOUTH AGRI-MARKET, WELLNESS, HILOT SPA, BOUTIQUE & NATURE MUSEUM STRIP (Z = +75)
   { id: 'agrivet',    name: "Mang Ernesto's Agrivet",     x: -76,  z: 75,  w: 11.5, h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#84cc16', wall: '#fef08a', roof: '#15803d', sign: 'AGRIVET · POULTRY & FEEDS',action: '🐔 Buy Sisiw, Piglets, Ducks, Goats, Carabao & Feed!' },
   { id: 'nursery',    name: "Aling Rosa's Binhi Nursery", x: -58,  z: 75,  w: 11.5, h: 5.4,  d: 8.0,  face: 'north', style: 'market', mapColor: '#22c55e', wall: '#dcfce7', roof: '#166534', sign: 'BINHI · SEEDS & NURSERY',  action: '🌱 Buy Bahay Kubo & Mythic Seeds, Fertilizer & Net!' },
   { id: 'petshop',    name: 'Maligaya Pet Shop & Vet',    x: -42,  z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#34d399', wall: '#fef3c7', roof: '#059669', sign: 'MALIGAYA PET SHOP',        action: '🐾 Adopt Muning, Super-Sniffer & Cute 3D Pet Hats!' },
+  { id: 'hilot',      name: "Ate Lorna's Pinoy Hilot Spa",x: -32.1,z: 75,  w: 7.4,  h: 5.4,  d: 7.6,  face: 'north', style: 'gable',  mapColor: '#a855f7', wall: '#ede9fe', roof: '#7c3aed', sign: 'HILOT & VENTOSA SPA',      action: '💆 Traditional Pinoy Hilot Massage, Ventosa & Salabat Tea!' },
   { id: 'hardware',   name: "Kuya Danny's Hardware",      x: -22,  z: 75,  w: 11.5, h: 6.0,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#f97316', wall: '#fed7aa', roof: '#9a3412', sign: 'HARDWARE · FARM UPGRADES', action: '🔨 Farm Buildings, Shovel (Pala) & Hire Kuya Enteng!' },
-  { id: 'gym',        name: 'Bakal Gym & Wellness Hub',   x: -11,  z: 75,  w: 9.2,  h: 5.6,  d: 7.6,  face: 'north', style: 'flat',   mapColor: '#ef4444', wall: '#1f2937', roof: '#dc2626', sign: 'BAKAL GYM · HILOT SPA',    action: '🏋️ Workout Stamina Boost, Protein Shakes & Hilot Spa!' },
+  { id: 'gym',        name: 'Bakal Gym & Boxing Club',    x: -11,  z: 75,  w: 9.2,  h: 5.6,  d: 7.6,  face: 'north', style: 'flat',   mapColor: '#ef4444', wall: '#1f2937', roof: '#dc2626', sign: 'BAKAL GYM · BOXING',       action: '🥊 Heavy Bag Combo Minigame, Membership & Protein Shakes!' },
   { id: 'boutique',   name: 'Alahas & Pasalubong Shop',   x: 11,   z: 75,  w: 9.2,  h: 5.6,  d: 7.6,  face: 'north', style: 'gable',  mapColor: '#f472b6', wall: '#fdf2f8', roof: '#be185d', sign: 'ALAHAS · LUXURY GIFTS',    action: '💍 Buy Pearl Necklaces, Gold Cufflinks, Perfume & Kwitis!' },
   { id: 'kakanin',    name: "Lola Caring's Kakanin Café", x: 22,   z: 75,  w: 11.0, h: 5.6,  d: 8.0,  face: 'north', style: 'gable',  mapColor: '#a855f7', wall: '#f3e8ff', roof: '#6b21a8', sign: 'KAKANIN · KAPEHAN',        action: '🟣 Bibingka, Puto Bumbong, Barako & Sell Farm Ube!' },
   { id: 'labada',     name: 'Tubig & Labada Express',     x: 42,   z: 75,  w: 11,   h: 5.8,  d: 8.0,  face: 'north', style: 'flat',   mapColor: '#0ea5e9', wall: '#e0f2fe', roof: '#0284c7', sign: 'TUBIG & LABADA EXPRESS',   action: '💧 Fresh Laundry Buff & 5-Gallon Water Hustle!' },
@@ -505,6 +513,16 @@ export const TODA_STOPS = [
   { id: 'kakanin',   name: "Lola Caring's Kakanin",     x: 22,   z: 67,  fare: 140 },
   { id: 'museum',    name: 'Maligaya Nature Museum',    x: 76.5, z: 67,  fare: 155 },
   { id: 'agrivet',   name: "Mang Ernesto's Agrivet",    x: -76,  z: 67,  fare: 150 }
+];
+
+// Physical 3D Barangay Health Center Medical Mission Neighbor Visits!
+export const MED_MISSION_STOPS = [
+  { id: 'mm1', patient: 'Lolo Ernesto',  area: 'North Blvd (Panaderia)',    x: -44, z: -16.5, need: 'BP Check & Vitamins' },
+  { id: 'mm2', patient: 'Aling Bebang',  area: 'Karinderya Sidewalk',       x: 16,  z: -16.5, need: 'Temperature & Hydration' },
+  { id: 'mm3', patient: 'Mang Kanor',    area: 'Plaza Maligaya Gazebo',     x: -14, z: 21.0,  need: 'First-Aid Bandage' },
+  { id: 'mm4', patient: 'Lola Caring',   area: 'South Blvd (Simbahan)',     x: -20, z: 30.5,  need: 'Maintenance Medicine' },
+  { id: 'mm5', patient: 'Kuya Elmer',    area: 'Creekside Promenade',       x: 14,  z: 47.2,  need: 'Electrolyte & Checkup' },
+  { id: 'mm6', patient: 'Ate Lorna',     area: 'Deep South Wellness Strip', x: -32, z: 66.5,  need: 'Herbal Tea & BP Check' }
 ];
 
 // 6-Act Overarching Multi-Month Main Storyline ("Ang Pangarap ni Jun-Jun")
