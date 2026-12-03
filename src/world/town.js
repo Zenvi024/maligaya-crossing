@@ -99,22 +99,81 @@ export function createWorld() {
     tmpProjVec: new THREE.Vector3()
   };
 
-  function updateSkyDome(h, weather) {
+  const _skyTmpTop = new THREE.Color();
+  const _skyTmpMid = new THREE.Color();
+  const _skyTmpBot = new THREE.Color();
+  const _skyTgtTop = new THREE.Color();
+  const _skyTgtMid = new THREE.Color();
+  const _skyTgtBot = new THREE.Color();
+  const _skyWxTop  = new THREE.Color();
+  const _skyWxMid  = new THREE.Color();
+  const _skyWxBot  = new THREE.Color();
+  const _SKY_KEYS = [
+    { h: 0.0,  top: 0x050816, mid: 0x0f172a, bot: 0x1e293b, stars: 1.0 },
+    { h: 4.8,  top: 0x091128, mid: 0x1e2948, bot: 0x334155, stars: 0.85 },
+    { h: 5.8,  top: 0x1d356e, mid: 0x9d4edd, bot: 0xfb923c, stars: 0.25 },
+    { h: 6.7,  top: 0x1d4ed8, mid: 0xf472b6, bot: 0xfde68a, stars: 0.0 },
+    { h: 8.2,  top: 0x0284c7, mid: 0x38bdf8, bot: 0xdff4ff, stars: 0.0 },
+    { h: 14.8, top: 0x0369a1, mid: 0x38bdf8, bot: 0xe0f2fe, stars: 0.0 },
+    { h: 16.4, top: 0x1d4ed8, mid: 0x60a5fa, bot: 0xfef08a, stars: 0.0 },
+    { h: 17.5, top: 0x312e81, mid: 0xea580c, bot: 0xfdba74, stars: 0.08 },
+    { h: 18.4, top: 0x1e1b4b, mid: 0x9a3412, bot: 0xf97316, stars: 0.42 },
+    { h: 19.4, top: 0x090e22, mid: 0x1e293b, bot: 0x334155, stars: 0.88 },
+    { h: 21.0, top: 0x050816, mid: 0x0f172a, bot: 0x1e293b, stars: 1.0 },
+    { h: 24.0, top: 0x050816, mid: 0x0f172a, bot: 0x1e293b, stars: 1.0 }
+  ];
+
+  function updateSkyDome(h, weather, dt = 0) {
     if (!w.skyShaderMat) return;
     const u = w.skyShaderMat.uniforms;
-    const isStorm = weather === 'typhoon' || weather === 'rain';
+    const hr = ((h % 24) + 24) % 24;
+    let k0 = _SKY_KEYS[0], k1 = _SKY_KEYS[_SKY_KEYS.length - 1];
+    for (let i = 0; i < _SKY_KEYS.length - 1; i++) {
+      if (hr >= _SKY_KEYS[i].h && hr <= _SKY_KEYS[i + 1].h) {
+        k0 = _SKY_KEYS[i]; k1 = _SKY_KEYS[i + 1]; break;
+      }
+    }
+    const span = Math.max(0.001, k1.h - k0.h);
+    const rawT = (hr - k0.h) / span;
+    const t = rawT * rawT * (3 - 2 * rawT); // smoothstep
+
+    _skyTgtTop.setHex(k0.top).lerp(_skyTmpTop.setHex(k1.top), t);
+    _skyTgtMid.setHex(k0.mid).lerp(_skyTmpMid.setHex(k1.mid), t);
+    _skyTgtBot.setHex(k0.bot).lerp(_skyTmpBot.setHex(k1.bot), t);
+    let tgtStars = k0.stars + (k1.stars - k0.stars) * t;
+
+    // Smooth atmospheric weather tinting (overcast rain / dramatic typhoon!)
+    const nightWeight = hr >= 19.0 || hr < 5.5 ? 1.0 : (hr >= 17.5 ? (hr - 17.5) / 1.5 : (hr < 7.0 ? (7.0 - hr) / 1.5 : 0.0));
     if (weather === 'typhoon') {
-      u.uTopColor.value.setHex(0x0f172a); u.uMidColor.value.setHex(0x334155); u.uBotColor.value.setHex(0x475569); u.uStars.value = 0.0;
+      _skyWxTop.setHex(nightWeight > 0.5 ? 0x060a14 : 0x111a2c);
+      _skyWxMid.setHex(nightWeight > 0.5 ? 0x131d31 : 0x334155);
+      _skyWxBot.setHex(nightWeight > 0.5 ? 0x1e293b : 0x475569);
+      _skyTgtTop.lerp(_skyWxTop, 0.88);
+      _skyTgtMid.lerp(_skyWxMid, 0.88);
+      _skyTgtBot.lerp(_skyWxBot, 0.88);
+      tgtStars = 0.0;
     } else if (weather === 'rain') {
-      u.uTopColor.value.setHex(0x2c3e58); u.uMidColor.value.setHex(0x5b6e87); u.uBotColor.value.setHex(0x8fa3ba); u.uStars.value = 0.0;
-    } else if (h < 7.5) {
-      u.uTopColor.value.setHex(0x1e3a8a); u.uMidColor.value.setHex(0xf472b6); u.uBotColor.value.setHex(0xfef08a); u.uStars.value = Math.max(0, (6.4 - h) * 0.8);
-    } else if (h < 16.5) {
-      u.uTopColor.value.setHex(0x0284c7); u.uMidColor.value.setHex(0x38bdf8); u.uBotColor.value.setHex(0xdff4ff); u.uStars.value = 0.0;
-    } else if (h < 18.8) {
-      u.uTopColor.value.setHex(0x1e1b4b); u.uMidColor.value.setHex(0xc2410c); u.uBotColor.value.setHex(0xfde047); u.uStars.value = Math.max(0, (h - 17.8) * 0.65);
+      _skyWxTop.setHex(nightWeight > 0.5 ? 0x0a1122 : 0x2c3e58);
+      _skyWxMid.setHex(nightWeight > 0.5 ? 0x1b273c : 0x5b6e87);
+      _skyWxBot.setHex(nightWeight > 0.5 ? 0x28354b : 0x8fa3ba);
+      _skyTgtTop.lerp(_skyWxTop, 0.78);
+      _skyTgtMid.lerp(_skyWxMid, 0.78);
+      _skyTgtBot.lerp(_skyWxBot, 0.78);
+      tgtStars = 0.0;
+    }
+
+    if (dt > 0 && w._skyInitDone) {
+      const rate = Math.min(1, dt * 1.85);
+      u.uTopColor.value.lerp(_skyTgtTop, rate);
+      u.uMidColor.value.lerp(_skyTgtMid, rate);
+      u.uBotColor.value.lerp(_skyTgtBot, rate);
+      u.uStars.value += (tgtStars - u.uStars.value) * rate;
     } else {
-      u.uTopColor.value.setHex(0x040714); u.uMidColor.value.setHex(0x0f172a); u.uBotColor.value.setHex(0x1e293b); u.uStars.value = isStorm ? 0.0 : 1.0;
+      u.uTopColor.value.copy(_skyTgtTop);
+      u.uMidColor.value.copy(_skyTgtMid);
+      u.uBotColor.value.copy(_skyTgtBot);
+      u.uStars.value = tgtStars;
+      w._skyInitDone = true;
     }
   }
 
@@ -507,9 +566,9 @@ export function createWorld() {
       for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fef08a' : '#7e22ce'; g.fillRect(i * 8, 0, 8, 16); }
     });
     const purpStripeMat = new THREE.MeshLambertMaterial({ map: blueStripeTex });
-    const glowCols = [0xfef08a, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xe879f9];
-    const glowMats = glowCols.map(c => new THREE.MeshBasicMaterial({ color: c }));
-    const bulbGeo = new THREE.SphereGeometry(0.16, 6, 6);
+    const glowCols = [0xeab308, 0xe11d48, 0x0284c7, 0x16a34a, 0xc026d3];
+    const glowMats = glowCols.map(c => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.42 }));
+    const bulbGeo = new THREE.SphereGeometry(0.14, 6, 6);
 
     // 1. Open-Air Festive Carnival Fairground Apron + Striped Perimeter Picket Fence
     const padTex = makeTileTex('#334155', '#1e293b', 14, 12);
@@ -588,8 +647,8 @@ export function createWorld() {
     const fwBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.32, 2.6), purpM); fwBase.position.y = 0.16; fwGrp.add(fwBase);
     w.ferrisWheelMesh = new THREE.Group();
     w.ferrisWheelMesh.position.set(0, 9.2, 0);
-    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.18, 6, 22), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-    const innerRim = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 6, 18), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.18, 6, 22), new THREE.MeshLambertMaterial({ color: 0xeab308, emissive: 0xa16207, emissiveIntensity: 0.45 }));
+    const innerRim = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 6, 18), new THREE.MeshLambertMaterial({ color: 0xc026d3, emissive: 0x86198f, emissiveIntensity: 0.40 }));
     const fwHub = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.75, 12), redM); fwHub.rotation.x = Math.PI / 2;
     w.ferrisWheelMesh.add(outerRim, innerRim, fwHub);
     const gonCols = [0xef4444, 0x38bdf8, 0x22c55e, 0xfacc15, 0xec4899, 0xa855f7, 0xf97316, 0x14b8a6];
@@ -1552,8 +1611,8 @@ export function createWorld() {
       w.scene.background.setHex(bg);
       if (w.scene.fog) w.scene.fog.color.setHex(bg);
     } else if (w.scene.fog) {
-      w.scene.fog.near = ctx.gfxSettings.fog ? 58 : 999;
-      w.scene.fog.far = ctx.gfxSettings.fog ? 175 : 1000;
+      w.scene.fog.near = ctx.gfxSettings.fog ? 88 : 999;
+      w.scene.fog.far = ctx.gfxSettings.fog ? 360 : 1000;
     }
 
     // Snap camera immediately on scene transitions so entering interiors never sweeps across walls!
@@ -1643,7 +1702,7 @@ export function createWorld() {
   function init3DScene() {
     w.scene = new THREE.Scene();
     w.scene.background = new THREE.Color(0xea580c);
-    w.scene.fog = new THREE.Fog(0xea580c, 72, 248);
+    w.scene.fog = new THREE.Fog(0xea580c, 88, 360);
 
     const canvas = document.getElementById('gameCanvas');
     const q = QUALITY_PRESETS[ctx.gfxSettings.quality] || QUALITY_PRESETS.medium;
@@ -1657,7 +1716,7 @@ export function createWorld() {
     w.postFX = new StudioPostFX(w.renderer);
     w.postFX.resize(window.innerWidth, window.innerHeight, initDpr);
 
-    w.camera = new THREE.PerspectiveCamera(ctx.gfxSettings.fov, window.innerWidth / window.innerHeight, 0.25, 420);
+    w.camera = new THREE.PerspectiveCamera(ctx.gfxSettings.fov, window.innerWidth / window.innerHeight, 0.25, 560);
 
     w.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x2d4a32, 0.56); w.scene.add(w.hemiLight);
     w.ambientLight = new THREE.AmbientLight(0xffe8cc, 0.16); w.scene.add(w.ambientLight);
@@ -1738,9 +1797,9 @@ export function createWorld() {
         }
       `
     });
-    w.skyDome = new THREE.Mesh(new THREE.SphereGeometry(340, 28, 18), w.skyShaderMat);
+    w.skyDome = new THREE.Mesh(new THREE.SphereGeometry(480, 28, 18), w.skyShaderMat);
     w.townGroup.add(w.skyDome);
-    updateSkyDome(17.0, 'sunny');
+    updateSkyDome(17.0, 'sunny', 0);
 
     w.sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe885, fog: false }));
     w.moonMesh = new THREE.Mesh(new THREE.SphereGeometry(2.5, 12, 10), new THREE.MeshBasicMaterial({ color: 0xf8fafc, fog: false }));
@@ -2012,19 +2071,48 @@ export function createWorld() {
       staticBatch.add('bollardCap',  [bx, 0.88, bz]);
     });
 
-    // Layered Rolling Sierra Madre Mountain Ridge (Natural foothills + misty distant blue peaks!)
-    for (let mx = -168; mx <= 168; mx += 34) {
-      const mh1 = 19 + Math.abs(Math.sin(mx * 0.032)) * 16;
-      const mw1 = 36 + (Math.abs(mx) % 14);
-      staticBatch.add('mountain', [mx, -1.5, -102], null, [mw1, mh1, 24], 0x2b5347);
-      const mh2 = 28 + Math.abs(Math.cos(mx * 0.028 + 0.7)) * 22;
-      staticBatch.add('mountain', [mx + 16, -2.0, -126], null, [mw1 * 1.25, mh2, 28], 0x344e67);
-    }
+    // 360° Distant Mountain & Rolling Rizal Foothills Panorama (Sierra Madre North -> Antipolo East -> Montalban West!)
+    // Seamlessly meets the authentic South Metro Manila Skyline so ZERO blank horizon exists in any direction!
+    const mountainArc = [
+      // North Sierra Madre & Antipolo Ridge (z = -125..-185, sweeping -280..+280!)
+      ...Array.from({ length: 15 }, (_, i) => {
+        const mx = -280 + i * 40;
+        return { x: mx, z: -145 - (i % 2) * 18, rx: 46 + (i % 3) * 10, ry: 22 + Math.abs(Math.sin(i * 0.85)) * 18, rz: 30, col: 0x2a5146 };
+      }),
+      ...Array.from({ length: 14 }, (_, i) => {
+        const mx = -265 + i * 41;
+        return { x: mx, z: -195 - (i % 2) * 22, rx: 58 + (i % 3) * 12, ry: 34 + Math.abs(Math.cos(i * 0.72)) * 24, rz: 36, col: 0x35506b };
+      }),
+      // East Antipolo / Taytay Rolling Hills (x = +265..+315, z = -120..+155 — curves smoothly into SE Ortigas!)
+      ...Array.from({ length: 9 }, (_, i) => {
+        const mz = -115 + i * 33;
+        return { x: 272 + (i % 2) * 16, z: mz, rx: 32, ry: 18 + Math.abs(Math.sin(i * 0.9 + 0.4)) * 16, rz: 44, col: 0x2f564b };
+      }),
+      ...Array.from({ length: 8 }, (_, i) => {
+        const mz = -105 + i * 36;
+        return { x: 312 + (i % 2) * 18, z: mz, rx: 38, ry: 28 + Math.abs(Math.cos(i * 0.8)) * 20, rz: 52, col: 0x3b5670 };
+      }),
+      // West Montalban / San Mateo Misty Hills (x = -265..-315, z = -120..+155 — curves smoothly into SW Quezon City!)
+      ...Array.from({ length: 9 }, (_, i) => {
+        const mz = -115 + i * 33;
+        return { x: -272 - (i % 2) * 16, z: mz, rx: 32, ry: 18 + Math.abs(Math.cos(i * 0.85)) * 15, rz: 44, col: 0x2e5449 };
+      }),
+      ...Array.from({ length: 8 }, (_, i) => {
+        const mz = -105 + i * 36;
+        return { x: -312 - (i % 2) * 18, z: mz, rx: 38, ry: 27 + Math.abs(Math.sin(i * 0.75 + 1.1)) * 19, rz: 52, col: 0x39546e };
+      }),
+      // Distant Soft South-West & South-East Cavite/Laguna Horizon Hills behind Metro Manila clusters!
+      { x: -255, z: 235, rx: 64, ry: 22, rz: 36, col: 0x3b546c },
+      { x: -175, z: 268, rx: 72, ry: 26, rz: 40, col: 0x3f5870 },
+      { x: 175,  z: 268, rx: 72, ry: 25, rz: 40, col: 0x3f5870 },
+      { x: 255,  z: 235, rx: 64, ry: 22, rz: 36, col: 0x3b546c }
+    ];
+    mountainArc.forEach(m => staticBatch.add('mountain', [m.x, -2.5, m.z], null, [m.rx, m.ry, m.rz], m.col));
 
-    // Split Sidewalk Curbs (clean gaps at Cross Ave x=-4.8..4.8 AND West/East Avenues x=±92!)
-    staticBatch.add('curb', [0, 0.08, -14.8], null, [270, 1, 1]);
+    // Clean Core Sidewalk Curbs (strictly bounded to core town [-92..+92] — zero overhanging bars into Rotonda or West Paseo!)
+    staticBatch.add('curb', [0, 0.08, -14.8], null, [184, 1, 1]);
     [-5.2, 20.7, 29.3, 55.9, 64.1].forEach(cz => {
-      [[-115.6, 38.8], [-46.3, 83.0], [46.3, 83.0], [115.6, 38.8]].forEach(([cx, cw]) => {
+      [[-46.3, 83.0], [46.3, 83.0]].forEach(([cx, cw]) => {
         staticBatch.add('curb', [cx, 0.08, cz], null, [cw, 1, 1]);
       });
     });
@@ -2042,26 +2130,29 @@ export function createWorld() {
     });
 
     // =====================================================================
-    // FULL-TOWN ALL-AT-ONCE STREETLAMP NETWORK (Main, South, Deep South, Avenues & Creek!)
+    // FULL-TOWN ALL-AT-ONCE STREETLAMP NETWORK (Refined Warm Amber Glow — Never Blinding!)
     // =====================================================================
-    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffe494, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffd896, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     const gPoolCan = document.createElement('canvas'); gPoolCan.width = 64; gPoolCan.height = 64;
     const gpCtx = gPoolCan.getContext('2d');
     const gpGrad = gpCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    gpGrad.addColorStop(0, 'rgba(255, 232, 140, 0.52)');
-    gpGrad.addColorStop(0.45, 'rgba(255, 200, 90, 0.22)');
-    gpGrad.addColorStop(1, 'rgba(255, 180, 60, 0)');
+    gpGrad.addColorStop(0, 'rgba(255, 224, 145, 0.34)');
+    gpGrad.addColorStop(0.50, 'rgba(255, 194, 95, 0.14)');
+    gpGrad.addColorStop(1, 'rgba(255, 170, 60, 0)');
     gpCtx.fillStyle = gpGrad; gpCtx.fillRect(0, 0, 64, 64);
-    const groundPoolGeo = new THREE.CircleGeometry(6.4, 14);
-    const groundPoolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gPoolCan), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const groundPoolGeo = new THREE.CircleGeometry(5.6, 14);
+    const groundPoolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gPoolCan), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
     const mothGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
     const mothMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const coneGeo = new THREE.ConeGeometry(4.0, 7.8, 10, 1, true);
+    const coneGeo = new THREE.ConeGeometry(3.6, 7.6, 10, 1, true);
     const flagCols = [0xe63946, 0xffd166, 0x2a9d8f, 0x4dabf7, 0xf77f00];
     const flagGeo = new THREE.ConeGeometry(0.32, 0.65, 3);
     const flagMats = flagCols.map(c => applyWindShader(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }), 'flag'));
     w.windShaderCount++;
-    const haloSpriteMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true, opacity: 0.62, depthWrite: false });
+    const haloSpriteMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true, opacity: 0.32, depthWrite: false });
+    w.lampConeMat = coneMat;
+    w.lampPoolMat = groundPoolMat;
+    w.lampHaloMat = haloSpriteMat;
     const cctvGeo = new THREE.SphereGeometry(0.22, 8, 8);
     const cctvMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
 
@@ -2075,7 +2166,7 @@ export function createWorld() {
       staticBatch.add('streetLampBulb', [bx, 7.35, bz]);
       w.allLampPositions.push({ x: bx, z: bz });
       const lHalo = new THREE.Sprite(haloSpriteMat);
-      lHalo.scale.set(4.5, 4.5, 1); lHalo.position.set(bx, 7.2, bz); lHalo.visible = false;
+      lHalo.scale.set(3.2, 3.2, 1); lHalo.position.set(bx, 7.2, bz); lHalo.visible = false;
       w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
       const cone = new THREE.Mesh(coneGeo, coneMat);
       cone.position.set(bx, 3.6, bz); cone.visible = false;
@@ -2092,7 +2183,7 @@ export function createWorld() {
       if (idx % 2 === 0) staticBatch.add('meralcoTrans', [x + 0.52, 6.2, -14.8]);
       staticBatch.add('streetLampBulb', [x, 8.2, -13.8]);
       w.allLampPositions.push({ x, z: -13.8 });
-      const lHalo = new THREE.Sprite(haloSpriteMat); lHalo.scale.set(4.8, 4.8, 1); lHalo.position.set(x, 8.0, -13.8); lHalo.visible = false; w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
+      const lHalo = new THREE.Sprite(haloSpriteMat); lHalo.scale.set(3.4, 3.4, 1); lHalo.position.set(x, 8.0, -13.8); lHalo.visible = false; w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
       const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 4.0, -13.8); cone.visible = false; w.townGroup.add(cone); w.lampCones.push(cone);
       const gPool = new THREE.Mesh(groundPoolGeo, groundPoolMat); gPool.rotation.x = -Math.PI / 2; gPool.position.set(x, 0.045, -13.8); gPool.visible = false; w.townGroup.add(gPool); w.lampGroundPools.push(gPool);
       if (idx >= 2 && idx <= 11) {
@@ -2378,153 +2469,171 @@ export function createWorld() {
       }
     });
 
-    // Realistic Distant Metro Manila Skyline (BGC & Makati Glass Skyscrapers, Setbacks, Spires & Red Aviation Beacons!)
-    const makeSkyscraperTex = (nightMode) => {
+    // Authentic, Proportionate Metro Manila Skyline (Makati CBD · BGC · Ortigas · QC Low-Rise)
+    // 3 Distinct Facade Styles (Blue Glass, Warm Granite, Concrete Condo) × Varied Silhouettes at Realistic Heights (22-58m)!
+    const makeSkyscraperTex = (nightMode, style = 'glass') => {
       const c = document.createElement('canvas');
       c.width = 128; c.height = 256;
       const g = c.getContext('2d');
-      // Architectural curtain-wall backdrop
       const grad = g.createLinearGradient(0, 0, 0, 256);
       if (nightMode) {
-        grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#1e293b'); grad.addColorStop(1, '#0b1120');
+        if (style === 'granite') { grad.addColorStop(0, '#1e202c'); grad.addColorStop(1, '#11131c'); }
+        else if (style === 'condo') { grad.addColorStop(0, '#222938'); grad.addColorStop(1, '#141923'); }
+        else { grad.addColorStop(0, '#0f1c2e'); grad.addColorStop(1, '#09111f'); }
       } else {
-        grad.addColorStop(0, '#476b8a'); grad.addColorStop(0.45, '#334e68'); grad.addColorStop(1, '#1e293b');
+        if (style === 'granite') { grad.addColorStop(0, '#8d877f'); grad.addColorStop(1, '#5c5852'); }
+        else if (style === 'condo') { grad.addColorStop(0, '#cbd5e1'); grad.addColorStop(1, '#94a3b8'); }
+        else { grad.addColorStop(0, '#5a82a6'); grad.addColorStop(0.5, '#3d5e7a'); grad.addColorStop(1, '#273f54'); }
       }
       g.fillStyle = grad; g.fillRect(0, 0, 128, 256);
-      // Individual office window panes across 28 floors × 10 columns
-      for (let row = 0; row < 28; row++) {
-        const y = 6 + row * 8.8;
-        const isMechFloor = (row === 0 || row === 13 || row === 27);
-        if (isMechFloor) {
-          g.fillStyle = nightMode ? '#090d16' : '#1e293b';
-          g.fillRect(0, y, 128, 6.5);
+      const rows = style === 'condo' ? 22 : 26;
+      const cols = style === 'condo' ? 6 : 9;
+      const rowH = 248 / rows, colW = 120 / cols;
+      for (let row = 0; row < rows; row++) {
+        const y = 4 + row * rowH;
+        if (style !== 'condo' && (row === 0 || row === Math.floor(rows / 2))) {
+          g.fillStyle = nightMode ? '#0b101b' : '#2c3a4b';
+          g.fillRect(0, y, 128, rowH * 0.72);
           continue;
         }
-        // Horizontal concrete slab line
-        g.fillStyle = nightMode ? '#0b1120' : '#263447';
-        g.fillRect(0, y + 6.4, 128, 2.4);
-        for (let col = 0; col < 10; col++) {
-          const x = 4 + col * 12.2;
-          const hash = Math.sin(row * 37.3 + col * 91.7) * 43758.5453;
+        for (let col = 0; col < cols; col++) {
+          const x = 4 + col * colW;
+          const hash = Math.sin(row * 41.3 + col * 87.1 + style.length * 13.7) * 43758.5453;
           const r = hash - Math.floor(hash);
           if (nightMode) {
-            if (r > 0.62) g.fillStyle = r > 0.88 ? '#fef08a' : (r > 0.76 ? '#fde68a' : '#bae6fd');
-            else if (r > 0.45) g.fillStyle = '#334155';
-            else g.fillStyle = '#111827';
+            // Natural sparse Manila night windows (NOT blinding yellow checkerboard!)
+            if (r > 0.78) g.fillStyle = r > 0.92 ? '#fde68a' : (style === 'glass' ? '#93c5fd' : '#fed7aa');
+            else if (r > 0.56) g.fillStyle = '#283447';
+            else g.fillStyle = '#0f172a';
           } else {
-            // Subtle sunlit sky reflection variance across glass panes
-            g.fillStyle = r > 0.72 ? '#7dd3fc' : (r > 0.38 ? '#608cb3' : '#3b5875');
+            if (style === 'condo') g.fillStyle = r > 0.5 ? '#475569' : '#64748b';
+            else if (style === 'granite') g.fillStyle = r > 0.5 ? '#3a4c60' : '#4a5d73';
+            else g.fillStyle = r > 0.68 ? '#87b7d9' : (r > 0.32 ? '#5982a3' : '#3d5d78');
           }
-          g.fillRect(x, y, 9.4, 5.8);
+          g.fillRect(x + 1.5, y + 1.2, colW - 3.2, rowH * 0.62);
         }
       }
-      // Subtle vertical steel mullions
-      g.fillStyle = nightMode ? 'rgba(9,13,22,0.7)' : 'rgba(15,23,42,0.45)';
-      for (let col = 0; col <= 10; col++) g.fillRect(2 + col * 12.2, 0, 1.8, 256);
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
       return tex;
     };
-    const skyDayTex = makeSkyscraperTex(false);
-    const skyNightTex = makeSkyscraperTex(true);
-    w.skylineDayMat = new THREE.MeshLambertMaterial({ map: skyDayTex });
-    w.skylineNightMat = new THREE.MeshBasicMaterial({ map: skyNightTex });
+
+    const skyMats = {
+      glass:   { day: new THREE.MeshLambertMaterial({ map: makeSkyscraperTex(false, 'glass') }),   night: new THREE.MeshBasicMaterial({ map: makeSkyscraperTex(true, 'glass') }) },
+      granite: { day: new THREE.MeshLambertMaterial({ map: makeSkyscraperTex(false, 'granite') }), night: new THREE.MeshBasicMaterial({ map: makeSkyscraperTex(true, 'granite') }) },
+      condo:   { day: new THREE.MeshLambertMaterial({ map: makeSkyscraperTex(false, 'condo') }),   night: new THREE.MeshBasicMaterial({ map: makeSkyscraperTex(true, 'condo') }) }
+    };
+    w.skylineDayMat = skyMats.glass.day;
+    w.skylineNightMat = skyMats.glass.night;
     const spireMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
     const crownGlassMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const beaconRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false });
+    const beaconRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const towerBoxGeo = new THREE.BoxGeometry(1, 1, 1);
-    const spireGeo = new THREE.CylinderGeometry(0.14, 0.48, 1, 6);
-    const beaconGeo = new THREE.SphereGeometry(0.62, 6, 6);
+    const towerCylGeo = new THREE.CylinderGeometry(0.54, 0.56, 1, 14);
+    const towerTriGeo = new THREE.CylinderGeometry(0.64, 0.68, 1, 3);
+    const spireGeo = new THREE.CylinderGeometry(0.12, 0.42, 1, 6);
+    const beaconGeo = new THREE.SphereGeometry(0.55, 6, 6);
 
-    // 26 Architecturally Varied BGC / Makati Skyscrapers across 2 depth rows (stepped setbacks, twin towers & spires!)
-    const skylineSpecs = [
-      // Foreground BGC / Ortigas Mid-Rise & High-Rise Row (z = 148..156)
-      { x: -162, z: 152, w: 13, h: 30, d: 11, setback: 0.65, spire: 0 },
-      { x: -138, z: 150, w: 15, h: 42, d: 12, setback: 0.72, spire: 9, crown: true },
-      { x: -115, z: 154, w: 12, h: 28, d: 10, setback: 0,    spire: 0 },
-      { x: -92,  z: 149, w: 16, h: 52, d: 13, setback: 0.68, spire: 12, twin: true },
-      { x: -64,  z: 152, w: 14, h: 38, d: 11, setback: 0.70, spire: 0, crown: true },
-      { x: -42,  z: 148, w: 15, h: 48, d: 12, setback: 0.64, spire: 10 },
-      { x: -18,  z: 151, w: 17, h: 58, d: 13, setback: 0.66, spire: 14, crown: true },
-      { x: 10,   z: 149, w: 14, h: 46, d: 12, setback: 0.72, spire: 8 },
-      { x: 34,   z: 152, w: 18, h: 62, d: 14, setback: 0.62, spire: 16, crown: true },
-      { x: 60,   z: 150, w: 13, h: 36, d: 11, setback: 0.75, spire: 0 },
-      { x: 84,   z: 149, w: 16, h: 54, d: 13, setback: 0.65, spire: 12, twin: true },
-      { x: 112,  z: 153, w: 14, h: 40, d: 11, setback: 0.70, spire: 7 },
-      { x: 138,  z: 151, w: 15, h: 44, d: 12, setback: 0.68, spire: 9, crown: true },
-      { x: 164,  z: 154, w: 12, h: 32, d: 10, setback: 0,    spire: 0 },
-      // Background Hero Supertall Makati CBD Skyline Row (z = 166..174)
-      { x: -148, z: 168, w: 16, h: 54, d: 14, setback: 0.65, spire: 12 },
-      { x: -124, z: 170, w: 18, h: 66, d: 14, setback: 0.60, spire: 16, crown: true },
-      { x: -78,  z: 167, w: 19, h: 74, d: 15, setback: 0.58, spire: 18, crown: true },
-      { x: -52,  z: 171, w: 15, h: 56, d: 13, setback: 0.68, spire: 10 },
-      { x: -30,  z: 166, w: 20, h: 82, d: 16, setback: 0.56, spire: 22, crown: true },
-      { x: -4,   z: 170, w: 17, h: 68, d: 14, setback: 0.64, spire: 14 },
-      { x: 22,   z: 167, w: 21, h: 86, d: 16, setback: 0.55, spire: 24, crown: true },
-      { x: 48,   z: 171, w: 16, h: 64, d: 14, setback: 0.66, spire: 14 },
-      { x: 74,   z: 168, w: 18, h: 72, d: 15, setback: 0.60, spire: 16, crown: true },
-      { x: 100,  z: 170, w: 15, h: 52, d: 13, setback: 0.70, spire: 8 },
-      { x: 126,  z: 168, w: 17, h: 60, d: 14, setback: 0.64, spire: 14 },
-      { x: 152,  z: 172, w: 14, h: 48, d: 12, setback: 0.68, spire: 10 }
+    // 16 Curated, Proportionate Metro Manila Landmarks across 3 Spaced Clusters (Makati CBD, BGC, Ortigas + QC Low-Rise!)
+    const manilaLandmarks = [
+      // Far-West Quezon City / Cubao Low-Rise Horizon Wing (bridges smoothly to West Montalban Hills!)
+      { x: -232, z: 212, w: 14, h: 20, d: 11, style: 'condo',   shape: 'box' },
+      { x: -206, z: 226, w: 13, h: 27, d: 12, style: 'granite', shape: 'stepped', setback: 0.72 },
+      // Cluster 1: MAKATI CBD (Ayala Ave — PBCom spire, GT Tower slanted fin, RCBC twin towers, cylindrical condo!)
+      { x: -138, z: 234, w: 13, h: 32, d: 12, style: 'condo',   shape: 'cyl' },
+      { x: -116, z: 228, w: 15, h: 46, d: 13, style: 'granite', shape: 'slanted', crown: true },        // GT Tower slanted fin
+      { x: -92,  z: 242, w: 16, h: 56, d: 14, style: 'glass',   shape: 'stepped', setback: 0.62, spire: 11, crown: true }, // PBCom hero tower
+      { x: -68,  z: 232, w: 14, h: 38, d: 12, style: 'granite', shape: 'twin', setback: 0.70 },          // RCBC Plaza twins
+      { x: -46,  z: 246, w: 13, h: 25, d: 11, style: 'condo',   shape: 'box' },
+      // Open Valley Gap + Low-Rise Pasig / Guadalupe Mid-Rises (breathing room!)
+      { x: -12,  z: 252, w: 15, h: 19, d: 12, style: 'condo',   shape: 'box' },
+      { x: 14,   z: 248, w: 13, h: 23, d: 11, style: 'granite', shape: 'cyl' },
+      // Cluster 2: BGC (Bonifacio Global City — Grand Hyatt chamfered glass crown, Trion prism, modern blue glass!)
+      { x: 48,   z: 234, w: 14, h: 36, d: 13, style: 'glass',   shape: 'tri', crown: true },             // Prismatic glass tower
+      { x: 74,   z: 242, w: 17, h: 58, d: 15, style: 'glass',   shape: 'stepped', setback: 0.58, spire: 9, crown: true },  // Grand Hyatt BGC
+      { x: 100,  z: 230, w: 14, h: 42, d: 12, style: 'condo',   shape: 'twin', setback: 0.74 },          // High Street twin condos
+      { x: 124,  z: 244, w: 13, h: 30, d: 12, style: 'glass',   shape: 'slanted' },
+      // Cluster 3: ORTIGAS / PASIG East Skyline (bridges smoothly to East Antipolo Hills!)
+      { x: 168,  z: 234, w: 15, h: 44, d: 13, style: 'granite', shape: 'stepped', setback: 0.66, spire: 7, crown: true },  // One Shangri-La / Ortigas
+      { x: 194,  z: 226, w: 13, h: 32, d: 12, style: 'condo',   shape: 'cyl' },
+      { x: 222,  z: 214, w: 14, h: 22, d: 11, style: 'condo',   shape: 'box' }
     ];
 
-    skylineSpecs.forEach((t, ti) => {
-      const addShaft = (ox, oz, w0, h0, d0, setback, spireH, hasCrown) => {
-        ox *= 1.32;
-        oz += 58;
-        h0 *= 1.24;
-        // Podium base
-        staticBatch.add('skyTower', [ox, 4.5, oz], null, [w0 * 1.14, 9, d0 * 1.14]);
-        // Main glass curtain-wall shaft
-        const mainH = setback ? h0 * 0.74 : h0;
-        const shaft = new THREE.Mesh(towerBoxGeo, w.skylineDayMat);
-        shaft.scale.set(w0, mainH, d0);
-        shaft.position.set(ox, mainH / 2, oz);
-        w.townGroup.add(shaft);
-        w.skylineFacadeMeshes.push(shaft);
-        // Parapet roof trim
-        staticBatch.add('skyTower', [ox, mainH + 0.5, oz], null, [w0 + 0.6, 1.0, d0 + 0.6]);
-        let topY = mainH + 1.0;
-        // Stepped upper setback tier (authentic Makati/BGC silhouette!)
-        if (setback) {
-          const tierH = h0 * 0.28;
-          const tw = w0 * setback, td = d0 * setback;
-          const tier = new THREE.Mesh(towerBoxGeo, w.skylineDayMat);
-          tier.scale.set(tw, tierH, td);
-          tier.position.set(ox, mainH + tierH / 2, oz);
-          w.townGroup.add(tier);
-          w.skylineFacadeMeshes.push(tier);
-          staticBatch.add('skyTower', [ox, mainH + tierH + 0.45, oz], null, [tw + 0.5, 0.9, td + 0.5]);
-          topY = mainH + tierH + 0.9;
-        }
-        // Glowing architectural crown light strip on hero towers
-        if (hasCrown) {
-          const cw = w0 * (setback || 0.85) + 0.35;
-          const cr = new THREE.Mesh(new THREE.BoxGeometry(cw, 1.1, d0 * (setback || 0.85) + 0.35), crownGlassMat);
-          cr.position.set(ox, topY + 0.35, oz);
-          w.townGroup.add(cr);
-          w.skylineWinMats.push(crownGlassMat);
-          topY += 1.0;
-        }
-        // Tapered broadcast spire + blinking red aviation warning beacon
-        if (spireH > 0) {
-          const sp = new THREE.Mesh(spireGeo, spireMat);
-          sp.scale.set(1, spireH, 1);
-          sp.position.set(ox, topY + spireH / 2, oz);
-          w.townGroup.add(sp);
-          const bc = new THREE.Mesh(beaconGeo, beaconRedMat);
-          bc.position.set(ox, topY + spireH + 0.4, oz);
-          w.townGroup.add(bc);
-          w.skylineBeacons.push({ mesh: bc, phase: ti * 0.7 });
-        }
-      };
-      if (t.twin) {
-        addShaft(t.x - t.w * 0.44, t.z, t.w * 0.62, t.h, t.d * 0.85, t.setback, t.spire, true);
-        addShaft(t.x + t.w * 0.44, t.z + 2, t.w * 0.62, t.h * 0.92, t.d * 0.85, t.setback, t.spire * 0.8, false);
+    const addManilaTower = (ox, oz, w0, h0, d0, style, shape, setback, spireH, hasCrown, idx) => {
+      const mPair = skyMats[style] || skyMats.glass;
+      const geo = shape === 'cyl' ? towerCylGeo : (shape === 'tri' ? towerTriGeo : towerBoxGeo);
+      const mainH = setback ? h0 * 0.74 : h0;
+      staticBatch.add('skyTower', [ox, 3.5, oz], null, [w0 * 1.12, 7, d0 * 1.12]);
+      const shaft = new THREE.Mesh(geo, mPair.day);
+      shaft.scale.set(w0, mainH, d0);
+      shaft.position.set(ox, mainH / 2, oz);
+      if (shape === 'tri') shaft.rotation.y = 0.5;
+      w.townGroup.add(shaft);
+      w.skylineFacadeMeshes.push({ mesh: shaft, dayMat: mPair.day, nightMat: mPair.night });
+
+      let topY = mainH;
+      if (shape === 'slanted') {
+        const fin = new THREE.Mesh(towerBoxGeo, mPair.day);
+        fin.scale.set(w0 * 0.92, h0 * 0.22, d0 * 0.65);
+        fin.position.set(ox, mainH + h0 * 0.06, oz);
+        fin.rotation.z = idx % 2 === 0 ? 0.30 : -0.30;
+        w.townGroup.add(fin);
+        w.skylineFacadeMeshes.push({ mesh: fin, dayMat: mPair.day, nightMat: mPair.night });
+        topY = mainH + h0 * 0.16;
+      } else if (setback) {
+        const tierH = h0 * 0.26;
+        const tw = w0 * setback, td = d0 * setback;
+        const tier = new THREE.Mesh(geo, mPair.day);
+        tier.scale.set(tw, tierH, td);
+        tier.position.set(ox, mainH + tierH / 2, oz);
+        w.townGroup.add(tier);
+        w.skylineFacadeMeshes.push({ mesh: tier, dayMat: mPair.day, nightMat: mPair.night });
+        topY = mainH + tierH;
+      }
+      if (hasCrown) {
+        const cw = w0 * (setback || 0.78);
+        const cr = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.9, d0 * (setback || 0.78)), crownGlassMat);
+        cr.position.set(ox, topY + 0.45, oz);
+        w.townGroup.add(cr);
+        w.skylineWinMats.push(crownGlassMat);
+        topY += 0.9;
+      }
+      if (spireH > 0) {
+        const sp = new THREE.Mesh(spireGeo, spireMat);
+        sp.scale.set(1, spireH, 1);
+        sp.position.set(ox, topY + spireH / 2, oz);
+        w.townGroup.add(sp);
+        const bc = new THREE.Mesh(beaconGeo, beaconRedMat);
+        bc.position.set(ox, topY + spireH + 0.35, oz);
+        w.townGroup.add(bc);
+        w.skylineBeacons.push({ mesh: bc, phase: idx * 0.85 });
+      }
+    };
+
+    manilaLandmarks.forEach((t, ti) => {
+      if (t.shape === 'twin') {
+        addManilaTower(t.x - t.w * 0.44, t.z, t.w * 0.56, t.h, t.d * 0.84, t.style, 'box', t.setback, 0, true, ti);
+        addManilaTower(t.x + t.w * 0.44, t.z + 2, t.w * 0.56, t.h * 0.90, t.d * 0.84, t.style, 'box', t.setback, 0, false, ti + 1);
       } else {
-        addShaft(t.x, t.z, t.w, t.h, t.d, t.setback, t.spire, !!t.crown);
+        addManilaTower(t.x, t.z, t.w, t.h, t.d, t.style, t.shape, t.setback || 0, t.spire || 0, !!t.crown, ti);
       }
     });
+
+    // Subtle Distant Antipolo / Rizal Hilltop Village Lights twinkling softly on North & East Mountain Ridges at Night!
+    const hillLightPositions = [];
+    for (let i = 0; i < 65; i++) {
+      const ang = -Math.PI * 0.95 + (i / 64) * Math.PI * 1.15; // West -> North -> East mountain arc
+      const rad = 165 + (i % 5) * 26;
+      const hx = Math.cos(ang) * rad * 1.38;
+      const hz = Math.sin(ang) * rad * 0.86 - 18;
+      const hy = 6 + (Math.abs(Math.sin(i * 1.7)) * 16);
+      hillLightPositions.push(hx, hy, hz);
+    }
+    const hlGeo = new THREE.BufferGeometry();
+    hlGeo.setAttribute('position', new THREE.Float32BufferAttribute(hillLightPositions, 3));
+    w.hilltopLightsMat = new THREE.PointsMaterial({ color: 0xfde68a, size: 2.2, transparent: true, opacity: 0.0, sizeAttenuation: true });
+    w.hilltopLights = new THREE.Points(hlGeo, w.hilltopLightsMat);
+    w.townGroup.add(w.hilltopLights);
 
     // Bake all static instanced batches in one pass!
     staticBatch.build();
@@ -2617,12 +2726,8 @@ export function createWorld() {
       w.townGroup.add(pd);
       w.rainPuddles.push(pd);
     });
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0.10, depthWrite: false, side: THREE.DoubleSide });
-    const beamGeo = new THREE.ConeGeometry(4.2, 24, 10, 1, true);
-    [[-36, -24], [-12, -24], [12, -24], [36, -24], [-10, 10], [10, 10]].forEach(([bx, bz]) => {
-      const bm = new THREE.Mesh(beamGeo, beamMat);
-      bm.position.set(bx, 11.5, bz); bm.rotation.z = 0.34; bm.visible = false; w.townGroup.add(bm); w.sunBeams.push(bm);
-    });
+    // True golden-hour crepuscular glow now radiates directly from the visible horizon sun disc via StudioPostFX (zero fake floating cones!)
+    w.sunBeams = [];
 
     // Neighborhood Wildlife (Rooster, Butterflies, Fireflies, Sleeping Cat, Maya Birds)
     w.roosterMesh = new THREE.Group();

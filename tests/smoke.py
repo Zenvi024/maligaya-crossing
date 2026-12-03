@@ -518,18 +518,18 @@ def run_tests():
         time.sleep(0.25)
         page.screenshot(path=os.path.join(SHOT_DIR, "40_typhoon_wet_puddles_bloom.png"))
 
-        # Golden-Hour Volumetric Sun God-Rays + GPU Wind-Swaying Palms, Banana Trees & Sampayan Laundry!
+        # Golden-Hour True-Horizon Sun Glow + GPU Wind-Swaying Palms, Banana Trees & Sampayan Laundry!
         page.evaluate("""() => {
             window.__MALIGAYA__.setWeather('sunny');
             window.__MALIGAYA__.setTimeMin(17.4 * 60);
             window.__MALIGAYA__.enterScene('town', -58, -14.0);
-            window.__MALIGAYA__.stepOnce();
+            for (let i = 0; i < 18; i++) { window.__MALIGAYA__.stepOnce(); window.__MALIGAYA__.renderNow(); }
         }""")
         time.sleep(0.25)
-        page.evaluate("() => window.__MALIGAYA__.setCamera(-56.0, 3.2, -6.5, -62.0, 6.0, -56.0)")
+        page.evaluate("() => window.__MALIGAYA__.setCamera(-56.0, 3.8, -6.5, -145.0, 14.0, -72.0)")
         time.sleep(0.25)
         gr_stats = page.evaluate("() => window.__MALIGAYA__.getLampStats()")
-        assert gr_stats["godRays"] > 0.05, f"Golden-Hour Volumetric Sun God-Rays did not fire when facing sunset: {gr_stats}"
+        assert gr_stats["godRays"] > 0.05, f"Golden-Hour Horizon Sun Glow did not fire when facing sunset: {gr_stats}"
         page.screenshot(path=os.path.join(SHOT_DIR, "41_golden_hour_godrays_foliage.png"))
         page.keyboard.press("KeyH")  # Restore HUD for speedometer & driving juice verification!
         time.sleep(0.15)

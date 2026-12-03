@@ -44,16 +44,16 @@ export class StudioPostFX {
         }
       `;
 
-      // Pass 2: Selective Emissive Bright-Pass + 16-Tap Volumetric Sun God-Rays
+      // Pass 2: Selective Soft-Knee Emissive Bright-Pass + Delicate Horizon Sun Glow Rays
       this.extractMat = new THREE.ShaderMaterial({
         depthTest: false,
         depthWrite: false,
         uniforms: {
           tScene:          { value: this.sceneRT.texture },
-          uThreshold:      { value: 0.78 },
-          uSunScreenPos:   { value: new THREE.Vector2(0.5, 0.65) },
+          uThreshold:      { value: 0.84 },
+          uSunScreenPos:   { value: new THREE.Vector2(0.5, 0.55) },
           uGodRayStrength: { value: 0.0 },
-          uGodRayTint:     { value: new THREE.Color(0xffcc77) }
+          uGodRayTint:     { value: new THREE.Color(0xffbe73) }
         },
         vertexShader: commonVert,
         fragmentShader: `
@@ -66,31 +66,35 @@ export class StudioPostFX {
 
           void main() {
             vec3 col = texture2D(tScene, vUv).rgb;
-            // Selective soft-knee emissive extraction (glows lights/lanterns/skyline without washing daylight walls!)
+            // Subtle studio selective bloom (soft knee, gentle highlight roll-off — never overstimulating!)
             float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-            float sat  = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
-            float energy = max(luma, max(col.r, max(col.g, col.b)) * 0.92 + sat * 0.12);
-            float soft = smoothstep(uThreshold - 0.14, uThreshold + 0.18, energy);
-            vec3 bloom = col * soft;
+            float peak = max(col.r, max(col.g, col.b));
+            float energy = luma * 0.65 + peak * 0.35;
+            float soft = smoothstep(uThreshold - 0.08, uThreshold + 0.20, energy);
+            vec3 bloom = col * soft * 0.78;
 
-            // Radial Crepuscular Sun God-Rays (Golden Hour / Sunrise)
+            // Gentle True-Horizon Crepuscular Atmospheric Scatter radiating softly from the actual sun disc
             vec3 rays = vec3(0.0);
             if (uGodRayStrength > 0.005) {
-              vec2 delta = (vUv - uSunScreenPos) * (1.0 / 16.0) * 0.88;
+              vec2 toSun = vUv - uSunScreenPos;
+              float sunDist = length(toSun * vec2(1.55, 1.0));
+              // Tight natural atmospheric scatter around the horizon sun (zero weird sky-downward cones!)
+              float radialMask = exp(-sunDist * 2.65) * smoothstep(0.95, 0.06, sunDist);
+              vec2 delta = toSun * (1.0 / 14.0) * 0.52;
               vec2 uv = vUv;
               float illumDecay = 1.0;
-              float sunDist = length((vUv - uSunScreenPos) * vec2(1.4, 1.0));
-              float radialMask = smoothstep(1.15, 0.08, sunDist);
-              for (int i = 0; i < 16; i++) {
+              for (int i = 0; i < 14; i++) {
                 uv -= delta;
                 vec2 suv = clamp(uv, 0.002, 0.998);
                 vec3 sc = texture2D(tScene, suv).rgb;
                 float sl = dot(sc, vec3(0.299, 0.587, 0.114));
-                float skyMask = smoothstep(0.56, 0.92, sl);
-                rays += sc * skyMask * illumDecay * 0.068;
-                illumDecay *= 0.91;
+                float skyMask = smoothstep(0.68, 0.96, sl);
+                rays += sc * skyMask * illumDecay * 0.045;
+                illumDecay *= 0.89;
               }
-              rays *= uGodRayTint * uGodRayStrength * radialMask;
+              // Soft solar halo right around sun disc for warm golden-hour atmosphere
+              float halo = exp(-sunDist * 4.4) * 0.22;
+              rays = (rays * radialMask + vec3(halo)) * uGodRayTint * uGodRayStrength;
             }
 
             gl_FragColor = vec4(bloom + rays, 1.0);
@@ -125,15 +129,15 @@ export class StudioPostFX {
         `
       });
 
-      // Pass 5: Crisp Studio Composite (Bloom + Subtle Atmospheric Polish, Preserving Vivid Colors!)
+      // Pass 5: Crisp Studio Composite (Refined Bloom + Subtle Atmospheric Polish, Preserving Vivid Colors!)
       this.compositeMat = new THREE.ShaderMaterial({
         depthTest: false,
         depthWrite: false,
         uniforms: {
           tScene:         { value: this.sceneRT.texture },
           tBloom:         { value: this.rtA.texture },
-          uBloomStrength: { value: 0.48 },
-          uVignette:      { value: 0.14 },
+          uBloomStrength: { value: 0.24 },
+          uVignette:      { value: 0.12 },
           uWarmth:        { value: 0.0 }
         },
         vertexShader: commonVert,
@@ -149,18 +153,18 @@ export class StudioPostFX {
             vec3 base = texture2D(tScene, vUv).rgb;
             vec3 glow = texture2D(tBloom, vUv).rgb;
 
-            // Additive velvety emissive bloom with soft highlight shoulder (no harsh clipping!)
+            // Gentle highlight-preserving bloom composite (never washes out signs or rides!)
             vec3 col = base + glow * uBloomStrength;
-            col = col / (1.0 + max(vec3(0.0), col - vec3(1.02)) * 0.55);
+            col = col / (1.0 + max(vec3(0.0), col - vec3(0.96)) * 0.72);
 
             // Subtle golden-hour / twilight warmth harmony
-            col.r *= (1.0 + uWarmth * 0.045);
-            col.b *= (1.0 - uWarmth * 0.032);
+            col.r *= (1.0 + uWarmth * 0.042);
+            col.b *= (1.0 - uWarmth * 0.030);
 
             // Delicate cinematic vignette
             vec2 c = vUv - 0.5;
             float vig = 1.0 - dot(c, c) * uVignette;
-            col *= clamp(vig, 0.84, 1.0);
+            col *= clamp(vig, 0.86, 1.0);
 
             gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
           }

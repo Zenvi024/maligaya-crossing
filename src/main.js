@@ -37,6 +37,47 @@ let prevPlayerSpd = 0;
 let prevPlayerYaw = 0;
 let puddleWetness = 0;
 let riverWarnTimer = 0;
+let lampFade = 0;
+let stormBlend = 0;
+let typhoonBlend = 0;
+let brownoutBlend = 0;
+let postBloomSmooth = 0.20;
+let postGodRaySmooth = 0.0;
+let postWarmthSmooth = 0.0;
+let postThreshSmooth = 0.84;
+const _tmpColA = new THREE.Color();
+const _tmpColB = new THREE.Color();
+const _tmpColC = new THREE.Color();
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+// Continuous 24-Hour Tropical Lighting Keyframes (Dawn -> Noon -> Golden Hour -> Coral Dusk -> Indigo Night!)
+const _ATMO_KEYS = [
+  { h: 0.0,  fog: 0x0b1224, sun: 0x6384c8, sunI: 0.14, hemiI: 0.20, ambI: 0.10, rim: 0x60a5fa, rimI: 0.26, wDeep: 0x08203e, wShal: 0x1d4e89, wSpec: 0x93c5fd },
+  { h: 4.8,  fog: 0x16223a, sun: 0x7c97cf, sunI: 0.20, hemiI: 0.24, ambI: 0.11, rim: 0x818cf8, rimI: 0.28, wDeep: 0x0c2748, wShal: 0x22568f, wSpec: 0xc4b5fd },
+  { h: 5.9,  fog: 0xe89b72, sun: 0xffa85c, sunI: 0.68, hemiI: 0.38, ambI: 0.14, rim: 0xfdba74, rimI: 0.42, wDeep: 0x19395d, wShal: 0x3686b8, wSpec: 0xfdba74 },
+  { h: 7.0,  fog: 0xf7cfa0, sun: 0xffd599, sunI: 0.94, hemiI: 0.48, ambI: 0.15, rim: 0xfde68a, rimI: 0.34, wDeep: 0x0e5684, wShal: 0x38bdf8, wSpec: 0xfef08a },
+  { h: 8.6,  fog: 0x9ccbf5, sun: 0xfff3d4, sunI: 1.06, hemiI: 0.54, ambI: 0.15, rim: 0xfff3c4, rimI: 0.28, wDeep: 0x0369a1, wShal: 0x38bdf8, wSpec: 0xfef08a },
+  { h: 15.0, fog: 0x93c5fd, sun: 0xfff1c9, sunI: 1.06, hemiI: 0.54, ambI: 0.15, rim: 0xfff3c4, rimI: 0.28, wDeep: 0x0369a1, wShal: 0x38bdf8, wSpec: 0xfef08a },
+  { h: 16.4, fog: 0xdab294, sun: 0xffba73, sunI: 0.98, hemiI: 0.46, ambI: 0.15, rim: 0xfdba74, rimI: 0.42, wDeep: 0x14456c, wShal: 0x1fa3d4, wSpec: 0xfdba74 },
+  { h: 17.5, fog: 0xd97343, sun: 0xff8b47, sunI: 0.84, hemiI: 0.38, ambI: 0.14, rim: 0xfb923c, rimI: 0.48, wDeep: 0x1e3a5f, wShal: 0x0ea5e9, wSpec: 0xfb923c },
+  { h: 18.4, fog: 0x623b4f, sun: 0xd96b5c, sunI: 0.42, hemiI: 0.28, ambI: 0.12, rim: 0x9d74c8, rimI: 0.36, wDeep: 0x132c4c, wShal: 0x1b5e94, wSpec: 0xfda4af },
+  { h: 19.5, fog: 0x121c33, sun: 0x6a89cc, sunI: 0.16, hemiI: 0.21, ambI: 0.10, rim: 0x60a5fa, rimI: 0.28, wDeep: 0x08203e, wShal: 0x1d4e89, wSpec: 0xbae6fd },
+  { h: 24.0, fog: 0x0b1224, sun: 0x6384c8, sunI: 0.14, hemiI: 0.20, ambI: 0.10, rim: 0x60a5fa, rimI: 0.26, wDeep: 0x08203e, wShal: 0x1d4e89, wSpec: 0x93c5fd }
+];
+
+function sampleAtmoKey(h) {
+  const hr = ((h % 24) + 24) % 24;
+  let k0 = _ATMO_KEYS[0], k1 = _ATMO_KEYS[_ATMO_KEYS.length - 1];
+  for (let i = 0; i < _ATMO_KEYS.length - 1; i++) {
+    if (hr >= _ATMO_KEYS[i].h && hr <= _ATMO_KEYS[i + 1].h) { k0 = _ATMO_KEYS[i]; k1 = _ATMO_KEYS[i + 1]; break; }
+  }
+  const t = smoothstep(k0.h, k1.h, hr);
+  return { k0, k1, t };
+}
 
 function angleDiff(target, current) {
   let d = (target - current + Math.PI) % (Math.PI * 2);
@@ -539,14 +580,15 @@ function update(dt) {
           sw.mesh.position.set(ox, 0, oz);
           sw.mesh.rotation.y = Math.atan2(-Math.sin(sw.orbit.ang) * sw.orbit.dir, Math.cos(sw.orbit.ang) * sw.orbit.dir);
         } else if (sw.curve) {
-          sw.t += sw.dir * sw.speed * dt;
-          if (sw.t >= 0.96) { sw.t = 0.96; sw.dir = -1; }
-          if (sw.t <= 0.04) { sw.t = 0.04; sw.dir = 1; }
+          sw.t = clamp(sw.t + sw.dir * (sw.speed ?? sw.spd ?? 0.04) * dt, 0.04, 0.96);
+          if (sw.t >= 0.96) sw.dir = -1;
+          if (sw.t <= 0.04) sw.dir = 1;
           const pt = sw.curve.getPoint(sw.t);
           const tan = sw.curve.getTangent(sw.t);
           const nx = -tan.z, nz = tan.x;
           const nl = Math.hypot(nx, nz) || 1;
-          sw.mesh.position.set(pt.x + (nx / nl) * sw.sideOffset, 0, pt.z + (nz / nl) * sw.sideOffset);
+          const sOff = sw.sideOff ?? sw.sideOffset ?? 0;
+          sw.mesh.position.set(pt.x + (nx / nl) * sOff, 0, pt.z + (nz / nl) * sOff);
           sw.mesh.rotation.y = Math.atan2(tan.x * sw.dir, tan.z * sw.dir);
         }
         animateLimbs(sw.mesh, sw.phase, true);
@@ -559,7 +601,37 @@ function update(dt) {
         bk.mesh.rotation.z = Math.sin(tNow * 1.8 + bk.phase) * 0.045;
       }
     }
-    if (w.lrtTrainGroup) { w.lrtTrainGroup.position.x += dt * 24; if (w.lrtTrainGroup.position.x > 145) w.lrtTrainGroup.position.x = -165; }
+    // Live Curved-Road & East Rotonda Traffic (Sarao Jeepneys, TODA Tricycles & Sedans!)
+    if (w.expansionTraffic && w.expansionTraffic.length) {
+      const hrNow = g.timeMin / 60;
+      const beamOn = (hrNow >= 17.5 || hrNow < 6.2 || g.weather === 'rain' || g.weather === 'typhoon');
+      for (let ti = 0; ti < w.expansionTraffic.length; ti++) {
+        const tv = w.expansionTraffic[ti];
+        if (tv.orbit) {
+          tv.orbit.ang += tv.orbit.spd * dt;
+          const ox = tv.orbit.cx + Math.cos(tv.orbit.ang) * tv.orbit.rad;
+          const oz = tv.orbit.cz + Math.sin(tv.orbit.ang) * tv.orbit.rad;
+          tv.mesh.position.set(ox, 0.08, oz);
+          tv.mesh.rotation.y = -tv.orbit.ang;
+        } else if (tv.curve) {
+          tv.t += tv.dir * tv.spd * dt;
+          if (tv.t > 0.96) { tv.t = 0.96; tv.dir = -1; }
+          if (tv.t < 0.04) { tv.t = 0.04; tv.dir = 1; }
+          const pt = tv.curve.getPoint(tv.t);
+          const tan = tv.curve.getTangent(tv.t);
+          const nx = -tan.z, nz = tan.x;
+          const nl = Math.hypot(nx, nz) || 1;
+          const laneOff = tv.lane * tv.dir;
+          tv.mesh.position.set(pt.x + (nx / nl) * laneOff, 0.08, pt.z + (nz / nl) * laneOff);
+          tv.mesh.rotation.y = Math.atan2(tan.x * tv.dir, tan.z * tv.dir);
+        }
+        if (tv.mesh.userData.wheels) {
+          for (let wi = 0; wi < tv.mesh.userData.wheels.length; wi++) tv.mesh.userData.wheels[wi].rotation.x += dt * 7.5;
+        }
+        if (tv.mesh.userData.beam) tv.mesh.userData.beam.visible = beamOn;
+      }
+    }
+    if (w.lrtTrainGroup) { w.lrtTrainGroup.position.x += dt * 24; if (w.lrtTrainGroup.position.x > 235) w.lrtTrainGroup.position.x = -245; }
     const windMult = g.weather === 'typhoon' ? 2.6 : (g.weather === 'rain' ? 1.6 : 1.0);
     w.swayPalms.forEach((cr, i) => { cr.rotation.z = Math.sin(tNow * 1.6 * windMult + i) * 0.045 * windMult; });
     if (w.flagBannerGroup) w.flagBannerGroup.rotation.y = Math.sin(tNow * 3.2 * windMult) * 0.22 * windMult;
@@ -1199,28 +1271,65 @@ function update(dt) {
     }
     w.gardenPlantMeshes.forEach(gm => { gm.visible = !!g.garden.ready; });
 
-    w.updateSkyDome(h, g.weather);
+    // Smooth Continuous 24-Hour Atmosphere & Weather Transition Engine (Zero Abrupt Snaps!)
+    w.updateSkyDome(h, g.weather, dt);
     w.skyDome.position.set(p.x, 0, p.z);
-    const fogHex = isStorm ? (isNight ? 0x0f172a : 0x64748b) : (h < 7.5 ? 0xfdba74 : (h < 16.5 ? 0x93c5fd : (h < 18.8 ? 0xea580c : 0x0f172a)));
-    w.targetFogCol.setHex(fogHex);
-    if (g.lightningAlpha > 0) { g.lightningAlpha = Math.max(0, g.lightningAlpha - dt * 2.5); w.scene.fog.color.setHex(0xffffff); }
-    else w.scene.fog.color.lerp(w.targetFogCol, Math.min(1, dt * 1.8));
-    if (w.roadMatRef) { w.roadMatRef.shininess = isStorm ? 95 : 10; w.roadMatRef.specular.setHex(isStorm ? 0x93c5fd : 0x111111); }
 
-    const sunAng = ((h - 6) / 13) * Math.PI;
-    w.sunLight.position.set(p.x + Math.cos(sunAng) * 35, Math.max(10, Math.sin(sunAng) * 45), p.z + 20);
+    const wxRate = Math.min(1, dt * 1.85);
+    const tgtStorm = (g.weather === 'rain' || g.weather === 'typhoon') ? 1.0 : 0.0;
+    const tgtTyph = g.weather === 'typhoon' ? 1.0 : 0.0;
+    const tgtBrown = g.weather === 'brownout' ? 1.0 : 0.0;
+    stormBlend += (tgtStorm - stormBlend) * wxRate;
+    typhoonBlend += (tgtTyph - typhoonBlend) * wxRate;
+    brownoutBlend += (tgtBrown - brownoutBlend) * wxRate;
+    if (Math.abs(tgtStorm - stormBlend) < 0.01) stormBlend = tgtStorm;
+
+    const { k0, k1, t: atmoT } = sampleAtmoKey(h);
+    const nightAmt = h >= 19.2 || h < 5.2 ? 1.0 : (h >= 17.4 ? smoothstep(17.4, 19.2, h) : (h < 6.8 ? 1.0 - smoothstep(5.2, 6.8, h) : 0.0));
+    const goldenAmt = (1.0 - stormBlend) * Math.max(
+      smoothstep(5.5, 6.6, h) * (1.0 - smoothstep(7.2, 8.4, h)),
+      smoothstep(15.9, 17.3, h) * (1.0 - smoothstep(17.9, 18.9, h))
+    );
+    const goldenHr = goldenAmt > 0.15;
+
+    // Smoothly interpolated Fog Color & Subtle Storm Density
+    w.targetFogCol.setHex(k0.fog).lerp(_tmpColA.setHex(k1.fog), atmoT);
+    if (stormBlend > 0.005) {
+      _tmpColB.setHex(nightAmt > 0.5 ? 0x0f172a : (typhoonBlend > 0.5 ? 0x475569 : 0x64748b));
+      w.targetFogCol.lerp(_tmpColB, stormBlend * 0.85);
+    }
+    if (g.lightningAlpha > 0) { g.lightningAlpha = Math.max(0, g.lightningAlpha - dt * 2.5); w.scene.fog.color.setHex(0xffffff); }
+    else w.scene.fog.color.lerp(w.targetFogCol, Math.min(1, dt * 2.2));
+    if (ctx.gfxSettings.fog && w.scene.fog) {
+      const tgtFogNear = 88 - stormBlend * 26 - typhoonBlend * 14;
+      const tgtFogFar  = 360 - stormBlend * 95 - typhoonBlend * 45;
+      w.scene.fog.near += (tgtFogNear - w.scene.fog.near) * wxRate;
+      w.scene.fog.far  += (tgtFogFar - w.scene.fog.far) * wxRate;
+    }
+    if (w.roadMatRef) {
+      w.roadMatRef.shininess = 10 + stormBlend * 85;
+      w.roadMatRef.specular.setHex(0x111111).lerp(_tmpColA.setHex(0x93c5fd), stormBlend);
+    }
+
+    // Horizon-Accurate Philippine Sun Arc (Rises East +X over Antipolo, Sets West -X toward Manila Bay!)
+    const sunAng = clamp((h - 5.8) / 12.6, 0, 1) * Math.PI;
+    const sunDirX = Math.cos(sunAng) * 0.82;
+    const sunDirY = Math.max(0.06, Math.sin(sunAng) * 0.72);
+    const sunDirZ = -0.58;
+    w.sunLight.position.set(p.x + sunDirX * 52, Math.max(8, sunDirY * 62), p.z + sunDirZ * 52);
     w.sunLight.target.position.set(p.x, 0, p.z);
 
-    let tSunI = 1.05, tHemiI = 0.52, tAmbI = 0.14, tSunHex = 0xfff1c9;
-    if (isNight) { tSunI = 0.14; tSunHex = 0x6384c8; tHemiI = brownout ? 0.10 : 0.18; tAmbI = brownout ? 0.05 : 0.09; }
-    else if (isStorm) { tSunI = 0.48; tSunHex = 0x94a3b8; tHemiI = 0.34; tAmbI = 0.12; }
-    else if (h < 7.5) { tSunI = 0.92; tSunHex = 0xffb86c; tHemiI = 0.44; tAmbI = 0.14; }
-    else if (h >= 16.5 && h < 18.8) { tSunI = 0.95; tSunHex = 0xff7b3a; tHemiI = 0.38; tAmbI = 0.14; }
-    const lSpd = Math.min(1, dt * 2.2);
+    // Smooth Keyframed Sun, Hemisphere, Ambient & Rim Lighting
+    let tSunI  = (k0.sunI  + (k1.sunI  - k0.sunI)  * atmoT) * (1.0 - stormBlend * 0.52);
+    let tHemiI = (k0.hemiI + (k1.hemiI - k0.hemiI) * atmoT) * (1.0 - stormBlend * 0.25) * (1.0 - brownoutBlend * nightAmt * 0.42);
+    let tAmbI  = (k0.ambI  + (k1.ambI  - k0.ambI)  * atmoT) * (1.0 - brownoutBlend * nightAmt * 0.45);
+    w.targetSunCol.setHex(k0.sun).lerp(_tmpColA.setHex(k1.sun), atmoT);
+    if (stormBlend > 0.005) w.targetSunCol.lerp(_tmpColB.setHex(0x94a3b8), stormBlend * 0.72);
+    const lSpd = Math.min(1, dt * 2.4);
     w.sunLight.intensity += (tSunI - w.sunLight.intensity) * lSpd;
     w.hemiLight.intensity += (tHemiI - w.hemiLight.intensity) * lSpd;
     w.ambientLight.intensity += (tAmbI - w.ambientLight.intensity) * lSpd;
-    w.targetSunCol.setHex(tSunHex); w.sunLight.color.lerp(w.targetSunCol, lSpd);
+    w.sunLight.color.lerp(w.targetSunCol, lSpd);
 
     const targetWet = g.weather === 'typhoon' ? 1.0 : (g.weather === 'rain' ? 0.86 : ((isNight && g.day % 2 === 0) ? 0.52 : 0.0));
     puddleWetness += (targetWet - puddleWetness) * Math.min(1, dt * 3.5);
@@ -1231,18 +1340,16 @@ function update(dt) {
       const pu = w.wetPuddleMat.uniforms;
       pu.uTime.value = tNow;
       pu.uWetness.value = Math.max(puddleWetness, targetWet > 0 ? 0.45 : 0.0);
-      pu.uRainIntensity.value = g.weather === 'typhoon' ? 1.0 : (g.weather === 'rain' ? 0.65 : 0.0);
+      pu.uRainIntensity.value = typhoonBlend > 0.2 ? (0.65 + typhoonBlend * 0.35) : stormBlend * 0.65;
       if (w.skyShaderMat) {
         pu.uTopColor.value.copy(w.skyShaderMat.uniforms.uTopColor.value);
         pu.uMidColor.value.copy(w.skyShaderMat.uniforms.uMidColor.value);
         pu.uBotColor.value.copy(w.skyShaderMat.uniforms.uBotColor.value);
       }
       pu.uSunDir.value.copy(w.sunLight.position).sub(w.sunLight.target.position).normalize();
-      pu.uLampGlow.value = lampsOn ? 1.0 : (bistroOn ? 0.55 : (g.weather === 'typhoon' ? 0.35 : 0.0));
-      pu.uNight.value = isNight ? 1.0 : 0.0;
+      pu.uLampGlow.value = lampsOn ? 1.0 : (bistroOn ? 0.55 : (typhoonBlend * 0.35));
+      pu.uNight.value = nightAmt;
     }
-    const goldenHr = !isStorm && ((h >= 6.0 && h <= 8.2) || (h >= 16.2 && h <= 18.3));
-    w.sunBeams.forEach(bm => { bm.visible = goldenHr && ctx.gfxSettings.vfx; });
     w.neonTubes.forEach(nt => {
       const flk = (isNight && !brownout && Math.sin(tNow * 19 + nt.phase) > -0.92);
       nt.mat.color.setHex(flk ? nt.baseHex : 0x1e293b);
@@ -1263,9 +1370,15 @@ function update(dt) {
       }
     });
 
-    w.sunMesh.visible = !isNight && !isStorm;
-    w.sunMesh.position.set(p.x - Math.cos(sunAng) * 65, Math.sin(sunAng) * 48 + 4, -58);
-    if (w.sunHaloSprite) { w.sunHaloSprite.visible = w.sunMesh.visible; w.sunHaloSprite.position.copy(w.sunMesh.position); }
+    // Visible Horizon Sun Disc (smoothly rises at dawn & sets low behind the horizon at golden hour!)
+    const sunVis = (h >= 5.7 && h <= 18.6) && stormBlend < 0.75;
+    w.sunMesh.visible = sunVis;
+    w.sunMesh.position.set(p.x + sunDirX * 145, Math.max(4.5, sunDirY * 135), p.z + sunDirZ * 145);
+    if (w.sunHaloSprite) {
+      w.sunHaloSprite.visible = sunVis;
+      w.sunHaloSprite.position.copy(w.sunMesh.position);
+      w.sunHaloSprite.material.opacity = (1.0 - stormBlend) * (0.55 + goldenAmt * 0.35);
+    }
     w.cloudMeshes.forEach(c => { if (c.shadow) c.shadow.visible = !isNight && !isStorm; });
     w.crowdNPCs.forEach(n => { if (n.umb) n.umb.visible = isStorm; });
 
@@ -1285,17 +1398,37 @@ function update(dt) {
     }
 
     w.moonMesh.visible = isNight && !isStorm;
-    w.moonMesh.position.set(p.x + 28, 36, -58);
+    w.moonMesh.position.set(p.x + 52, 62, p.z - 120);
     if (w.moonHaloSprite) { w.moonHaloSprite.visible = w.moonMesh.visible; w.moonHaloSprite.position.copy(w.moonMesh.position); }
     if (w.starFieldPoints) { w.starFieldPoints.visible = isNight && !isStorm; w.starFieldPoints.position.set(p.x, 0, p.z); w.starFieldPoints.rotation.y += dt * 0.008; }
     if (w.dustMotes) { w.dustMotes.visible = goldenHr && ctx.gfxSettings.vfx; w.dustMotes.position.y = Math.sin(tNow * 0.6) * 0.4; }
+
+    // Smooth Streetlamp Dusk Warm-Up Fade (ALL 74 lamps illuminate simultaneously, smoothly!)
+    const tgtLampFade = lampsOn ? 1.0 : 0.0;
+    lampFade += (tgtLampFade - lampFade) * Math.min(1, dt * 2.4);
+    if (lampsOn && lampFade < 0.25) lampFade = 0.25;
+    if (!lampsOn && lampFade < 0.02) lampFade = 0.0;
+    if (w.lampConeMat) w.lampConeMat.opacity = 0.058 * lampFade;
+    if (w.lampPoolMat) w.lampPoolMat.opacity = 0.78 * lampFade;
+    if (w.lampHaloMat) w.lampHaloMat.opacity = 0.30 * lampFade;
     w.lampHalos.forEach(lh => { lh.visible = lampsOn; });
-    const skylineLit = (h >= 17.5 || h < 6.2);
-    if (w.skylineFacadeMeshes && w.skylineDayMat && w.skylineNightMat) {
-      const targetMat = skylineLit ? w.skylineNightMat : w.skylineDayMat;
-      if (w.skylineFacadeMeshes[0] && w.skylineFacadeMeshes[0].material !== targetMat) {
-        w.skylineFacadeMeshes.forEach(m => { m.material = targetMat; });
+
+    // Multi-Style Authentic Metro Manila Skyline Day/Night & Distant Antipolo Ridge Lights!
+    const skylineLit = (h >= 17.6 || h < 6.2);
+    if (w.skylineFacadeMeshes && w.skylineFacadeMeshes.length) {
+      const firstEntry = w.skylineFacadeMeshes[0];
+      if (firstEntry && firstEntry.mesh) {
+        const want = skylineLit ? firstEntry.nightMat : firstEntry.dayMat;
+        if (firstEntry.mesh.material !== want) {
+          for (let si = 0; si < w.skylineFacadeMeshes.length; si++) {
+            const e = w.skylineFacadeMeshes[si];
+            e.mesh.material = skylineLit ? e.nightMat : e.dayMat;
+          }
+        }
       }
+    }
+    if (w.hilltopLightsMat) {
+      w.hilltopLightsMat.opacity = nightAmt * (1.0 - stormBlend * 0.7) * 0.78;
     }
     if (w.skylineBeacons) {
       w.skylineBeacons.forEach(b => { b.mesh.visible = skylineLit && (Math.sin(tNow * 3.4 + b.phase) > -0.15); });
@@ -1314,7 +1447,7 @@ function update(dt) {
       w.courtBall.position.set(-61.2 + dir * 6.4, 0.35 + Math.abs(Math.sin(tNow * 5.2)) * 2.2, 39);
     }
     if (w.rainbowGroup) w.rainbowGroup.visible = (!isStorm && !isNight && (g.day === 3 || g.day === 5 || g.day === 6 || g.mode === 'sandbox'));
-    w.porchLightMats.forEach(pm => pm.color.setHex(bistroOn ? 0xfde047 : 0x64748b));
+    w.porchLightMats.forEach(pm => pm.color.setHex(bistroOn ? 0xf59e0b : 0x64748b));
     if (w.karinTvMat) w.karinTvMat.color.setHex([0x38bdf8, 0x4ade80, 0xfef08a, 0xf472b6][Math.floor(tNow * 4) % 4]);
 
     // Pooled Typhoon Wind Debris
@@ -1322,25 +1455,29 @@ function update(dt) {
       w.particles.spawnWindDebris(p.x - 28, 1.0 + Math.random() * 6, p.z + (Math.random() - 0.5) * 26);
     }
 
-    w.lampBulbMaterials.forEach(m => m.color.setHex(lampsOn ? (g.townProj.solar ? 0xe0f2fe : 0xfff3bf) : 0x6c757d));
-    w.bistroBulbs.forEach(bm => bm.color.setHex(bistroOn ? 0xfde047 : 0x94a3b8));
-    w.courtFloodMats.forEach(fm => fm.color.setHex(bistroOn ? 0xfef9c3 : 0x94a3b8));
-    const clCol = isStorm ? 0x94a3b8 : ((h >= 16.2 && h <= 18.4) || (h >= 6.0 && h <= 7.8) ? 0xffcba4 : (isNight ? 0x334155 : 0xffffff));
-    if (w.cloudMeshes[0] && w.cloudMeshes[0].mesh.children[0]) w.cloudMeshes[0].mesh.children[0].material.color.setHex(clCol);
+    w.lampBulbMaterials.forEach(m => m.color.setHex(lampsOn ? (g.townProj.solar ? 0xe0f2fe : 0xffe49e) : 0x6c757d));
+    w.bistroBulbs.forEach(bm => bm.color.setHex(bistroOn ? 0xf5c84c : 0x94a3b8));
+    w.courtFloodMats.forEach(fm => fm.color.setHex(bistroOn ? 0xfef08a : 0x94a3b8));
+    if (w.cloudMeshes[0] && w.cloudMeshes[0].mesh.children[0]) {
+      _tmpColC.setHex(0xffffff).lerp(_tmpColA.setHex(0xffcba4), goldenAmt).lerp(_tmpColB.setHex(0x334155), nightAmt).lerp(_tmpColA.setHex(0x94a3b8), stormBlend * 0.7);
+      w.cloudMeshes[0].mesh.children[0].material.color.lerp(_tmpColC, lSpd);
+    }
 
     if (w.skyShaderMat) {
       w.skyShaderMat.uniforms.uTime.value = tNow;
-      w.skyShaderMat.uniforms.uSunDir.value.copy(w.sunLight.position).sub(w.sunLight.target.position).normalize();
+      w.skyShaderMat.uniforms.uSunDir.value.set(sunDirX, sunDirY, sunDirZ).normalize();
     }
     if (w.waterShaderMat) {
       w.waterShaderMat.uniforms.uTime.value = tNow;
-      w.waterShaderMat.uniforms.uDeepColor.value.setHex(isNight ? 0x08203e : (goldenHr ? 0x1e3a5f : 0x0369a1));
-      w.waterShaderMat.uniforms.uShallowColor.value.setHex(isNight ? 0x1d4e89 : (goldenHr ? 0x0ea5e9 : 0x38bdf8));
-      w.waterShaderMat.uniforms.uSpecColor.value.setHex(isNight ? 0xbae6fd : (goldenHr ? 0xfdba74 : 0xfef08a));
+      w.waterShaderMat.uniforms.uDeepColor.value.lerp(_tmpColA.setHex(k0.wDeep).lerp(_tmpColB.setHex(k1.wDeep), atmoT), lSpd);
+      w.waterShaderMat.uniforms.uShallowColor.value.lerp(_tmpColA.setHex(k0.wShal).lerp(_tmpColB.setHex(k1.wShal), atmoT), lSpd);
+      w.waterShaderMat.uniforms.uSpecColor.value.lerp(_tmpColA.setHex(k0.wSpec).lerp(_tmpColB.setHex(k1.wSpec), atmoT), lSpd);
     }
     if (w.rimLight) {
-      w.rimLight.color.setHex(isNight ? 0x60a5fa : (goldenHr ? 0xfb923c : 0xfff3c4));
-      w.rimLight.intensity = isNight ? 0.30 : (goldenHr ? 0.52 : 0.28);
+      _tmpColA.setHex(k0.rim).lerp(_tmpColB.setHex(k1.rim), atmoT);
+      w.rimLight.color.lerp(_tmpColA, lSpd);
+      const tRimI = k0.rimI + (k1.rimI - k0.rimI) * atmoT;
+      w.rimLight.intensity += (tRimI - w.rimLight.intensity) * lSpd;
     }
 
     w.lampCones.forEach(cn => { cn.visible = lampsOn; });
@@ -1640,49 +1777,51 @@ function renderFrame() {
   const weather = g ? g.weather : 'sunny';
   const isOutdoor = sm === 'town' || sm === 'baguio' || sm === 'farm';
   const isStorm = sm === 'town' && (weather === 'rain' || weather === 'typhoon');
-  const isNight = h >= 18.0 || h < 6.2;
-  const isGolden = isOutdoor && !isStorm && ((h >= 5.8 && h <= 8.2) || (h >= 16.0 && h <= 18.4));
+  const nightW = h >= 19.2 || h < 5.2 ? 1.0 : (h >= 17.4 ? smoothstep(17.4, 19.2, h) : (h < 6.8 ? 1.0 - smoothstep(5.2, 6.8, h) : 0.0));
+  const goldenW = isOutdoor && !isStorm ? Math.max(
+    smoothstep(5.6, 6.6, h) * (1.0 - smoothstep(7.2, 8.4, h)),
+    smoothstep(16.0, 17.3, h) * (1.0 - smoothstep(17.9, 18.8, h))
+  ) : 0.0;
+  const stormW = isStorm ? 1.0 : 0.0;
 
-  let threshold = 0.85;
-  let bloomStrength = 0.24;
-  let godRayFactor = 0.0;
-  let godRayTint = 0xffcc77;
-  let warmth = 0.0;
-  let vignette = 0.13;
+  // Tasteful, Non-Overstimulating Studio Bloom & Delicate True-Horizon Sun Glow!
+  let tgtThresh = 0.87;
+  let tgtBloom = 0.14;
+  let tgtGodRay = 0.0;
+  let tgtWarmth = 0.0;
+  let vignette = 0.11;
+  const godRayTint = h < 12 ? 0xffdfa0 : 0xffb86b;
 
   if (!isOutdoor) {
-    // Cozy warm interior chandelier/neon bloom
-    threshold = 0.80;
-    bloomStrength = 0.30;
-    vignette = 0.16;
-  } else if (isNight) {
-    // Lush velvety night bloom on streetlights, parols, neon signs, Manila skyline & 550+ Baguio mountain lights!
-    threshold = sm === 'baguio' ? 0.66 : 0.70;
-    bloomStrength = sm === 'baguio' ? 0.62 : 0.54;
-    vignette = 0.18;
-  } else if (isStorm) {
-    // Dramatic typhoon sheen on headlights, wet puddles & lightning
-    threshold = 0.74;
-    bloomStrength = 0.44;
-    vignette = 0.20;
-  } else if (isGolden) {
-    // Golden-Hour / Sunrise Volumetric Sun God-Rays + warm cinema glow!
-    threshold = 0.77;
-    bloomStrength = 0.42;
-    godRayFactor = 0.74;
-    godRayTint = h < 12 ? 0xffdfa0 : 0xffb35c;
-    warmth = 0.36;
-    vignette = 0.15;
+    tgtThresh = 0.84;
+    tgtBloom = 0.17;
+    vignette = 0.14;
+  } else {
+    const nightBloomMax = sm === 'baguio' ? 0.34 : 0.25;
+    const nightThresh   = sm === 'baguio' ? 0.76 : 0.81;
+    tgtBloom  = 0.14 + goldenW * 0.07 + nightW * (nightBloomMax - 0.14) + stormW * 0.06;
+    tgtThresh = 0.87 - goldenW * 0.03 - nightW * (0.87 - nightThresh) - stormW * 0.03;
+    tgtGodRay = goldenW * 0.36;
+    tgtWarmth = goldenW * 0.28;
+    vignette  = 0.11 + nightW * 0.05 + stormW * 0.05;
   }
+
+  // Smooth frame-to-frame PostFX blending so dawn/dusk/weather shifts feel seamless!
+  const pLerp = 0.18;
+  postThreshSmooth += (tgtThresh - postThreshSmooth) * pLerp;
+  postBloomSmooth  += (tgtBloom - postBloomSmooth) * pLerp;
+  postGodRaySmooth += (tgtGodRay - postGodRaySmooth) * pLerp;
+  postWarmthSmooth += (tgtWarmth - postWarmthSmooth) * pLerp;
+  if (Math.abs(tgtGodRay - postGodRaySmooth) < 0.004) postGodRaySmooth = tgtGodRay;
 
   w.postFX.render(w.scene, w.camera, {
     enabled: true,
-    threshold,
-    bloomStrength,
-    godRayFactor,
+    threshold: postThreshSmooth,
+    bloomStrength: postBloomSmooth,
+    godRayFactor: postGodRaySmooth,
     godRayTint,
     sunWorldPos: (w.sunMesh && w.sunMesh.visible) ? w.sunMesh.position : null,
-    warmth,
+    warmth: postWarmthSmooth,
     vignette
   });
 }
@@ -2296,6 +2435,7 @@ function bootstrap() {
       expansionHouseCount: ctx.world.expansionHouseCount || 0,
       expansionTreeCount: ctx.world.expansionTreeCount || 0,
       expansionNpcCount: ctx.world.expansionNpcCount || 0,
+      expansionVehicleCount: ctx.world.expansionVehicleCount || 0,
       riverWaterDepth: getRiverWaterDepth(ctx.game.player.x, ctx.game.player.z, false),
       playerMeshY: ctx.world.playerMesh ? ctx.world.playerMesh.position.y : 0
     }),

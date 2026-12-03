@@ -375,8 +375,8 @@ export function createHudSystem(clearAllKeys) {
       }
       if (ctx.world.scene && ctx.world.scene.fog) {
         const sm = ctx.game ? ctx.game.sceneMode : 'town';
-        const near = sm === 'baguio' ? 78 : (sm === 'town' ? 72 : (sm === 'farm' ? 52 : 45));
-        const far  = sm === 'baguio' ? 235 : (sm === 'town' ? 248 : (sm === 'farm' ? 148 : 135));
+        const near = sm === 'baguio' ? 78 : (sm === 'town' ? 88 : (sm === 'farm' ? 52 : 45));
+        const far  = sm === 'baguio' ? 235 : (sm === 'town' ? 360 : (sm === 'farm' ? 148 : 135));
         ctx.world.scene.fog.near = gs.fog ? near : 999;
         ctx.world.scene.fog.far  = gs.fog ? far : 1000;
       }
