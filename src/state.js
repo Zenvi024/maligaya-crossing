@@ -694,9 +694,165 @@ export function decodeSaveCode(code) {
   return JSON.parse(json);
 }
 
+// ---- DUAL-LAYER INDEXEDDB BACKUP MIRROR (Protects progress if localStorage resets!) ----
+const IDB_NAME = 'MaligayaCrossingBackupDB';
+const IDB_STORE = 'saves';
+
+function openBackupDB() {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(null);
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+function mirrorSlotToIDB(sk, rawJson) {
+  openBackupDB().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(rawJson, STORAGE_PREFIX + sk);
+    } catch (e) {}
+  });
+}
+
+export async function restoreMissingFromIDB() {
+  const db = await openBackupDB();
+  if (!db) return 0;
+  let restored = 0;
+  const keys = ['auto', 'slot1', 'slot2', 'slot3'];
+  for (const sk of keys) {
+    try {
+      if (localStorage.getItem(STORAGE_PREFIX + sk)) continue;
+      const raw = await new Promise((res) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(STORAGE_PREFIX + sk);
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => res(null);
+        } catch (e) { res(null); }
+      });
+      if (raw && typeof raw === 'string') {
+        localStorage.setItem(STORAGE_PREFIX + sk, raw);
+        restored++;
+      }
+    } catch (e) {}
+  }
+  return restored;
+}
+
+export function parseSavePayload(rawText) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) throw new Error('Empty save input');
+  if (trimmed.startsWith('{')) return JSON.parse(trimmed);
+  return decodeSaveCode(trimmed);
+}
+
+export function downloadSaveJsonFile() {
+  const payload = serializeState();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const day = (ctx.game && ctx.game.day) || 1;
+  a.href = url;
+  a.download = `maligaya-crossing-day${day}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return a.download;
+}
+
+// ---- OPTIONAL SUPABASE CLOUD SYNC (Zero-Dependency REST Fetch!) ----
+const CLOUD_CFG_KEY = STORAGE_PREFIX + 'cloud_cfg';
+
+export function getCloudSyncConfig() {
+  try {
+    const raw = localStorage.getItem(CLOUD_CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { url: parsed.url || '', anonKey: parsed.anonKey || '', syncId: parsed.syncId || '' };
+    }
+  } catch (e) {}
+  return { url: '', anonKey: '', syncId: '' };
+}
+
+export function saveCloudSyncConfig(cfg) {
+  try {
+    localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({
+      url: String(cfg.url || '').trim().replace(/\/+$/, ''),
+      anonKey: String(cfg.anonKey || '').trim(),
+      syncId: String(cfg.syncId || '').trim()
+    }));
+    return true;
+  } catch (e) { return false; }
+}
+
+export async function pushSaveToSupabase(cfgInput) {
+  const cfg = cfgInput || getCloudSyncConfig();
+  const baseUrl = String(cfg.url || '').trim().replace(/\/+$/, '');
+  const anonKey = String(cfg.anonKey || '').trim();
+  const syncId = String(cfg.syncId || '').trim();
+  if (!baseUrl || !anonKey || !syncId) throw new Error('Fill in Supabase URL, Anon Key & Sync ID first.');
+  saveCloudSyncConfig({ url: baseUrl, anonKey, syncId });
+  const payload = serializeState();
+  const res = await fetch(`${baseUrl}/rest/v1/maligaya_saves?on_conflict=sync_id`, {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify({ sync_id: syncId, payload, updated_at: new Date().toISOString() })
+  });
+  if (!res.ok) {
+    const msg = await res.text().catch(() => res.statusText);
+    throw new Error(`Supabase HTTP ${res.status}: ${msg.slice(0, 120)}`);
+  }
+  return { ok: true, day: payload.day, money: payload.money };
+}
+
+export async function pullSaveFromSupabase(cfgInput) {
+  const cfg = cfgInput || getCloudSyncConfig();
+  const baseUrl = String(cfg.url || '').trim().replace(/\/+$/, '');
+  const anonKey = String(cfg.anonKey || '').trim();
+  const syncId = String(cfg.syncId || '').trim();
+  if (!baseUrl || !anonKey || !syncId) throw new Error('Fill in Supabase URL, Anon Key & Sync ID first.');
+  saveCloudSyncConfig({ url: baseUrl, anonKey, syncId });
+  const q = encodeURIComponent(syncId);
+  const res = await fetch(`${baseUrl}/rest/v1/maligaya_saves?sync_id=eq.${q}&select=payload,updated_at&limit=1`, {
+    method: 'GET',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`
+    }
+  });
+  if (!res.ok) {
+    const msg = await res.text().catch(() => res.statusText);
+    throw new Error(`Supabase HTTP ${res.status}: ${msg.slice(0, 120)}`);
+  }
+  const rows = await res.json();
+  if (!Array.isArray(rows) || !rows.length || !rows[0].payload) {
+    throw new Error(`No cloud save found for Sync ID "${syncId}".`);
+  }
+  applyLoadedState(rows[0].payload);
+  saveToSlot('auto');
+  return { ok: true, day: ctx.game.day, money: ctx.game.money, updatedAt: rows[0].updated_at };
+}
+
 export function saveToSlot(sk = 'auto') {
   try {
-    localStorage.setItem(STORAGE_PREFIX + sk, JSON.stringify(serializeState()));
+    const raw = JSON.stringify(serializeState());
+    localStorage.setItem(STORAGE_PREFIX + sk, raw);
+    mirrorSlotToIDB(sk, raw);
     return true;
   } catch (e) {
     return false;

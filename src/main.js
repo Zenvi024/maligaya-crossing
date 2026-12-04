@@ -11,7 +11,7 @@ import {
 import { createAudioSystem } from './audio.js';
 import {
   ctx, clamp, defaultState, saveGame, loadFromSlot, getSlotMeta, loadGfxPrefs,
-  unlockAch, gainXP, resetPlayerAccessories
+  restoreMissingFromIDB, unlockAch, gainXP, resetPlayerAccessories
 } from './state.js';
 import { createWorld } from './world/town.js';
 import { createHudSystem } from './ui/hud.js';
@@ -21,6 +21,7 @@ import { updateWindUniforms } from './vfx/windShader.js';
 import {
   getRiverWaterDepth, getRiverCenterZ, getBridgeSurfaceY, getRiverClearance, getRoadSpatialIndex
 } from './world/riverMath.js';
+import { updateAmbientTownRoutines } from './world/ambientRoutines.js';
 
 let lastTime = 0;
 let rafId = null;
@@ -637,6 +638,18 @@ function update(dt) {
         if (tv.mesh.userData.beam) tv.mesh.userData.beam.visible = beamOn;
       }
     }
+    // 24-Hour Living Barangay Routines (Dawn Sweepers, School Kids, Sorbetes Cart, Sunset Zumba, Evening Karaoke & Night Tanods!)
+    updateAmbientTownRoutines(
+      w, g, dt, tNow,
+      () => {
+        if (ctx.AudioSys && ctx.AudioSys.sfxAngelus) ctx.AudioSys.sfxAngelus();
+        if (ui && ui.addToast) ui.addToast('🔔 6:00 PM Orasyon — Simbahan ng San Isidro bells ring across Barangay Maligaya!', 'gold');
+      },
+      (sx, sz) => {
+        if (ctx.AudioSys && ctx.AudioSys.sfxSorbetesBell) ctx.AudioSys.sfxSorbetesBell();
+        if (ui && ui.addPopup3D) ui.addPopup3D(sx, 3.4, sz, '🍦 Ting-ting! Sorbetes!', '#fde047');
+      }
+    );
     if (w.lrtTrainGroup) { w.lrtTrainGroup.position.x += dt * 24; if (w.lrtTrainGroup.position.x > 235) w.lrtTrainGroup.position.x = -245; }
     const windMult = g.weather === 'typhoon' ? 2.6 : (g.weather === 'rain' ? 1.6 : 1.0);
     w.swayPalms.forEach((cr, i) => { cr.rotation.z = Math.sin(tNow * 1.6 * windMult + i) * 0.045 * windMult; });
@@ -1641,7 +1654,15 @@ function update(dt) {
     }
   } else if (!ctx.nearbyTarget && g.sceneMode === 'town') {
     if (!ctx.nearbyTarget && Math.hypot(p.x - g.taho.x, p.z - g.taho.z) < 3.0) ctx.nearbyTarget = { type: 'taho', label: '[F] Bumili ng Taho (₱20)' };
-    else if (!ctx.nearbyTarget && w.farmGatePos && Math.hypot(p.x - w.farmGatePos.x, p.z - w.farmGatePos.z) < 4.4) ctx.nearbyTarget = { type: 'farm_gate', label: '[F] 🌾 Enter Big Backyard Farm (Bukid ni Jun-Jun)!' };
+    else if (!ctx.nearbyTarget && w.ambientRoutines && w.ambientRoutines.sorbetes && w.ambientRoutines.sorbetes.mesh.visible && Math.hypot(p.x - w.ambientRoutines.sorbetes.x, p.z - w.ambientRoutines.sorbetes.z) < 3.8) {
+      ctx.nearbyTarget = { type: 'sorbetes_cart', label: '[F] 🍦 Bumili ng Sorbetes (₱15–₱25)' };
+    } else if (!ctx.nearbyTarget && w.ambientRoutines && w.ambientRoutines.sweepers && w.ambientRoutines.sweepers.some(s => s.mesh.visible && Math.hypot(p.x - s.mesh.position.x, p.z - s.mesh.position.z) < 3.4)) {
+      ctx.nearbyTarget = { type: 'dawn_sweeper', label: '[F] 🧹 Help Barangay Metro Aide Sweep (+₱55 · +3 Karma)' };
+    } else if (!ctx.nearbyTarget && w.ambientRoutines && w.ambientRoutines.zumbaDancers && w.ambientRoutines.zumbaDancers.length && w.ambientRoutines.zumbaDancers[0].mesh.visible && Math.hypot(p.x, p.z - 15.8) < 6.4) {
+      ctx.nearbyTarget = { type: 'plaza_zumba', label: '[F] 💃 Join Sunset Tita Zumba at Plaza (+20 Saya · +14 Lakas)' };
+    } else if (!ctx.nearbyTarget && w.ambientRoutines && w.ambientRoutines.karaokeGroup && w.ambientRoutines.karaokeGroup.visible && g.flags.karaokeJamDay !== g.day && Math.hypot(p.x - (-26), p.z - 4.2) < 4.4) {
+      ctx.nearbyTarget = { type: 'karaoke_crowd', label: '[F] 🎤 Jam with the Karaoke Barkada (+24 Saya · Win Tips!)' };
+    } else if (!ctx.nearbyTarget && w.farmGatePos && Math.hypot(p.x - w.farmGatePos.x, p.z - w.farmGatePos.z) < 4.4) ctx.nearbyTarget = { type: 'farm_gate', label: '[F] 🌾 Enter Big Backyard Farm (Bukid ni Jun-Jun)!' };
     else if (!ctx.nearbyTarget && w.balutMesh && w.balutMesh.visible && Math.hypot(p.x - (-13.8), p.z - 18.8) < 4.2) ctx.nearbyTarget = { type: 'balut_cart', label: '[F] 🥚 Dusk Balut, Penoy & Chicharon Kariton' };
     else if (!ctx.nearbyTarget && w.bagsakanGroup && w.bagsakanGroup.visible && Math.hypot(p.x - (-9.5), p.z - 15.6) < 4.5) ctx.nearbyTarget = { type: 'bagsakan', label: '[F] 🏆 Sunday Barangay Bagsakan Harvest Contest!' };
     else if (!ctx.nearbyTarget && Math.hypot(p.x - g.tanod.x, p.z - g.tanod.z) < 3.0) ctx.nearbyTarget = { type: 'tanod', label: '[F] Kausapin si Kuya Tanod 👮🏽' };
@@ -2279,6 +2300,19 @@ function setupControls() {
   };
   ui.syncTitleSaveBtns = syncTitleSaveBtns;
   syncTitleSaveBtns();
+  restoreMissingFromIDB().then((restored) => {
+    if (restored > 0) {
+      syncTitleSaveBtns();
+      if (ui.addToast) ui.addToast(`🛡️ Restored ${restored} save slot(s) from browser IndexedDB backup!`, 'gold');
+    }
+  });
+  const titleCloudBtn = document.getElementById('btn-title-cloud');
+  if (titleCloudBtn) {
+    titleCloudBtn.addEventListener('click', () => {
+      ctx.AudioSys.init(); ctx.AudioSys.sfxClick();
+      ui.openSaveManager(true);
+    });
+  }
 
   document.getElementById('btn-start-game').addEventListener('click', () => {
     ctx.AudioSys.init(); ctx.AudioSys.sfxGood();
@@ -2451,6 +2485,8 @@ function bootstrap() {
     getRiverClearance: (x, z) => getRiverClearance(x, z),
     getRoadClearance: (x, z) => getRoadSpatialIndex().getMinRoadClearance(x, z),
     getQaAudit: () => ctx.world.qaAudit || null,
+    getRoutineStats: () => (ctx.world.ambientRoutines ? ctx.world.ambientRoutines.counts : null),
+    openSaveManager: (fromTitle = false) => ui.openSaveManager && ui.openSaveManager(fromTitle),
     renderCam: (px, py, pz, lx, ly, lz) => {
       const w = ctx.world;
       w.camera.position.set(px, py, pz);

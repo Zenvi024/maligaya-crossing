@@ -16,6 +16,7 @@ import { applyWindShader } from '../vfx/windShader.js';
 import { createWetPuddleMaterial } from '../vfx/wetPuddleShader.js';
 import { buildAllInteriors } from './interiors.js';
 import { buildCurvedRiverAndBridges, buildCityExpansion } from './cityExpansion.js';
+import { buildAmbientTownRoutines } from './ambientRoutines.js';
 import {
   getRiverCenterZ, getRiverHalfWidth, isNearAnyBridge, getRoadSpatialIndex
 } from './riverMath.js';
@@ -3053,6 +3054,7 @@ export function createWorld() {
     w.buildCleanGableRoof = buildCleanGableRoof;
     buildCurvedRiverAndBridges(w, w.waterShaderMat);
     buildCityExpansion(w);
+    buildAmbientTownRoutines(w);
 
     // Zippy Turquoise Creek Dragonflies ("Tutubi" — catchable with Bug Net!)
     const dfWingM = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });

@@ -16,6 +16,7 @@ import {
 } from '../state.js';
 import { bumpModalSession, cleanupModalResources, startNpcPortraitLoop } from './vignettes.js';
 import { RIVER_BRIDGES, ROTONDA_CENTER, CURVED_ROAD_SPLINES, getRiverCenterZ } from '../world/riverMath.js';
+import { getActiveRoutineSummary } from '../world/ambientRoutines.js';
 
 const FEST_OVERRIDES = {
   pasko:      { id: 'pasko',      name: '🎄 Pasko & Media Noche Fireworks!', icon: '🎄' },
@@ -943,6 +944,10 @@ export function createHudSystem(clearAllKeys) {
           break;
         }
       }
+    }
+    if (g.sceneMode === 'town') {
+      const rt = getActiveRoutineSummary((g.timeMin || 0) / 60);
+      if (rt) locName = `${locName}  ·  ${rt.icon} ${rt.label}`;
     }
     document.getElementById('loc-name').textContent = locName;
 

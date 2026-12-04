@@ -101,6 +101,26 @@ export function createAudioSystem(getGame, onToast) {
     sfxGood()     { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.playTone(f, 0.11, 'square', 0.05), i * 70)); },
     sfxBell()     { this.playTone(523.25, 0.5, 'sine', 0.09); setTimeout(() => this.playTone(392.00, 0.7, 'sine', 0.08), 260); },
     sfxBad()      { this.playTone(220, 0.12, 'sawtooth', 0.06, 140); setTimeout(() => this.playTone(160, 0.18, 'sawtooth', 0.06, 110), 120); },
+    sfxSorbetesBell() {
+      this.playTone(1975.5, 0.09, 'sine', 0.06);
+      setTimeout(() => this.playTone(2349.3, 0.11, 'sine', 0.055), 95);
+      setTimeout(() => this.playTone(1975.5, 0.09, 'sine', 0.05), 210);
+    },
+    sfxAngelus() {
+      [392.0, 329.63, 293.66].forEach((f, i) => {
+        setTimeout(() => {
+          this.playTone(f, 0.85, 'sine', 0.085);
+          this.playTone(f * 2, 0.48, 'triangle', 0.032);
+        }, i * 520);
+      });
+    },
+    sfxSweep() {
+      this.playTone(210, 0.12, 'triangle', 0.04, 130);
+      setTimeout(() => this.playTone(240, 0.12, 'triangle', 0.04, 150), 160);
+    },
+    sfxCheer() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => this.playTone(f, 0.12, 'triangle', 0.065), i * 65));
+    },
 
     sfxFirework() {
       if (!this.enabled || this.sfxVol <= 0.001) return;

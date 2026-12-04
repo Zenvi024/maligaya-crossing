@@ -9,7 +9,9 @@ import {
 import {
   ctx, clamp, formatTime, defaultState, priceWithMods, workPayBonus, studyGainBonus,
   unlockAch, gainXP, addHeart, advanceFarmDay, serializeState, applyLoadedState, encodeSaveCode,
-  decodeSaveCode, saveToSlot, loadFromSlot, getSlotMeta, saveGame, resetPlayerAccessories
+  decodeSaveCode, parseSavePayload, downloadSaveJsonFile, getCloudSyncConfig,
+  pushSaveToSupabase, pullSaveFromSupabase,
+  saveToSlot, loadFromSlot, getSlotMeta, saveGame, resetPlayerAccessories
 } from '../state.js';
 import { mountShopVignette } from './vignettes.js';
 import { attachFarmAndShopsUI } from './farm_ui.js';
@@ -572,35 +574,121 @@ export function attachModalsAndInteractions(ui) {
     });
   };
 
-  // ---- SAVE / LOAD MANAGER (100% Parity Across 3 Slots & Base64 Code) ----
-  ui.openSaveManager = () => {
-    ui.openModal('💾 SAVE & LOAD PROGRESS MANAGER', (body) => {
-      body.innerHTML = `<div class="item-list" id="sl"></div>
-        <div style="margin-top:12px;">
-          <input type="text" id="scb" class="save-code-input" placeholder="Paste Save Code..." />
+  // ---- SAVE, BACKUP & CROSS-DEVICE CLOUD SYNC CENTER (Slots + IndexedDB + .JSON + Supabase!) ----
+  ui.openSaveManager = (fromTitle = false) => {
+    const enterLoadedWorld = (msg) => {
+      ctx.game.started = true;
+      ctx.displayedMoney = ctx.game.money;
+      ctx.lastTrackedMoney = ctx.game.money;
+      ctx.world.syncSceneMode();
+      ctx.world.syncRideMesh();
+      ctx.world.syncBahayRenoMeshes();
+      ctx.world.syncTownUpgrades();
+      ctx.world.applyPlayerOutfit();
+      ctx.world.spawnDailyCollectibles();
+      if (ctx.world.syncPetAccessories) ctx.world.syncPetAccessories();
+      if (ctx.world.spawnDailyDigSpots) ctx.world.spawnDailyDigSpots();
+      if (ctx.world.syncFarmMeshes) ctx.world.syncFarmMeshes();
+      if (ctx.world.syncMuseumMeshes) ctx.world.syncMuseumMeshes();
+      document.body.classList.remove('on-title');
+      const ts = document.getElementById('title-screen');
+      if (ts) ts.style.display = 'none';
+      if (ui.syncTitleSaveBtns) ui.syncTitleSaveBtns();
+      if (ui.syncMobileControlMode) ui.syncMobileControlMode();
+      ctx.AudioSys.sfxGood();
+      ui.closeModal();
+      ui.updateHUD();
+      if (ui.syncHudLayout) ui.syncHudLayout();
+      ui.addToast(msg, 'gold');
+    };
+
+    ui.openModal('💾 SAVE, BACKUP & CLOUD SYNC CENTER', (body) => {
+      const cfg = getCloudSyncConfig();
+      const canSaveHere = !fromTitle && ctx.game.started;
+      body.innerHTML = `<div style="background:rgba(16,185,129,0.14);border:1px solid #34d399;border-radius:8px;padding:7px 10px;margin-bottom:10px;font-size:13px;color:#a7f3d0;">
+          🛡️ <strong>Auto-Protection Active:</strong> Progress auto-saves to <strong>localStorage + IndexedDB Backup Mirror</strong>. Download a <code>.json</code> file or connect free Supabase Cloud Sync to resume across any phone or PC!
+        </div>
+        <div class="item-list" id="sl"></div>
+
+        <div style="margin-top:12px;padding:10px;border-radius:8px;background:rgba(15,23,42,0.7);border:1px solid #334155;">
+          <div style="font-weight:bold;color:#fde047;margin-bottom:6px;">📦 PORTABLE BACKUP (WORKS 100% OFFLINE · ANY DEVICE)</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <button class="px-btn green" id="b-dl-json" ${canSaveHere ? '' : 'disabled'}>💾 DOWNLOAD .JSON</button>
+            <button class="px-btn blue" id="b-up-json">📂 UPLOAD .JSON FILE</button>
+            <input type="file" id="f-up-json" accept=".json,application/json,text/plain" style="display:none;" />
+          </div>
+          <input type="text" id="scb" class="save-code-input" placeholder="Paste Save Code or raw JSON here..." />
           <div style="display:flex;gap:8px;margin-top:6px;">
-            <button class="px-btn green" id="b-ex">📤 EXPORT</button>
-            <button class="px-btn primary" id="b-im">📥 IMPORT</button>
+            <button class="px-btn green" id="b-ex" ${canSaveHere ? '' : 'disabled'}>📤 COPY SAVE CODE</button>
+            <button class="px-btn primary" id="b-im">📥 LOAD CODE / JSON</button>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(30,58,138,0.28);border:1px solid #38bdf8;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="font-weight:bold;color:#7dd3fc;">☁️ OPTIONAL CROSS-DEVICE CLOUD SYNC (SUPABASE)</span>
+            <button class="px-btn" id="b-cloud-help" style="font-size:12px;padding:4px 8px;">📖 FREE SETUP SQL</button>
+          </div>
+          <div style="display:grid;gap:6px;">
+            <input type="text" id="cl-url" class="save-code-input" placeholder="Supabase URL (e.g. https://xxxx.supabase.co)" value="${cfg.url}" />
+            <input type="password" id="cl-key" class="save-code-input" placeholder="Supabase Publishable / Anon Public Key" value="${cfg.anonKey}" />
+            <input type="text" id="cl-id" class="save-code-input" placeholder="Personal Sync Passcode (e.g. junjun-maligaya-2026)" value="${cfg.syncId}" />
+          </div>
+          <div style="display:flex;gap:8px;margin-top:7px;flex-wrap:wrap;">
+            <button class="px-btn green" id="b-cl-push" ${canSaveHere ? '' : 'disabled'}>☁️ PUSH TO CLOUD</button>
+            <button class="px-btn blue" id="b-cl-pull">⬇️ PULL FROM CLOUD</button>
+          </div>
+          <div id="cl-status" style="margin-top:6px;font-size:12px;color:#cbd5e1;"></div>
+          <div id="cl-guide" style="display:none;margin-top:8px;padding:8px;border-radius:6px;background:rgba(9,13,26,0.85);font-size:12px;color:#e2e8f0;line-height:1.45;">
+            <div><strong>1.</strong> Create a free project at <code>supabase.com</code> → open <strong>SQL Editor</strong> and run:</div>
+            <pre id="cl-sql" style="margin:5px 0;padding:6px;background:#0f172a;border:1px solid #334155;border-radius:5px;overflow-x:auto;font-size:11px;color:#86efac;">create table if not exists maligaya_saves (
+  sync_id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table maligaya_saves disable row level security;</pre>
+            <div><strong>2.</strong> Copy your <strong>Project URL</strong> &amp; <strong>Anon Public Key</strong> from Project Settings → API, pick any secret Sync Passcode, and hit Push/Pull from any browser!</div>
+            <button class="px-btn" id="b-copy-sql" style="margin-top:6px;font-size:12px;padding:4px 8px;">📋 COPY SQL</button>
           </div>
         </div>`;
+
       ['slot1', 'slot2', 'slot3'].forEach((sk, i) => {
         const m = getSlotMeta(sk), r = document.createElement('div'); r.className = 'item-row';
         r.innerHTML = `<div class="item-info"><div class="item-name">💾 Slot ${i + 1}</div><div class="item-desc">${m ? `Day ${m.day} · ₱${(m.money || 0).toLocaleString()} · Aral ${m.study}%${m.creativeMode ? ' · ✨ Creative' : ''}` : 'Empty'}</div></div>`;
         const bw = document.createElement('div'); bw.style.display = 'flex'; bw.style.gap = '5px';
-        const sb = document.createElement('button'); sb.className = 'px-btn green'; sb.textContent = 'SAVE';
-        sb.addEventListener('click', () => { saveToSlot(sk); saveGame(); ctx.AudioSys.sfxGood(); ui.addToast(`💾 Saved to Slot ${i + 1}!`, 'gold'); ui.closeModal(); ui.openSaveManager(); });
+        const sb = document.createElement('button'); sb.className = 'px-btn green'; sb.textContent = 'SAVE'; sb.disabled = !canSaveHere;
+        sb.addEventListener('click', () => { saveToSlot(sk); saveGame(); ctx.AudioSys.sfxGood(); ui.addToast(`💾 Saved to Slot ${i + 1}!`, 'gold'); ui.closeModal(); ui.openSaveManager(fromTitle); });
         const lb = document.createElement('button'); lb.className = 'px-btn primary'; lb.textContent = 'LOAD'; lb.disabled = !m;
         lb.addEventListener('click', () => {
-          if (loadFromSlot(sk)) {
-            ctx.game.started = true;
-            ctx.world.spawnDailyCollectibles();
-            ctx.AudioSys.sfxGood(); ui.closeModal(); ui.updateHUD();
-            ui.addToast(`📂 Loaded Slot ${i + 1} (Day ${ctx.game.day})!`, 'gold');
-          }
+          if (loadFromSlot(sk)) enterLoadedWorld(`📂 Loaded Slot ${i + 1} (Day ${ctx.game.day})!`);
         });
         bw.appendChild(sb); bw.appendChild(lb); r.appendChild(bw); body.querySelector('#sl').appendChild(r);
       });
+
       const cb = body.querySelector('#scb');
+      body.querySelector('#b-dl-json').addEventListener('click', () => {
+        try {
+          const fname = downloadSaveJsonFile();
+          ctx.AudioSys.sfxGood();
+          ui.addToast(`💾 Downloaded ${fname}! Keep it safe to restore on any device!`, 'gold');
+        } catch (e) { ui.addToast('❌ Could not download backup file.', 'warn'); }
+      });
+      const fileInput = body.querySelector('#f-up-json');
+      body.querySelector('#b-up-json').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = parseSavePayload(reader.result);
+            applyLoadedState(parsed);
+            saveGame();
+            enterLoadedWorld(`📂 Restored backup "${file.name}" (Day ${ctx.game.day})!`);
+          } catch (e) { ui.addToast('❌ Invalid .json save file!', 'warn'); }
+        };
+        reader.readAsText(file);
+      });
       body.querySelector('#b-ex').addEventListener('click', () => {
         try {
           cb.value = encodeSaveCode(serializeState());
@@ -612,13 +700,52 @@ export function attachModalsAndInteractions(ui) {
       });
       body.querySelector('#b-im').addEventListener('click', () => {
         try {
-          const parsed = decodeSaveCode(cb.value);
+          const parsed = parseSavePayload(cb.value);
           applyLoadedState(parsed);
-          ctx.game.started = true;
-          ctx.world.spawnDailyCollectibles();
-          saveGame(); ui.closeModal(); ui.updateHUD();
-          ui.addToast(`📥 Save Code loaded (Day ${ctx.game.day})!`, 'gold');
-        } catch (e) { ui.addToast('❌ Invalid Save Code', 'warn'); }
+          saveGame();
+          enterLoadedWorld(`📥 Save loaded (Day ${ctx.game.day})!`);
+        } catch (e) { ui.addToast('❌ Invalid Save Code or JSON', 'warn'); }
+      });
+
+      const clStatus = body.querySelector('#cl-status');
+      const readCloudInputs = () => ({
+        url: body.querySelector('#cl-url').value,
+        anonKey: body.querySelector('#cl-key').value,
+        syncId: body.querySelector('#cl-id').value
+      });
+      body.querySelector('#b-cloud-help').addEventListener('click', () => {
+        const gd = body.querySelector('#cl-guide');
+        gd.style.display = gd.style.display === 'none' ? 'block' : 'none';
+      });
+      body.querySelector('#b-copy-sql').addEventListener('click', () => {
+        const sql = body.querySelector('#cl-sql').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sql).catch(() => {});
+        ui.addToast('📋 Supabase SQL copied to clipboard!', 'gold');
+      });
+      body.querySelector('#b-cl-push').addEventListener('click', async () => {
+        clStatus.style.color = '#93c5fd';
+        clStatus.textContent = '⏳ Uploading save to Supabase Cloud...';
+        try {
+          const res = await pushSaveToSupabase(readCloudInputs());
+          clStatus.style.color = '#4ade80';
+          clStatus.textContent = `✅ Synced to Cloud! (Day ${res.day} · ₱${(res.money || 0).toLocaleString()})`;
+          ctx.AudioSys.sfxGood();
+          ui.addToast('☁️ Progress safely backed up to Supabase Cloud!', 'gold');
+        } catch (err) {
+          clStatus.style.color = '#fca5a5';
+          clStatus.textContent = `❌ ${err.message}`;
+        }
+      });
+      body.querySelector('#b-cl-pull').addEventListener('click', async () => {
+        clStatus.style.color = '#93c5fd';
+        clStatus.textContent = '⏳ Fetching save from Supabase Cloud...';
+        try {
+          const res = await pullSaveFromSupabase(readCloudInputs());
+          enterLoadedWorld(`☁️ Restored Cloud Save (Day ${res.day} · ₱${(res.money || 0).toLocaleString()})!`);
+        } catch (err) {
+          clStatus.style.color = '#fca5a5';
+          clStatus.textContent = `❌ ${err.message}`;
+        }
       });
     });
   };
@@ -1399,6 +1526,71 @@ export function attachModalsAndInteractions(ui) {
           ctx.AudioSys.sfxTaho(); ui.addToast('🥛 Sarap ng mainit na Taho!', 'gold'); saveGame(); ui.closeModal();
         });
       });
+    } else if (t === 'sorbetes_cart') {
+      ctx.AudioSys.sfxSorbetesBell();
+      ui.openModal('🍦 Manong Sorbetero — "DIRTY ICE CREAM!"', (b) => {
+        b.innerHTML = `<p style="margin-top:0;">"Ting-ting-ting! Malamig na Cheese, Ube at Mango Sorbetes, suki!" · Cash: <strong style="color:#ffd166;">₱${g.money.toLocaleString()}</strong></p>
+        <div class="item-list">
+          <div class="item-row">
+            <div class="item-info"><div class="item-name">🍦 Triple-Scoop Cone (Cheese · Ube · Mango) · ₱15</div><div class="item-desc">+16 Gutom · +22 Saya · +8 Lakas · Instant cool-down!</div></div>
+            <button class="px-btn green" id="sb-cone" ${g.money < 15 && !g.creativeMode ? 'disabled' : ''}>BUY ₱15</button>
+          </div>
+          <div class="item-row">
+            <div class="item-info"><div class="item-name">🥖 Classic Ice Cream Sandwich sa Monay Bun · ₱25</div><div class="item-desc">+28 Gutom · +28 Saya · +14 Lakas · Childhood favorite!</div></div>
+            <button class="px-btn primary" id="sb-bun" ${g.money < 25 && !g.creativeMode ? 'disabled' : ''}>BUY ₱25</button>
+          </div>
+        </div>`;
+        b.querySelector('#sb-cone').addEventListener('click', () => {
+          if (!g.creativeMode) g.money -= 15;
+          g.hunger = clamp(g.hunger + 16, 0, 100); g.mood = clamp(g.mood + 22, 0, 100); g.energy = clamp(g.energy + 8, 0, 100);
+          ctx.AudioSys.sfxSorbetesBell(); ui.addToast('🍦 Ang lamig ng Cheese-Ube-Mango Sorbetes!', 'gold'); saveGame(); ui.updateHUD(); ui.closeModal();
+        });
+        b.querySelector('#sb-bun').addEventListener('click', () => {
+          if (!g.creativeMode) g.money -= 25;
+          g.hunger = clamp(g.hunger + 28, 0, 100); g.mood = clamp(g.mood + 28, 0, 100); g.energy = clamp(g.energy + 14, 0, 100);
+          ctx.AudioSys.sfxSorbetesBell(); ui.addToast('🥖 Classic Pinoy Sorbetes sa Monay! Solid sarap!', 'gold'); saveGame(); ui.updateHUD(); ui.closeModal();
+        });
+      });
+    } else if (t === 'dawn_sweeper') {
+      if (g.flags.sweepHelpDay === g.day) {
+        ui.addToast('🧹 Already helped Barangay Metro Aide sweep today! Come back tomorrow dawn!', '');
+      } else if (!g.creativeMode && g.energy < 10) {
+        ui.addToast('⚡ Too tired to sweep! Rest or eat breakfast first.', 'warn');
+      } else {
+        g.flags.sweepHelpDay = g.day;
+        const pay = workPayBonus(55);
+        g.money += pay; g.karma += 3; g.energy = clamp(g.energy - 8, 0, 100); g.mood = clamp(g.mood + 8, 0, 100);
+        gainXP(25);
+        ctx.AudioSys.sfxSweep();
+        ui.addPopup3D(g.player.x, 2.3, g.player.z, `🧹 +₱${pay} · +3 Karma!`, '#4ade80');
+        ui.addToast(`🧹 Helped Metro Aide sweep at dawn! +₱${pay}, +3 Karma & +25 XP!`, 'gold');
+        saveGame(); ui.updateHUD();
+      }
+    } else if (t === 'plaza_zumba') {
+      if (g.flags.zumbaDay === g.day) {
+        ui.addToast('💃 Already danced Sunset Zumba today! See the Titas again tomorrow at 4:30 PM!', '');
+      } else {
+        g.flags.zumbaDay = g.day;
+        g.mood = clamp(g.mood + 20, 0, 100); g.energy = clamp(g.energy + 14, 0, 100);
+        gainXP(20);
+        ctx.AudioSys.sfxCheer();
+        ui.addPopup3D(g.player.x, 2.4, g.player.z, '💃 +20 Saya · +14 Lakas!', '#f472b6');
+        ui.addToast('💃 Danced Sunset Tita Zumba at Plaza Maligaya! +20 Saya, +14 Lakas & +20 XP!', 'gold');
+        saveGame(); ui.updateHUD();
+      }
+    } else if (t === 'karaoke_crowd') {
+      if (g.flags.karaokeJamDay === g.day) {
+        ui.addToast('🎤 Already jammed with the Karaoke Barkada tonight! Try Kanto Rhythm Videoke for full matches!', '');
+      } else {
+        g.flags.karaokeJamDay = g.day;
+        const tip = 40 + Math.floor(Math.random() * 36);
+        g.money += tip; g.mood = clamp(g.mood + 24, 0, 100); g.karma += 1;
+        gainXP(22);
+        ctx.AudioSys.sfxCheer();
+        ui.addPopup3D(g.player.x, 2.4, g.player.z, `🎤 +₱${tip} Tip Jar · +24 Saya!`, '#fde047');
+        ui.addToast(`🎤 Belted an OPM classic with the Barkada! +₱${tip} tips & +24 Saya!`, 'gold');
+        saveGame(); ui.updateHUD();
+      }
     } else if (t === 'aspin') {
       ctx.AudioSys.sfxBark();
       if (!g.petAdopted) {
