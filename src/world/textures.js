@@ -169,6 +169,35 @@ export function makeRoadTex(vertical = false) {
   return tex;
 }
 
+export function makeAsphaltTex() {
+  const tex = makePixelTexture(64, 64, (g) => {
+    g.fillStyle = '#2c3142';
+    g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 45; i++) {
+      g.fillStyle = i % 2 ? '#363c52' : '#232736';
+      g.fillRect((i * 17) % 64, (i * 29) % 64, 3, 3);
+    }
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+export function makeSidewalkRibbonTex() {
+  const tex = makePixelTexture(32, 32, (g) => {
+    g.fillStyle = '#77818f';
+    g.fillRect(0, 0, 32, 32);
+    g.strokeStyle = '#606a78';
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, 30, 30);
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    g.fillRect(4, 4, 6, 6);
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 export function makeTileTex(base, line, repX, repY) {
   const tex = makePixelTexture(32, 32, (g) => {
     g.fillStyle = base;

@@ -18,7 +18,9 @@ import { createHudSystem } from './ui/hud.js';
 import { attachModalsAndInteractions } from './ui/modals.js';
 import { createMinigames } from './minigames/index.js';
 import { updateWindUniforms } from './vfx/windShader.js';
-import { getRiverWaterDepth, getRiverCenterZ } from './world/riverMath.js';
+import {
+  getRiverWaterDepth, getRiverCenterZ, getBridgeSurfaceY, getRiverClearance, getRoadSpatialIndex
+} from './world/riverMath.js';
 
 let lastTime = 0;
 let rafId = null;
@@ -588,7 +590,9 @@ function update(dt) {
           const nx = -tan.z, nz = tan.x;
           const nl = Math.hypot(nx, nz) || 1;
           const sOff = sw.sideOff ?? sw.sideOffset ?? 0;
-          sw.mesh.position.set(pt.x + (nx / nl) * sOff, 0, pt.z + (nz / nl) * sOff);
+          const wx = pt.x + (nx / nl) * sOff;
+          const wz = pt.z + (nz / nl) * sOff;
+          sw.mesh.position.set(wx, getBridgeSurfaceY(wx, wz), wz);
           sw.mesh.rotation.y = Math.atan2(tan.x * sw.dir, tan.z * sw.dir);
         }
         animateLimbs(sw.mesh, sw.phase, true);
@@ -622,7 +626,9 @@ function update(dt) {
           const nx = -tan.z, nz = tan.x;
           const nl = Math.hypot(nx, nz) || 1;
           const laneOff = tv.lane * tv.dir;
-          tv.mesh.position.set(pt.x + (nx / nl) * laneOff, 0.08, pt.z + (nz / nl) * laneOff);
+          const vx = pt.x + (nx / nl) * laneOff;
+          const vz = pt.z + (nz / nl) * laneOff;
+          tv.mesh.position.set(vx, Math.max(0.08, getBridgeSurfaceY(vx, vz)), vz);
           tv.mesh.rotation.y = Math.atan2(tan.x * tv.dir, tan.z * tv.dir);
         }
         if (tv.mesh.userData.wheels) {
@@ -1113,7 +1119,8 @@ function update(dt) {
 
   w.playerMesh.visible = g.camMode !== 3;
   const rideY = isDriving ? (g.riding === 'ownerjeep' ? 0.44 : (g.riding === 'tricycle' ? 0.14 : 0.32)) : 0;
-  w.playerMesh.position.set(p.x, p.y + rideY + suspBounce - wadeSink, p.z);
+  const bridgeLift = g.sceneMode === 'town' ? getBridgeSurfaceY(p.x, p.z) : 0;
+  w.playerMesh.position.set(p.x, p.y + bridgeLift + rideY + suspBounce - wadeSink, p.z);
   w.playerMesh.rotation.set(vehPitch, p.yaw, vehRoll);
   animateLimbs(w.playerMesh, p.walkPhase, (Math.abs(p.vx) > 0.5 || Math.abs(p.vz) > 0.5) && p.onGround, isDriving);
   w.playerUmbrella.visible = ((g.sceneMode === 'town' || g.sceneMode === 'farm') && (g.weather === 'rain' || g.weather === 'typhoon') && g.gear.payong && g.riding !== 'ownerjeep' && g.riding !== 'tricycle');
@@ -2441,6 +2448,16 @@ function bootstrap() {
     }),
     getRiverCenterZ: (x) => getRiverCenterZ(x),
     getRiverWaterDepth: (x, z, veh = false) => getRiverWaterDepth(x, z, veh),
+    getRiverClearance: (x, z) => getRiverClearance(x, z),
+    getRoadClearance: (x, z) => getRoadSpatialIndex().getMinRoadClearance(x, z),
+    getQaAudit: () => ctx.world.qaAudit || null,
+    renderCam: (px, py, pz, lx, ly, lz) => {
+      const w = ctx.world;
+      w.camera.position.set(px, py, pz);
+      w.camera.lookAt(lx, ly, lz);
+      w.camera.updateMatrixWorld();
+      renderFrame();
+    },
     toggleRide: () => ui.toggleRide && ui.toggleRide(),
     quitActiveShift: () => ui.quitActiveShift && ui.quitActiveShift(),
     triggerRandomBubble: () => ui.triggerRandomNpcBubble && ui.triggerRandomNpcBubble(),

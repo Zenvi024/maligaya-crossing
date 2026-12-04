@@ -6,7 +6,7 @@ import { LOCATIONS, OUTFITS, QUALITY_PRESETS, VEHICLE_COLORS } from '../data.js'
 import { ctx } from '../state.js';
 import {
   makePixelTexture, makeSignTexture, makePlazaMosaicTex, makeMuralTex,
-  makeRoadTex, makeTileTex, makeWallTex, makeRoofTex, makeWaterRippleTex,
+  makeRoadTex, makeAsphaltTex, makeTileTex, makeWallTex, makeRoofTex, makeWaterRippleTex,
   replaceMaterialTexture, loadAiSignTexture, makePinoyTarpTexture
 } from './textures.js';
 import { InstancedBatcher } from '../vfx/instancing.js';
@@ -16,6 +16,9 @@ import { applyWindShader } from '../vfx/windShader.js';
 import { createWetPuddleMaterial } from '../vfx/wetPuddleShader.js';
 import { buildAllInteriors } from './interiors.js';
 import { buildCurvedRiverAndBridges, buildCityExpansion } from './cityExpansion.js';
+import {
+  getRiverCenterZ, getRiverHalfWidth, isNearAnyBridge, getRoadSpatialIndex
+} from './riverMath.js';
 
 export function createWorld() {
   const w = {
@@ -1851,37 +1854,56 @@ export function createWorld() {
     const townSlab = new THREE.Mesh(new THREE.PlaneGeometry(210, 126), new THREE.MeshLambertMaterial({ map: makeTileTex('#77818f', '#606a78', 54, 32) }));
     townSlab.rotation.x = -Math.PI / 2; townSlab.position.set(0, -0.02, 22); townSlab.receiveShadow = true; w.townGroup.add(townSlab);
 
+    // UNIFIED GLOBAL ROAD ELEVATION: ALL asphalt = y 0.080 (above ALL sidewalks y 0.025!), ZERO lip seams!
     w.roadMatRef = new THREE.MeshPhongMaterial({ map: makeRoadTex(false), shininess: 12, specular: 0x111111 });
-    const vertRoadMat = new THREE.MeshLambertMaterial({ map: makeRoadTex(true) });
-    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(188, 9.5), w.roadMatRef); mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.set(0, 0.01, -10); w.townGroup.add(mainRoad);
-    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(188, 8.5), w.roadMatRef); southRoad.rotation.x = -Math.PI / 2; southRoad.position.set(0, 0.01, 25); w.townGroup.add(southRoad);
-    const deepSouthRoad = new THREE.Mesh(new THREE.PlaneGeometry(188, 8.0), w.roadMatRef); deepSouthRoad.rotation.x = -Math.PI / 2; deepSouthRoad.position.set(0, 0.01, 60); w.townGroup.add(deepSouthRoad);
+    const makeVertSegMat = (segLen) => {
+      const vt = makeRoadTex(true);
+      vt.repeat.set(1, Math.max(1, segLen / 6.4));
+      return new THREE.MeshLambertMaterial({ map: vt });
+    };
+    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(184, 9.2), w.roadMatRef); mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.set(0, 0.080, -10); w.townGroup.add(mainRoad);
+    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(184, 8.5), w.roadMatRef); southRoad.rotation.x = -Math.PI / 2; southRoad.position.set(0, 0.080, 25); w.townGroup.add(southRoad);
+    const deepSouthRoad = new THREE.Mesh(new THREE.PlaneGeometry(184, 8.0), w.roadMatRef); deepSouthRoad.rotation.x = -Math.PI / 2; deepSouthRoad.position.set(0, 0.080, 60); w.townGroup.add(deepSouthRoad);
 
-    // Clean Dark Asphalt Intersection Boxes (eliminates crossing stripe artifacts!)
-    const interMat = new THREE.MeshLambertMaterial({ color: 0x2c3142 });
-    [[0, -10, 9.2, 9.5], [0, 25, 9.0, 8.6], [0, 60, 9.0, 8.1],
-     [-92, -10, 8.4, 9.5], [-92, 25, 8.4, 8.6], [-92, 60, 8.4, 8.1],
-     [92, -10, 8.4, 9.5], [92, 25, 8.4, 8.6], [92, 60, 8.4, 8.1]].forEach(([ix, iz, iw, id]) => {
+    // Clean Textured Dark Asphalt Intersection Boxes (y = 0.084 — matches speckled asphalt, zero crossing stripe artifacts!)
+    const interTex = makeAsphaltTex();
+    interTex.repeat.set(2, 2);
+    const interMat = new THREE.MeshLambertMaterial({ map: interTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    [[0, -10, 9.4, 9.4], [0, 25, 9.2, 8.7], [0, 60, 9.2, 8.2],
+     [-92, -10, 9.2, 9.4], [-92, 25, 8.4, 8.7], [-92, 60, 8.4, 8.2],
+     [92, -10, 9.4, 9.4], [92, 25, 8.8, 8.7], [92, 60, 8.4, 8.2]].forEach(([ix, iz, iw, id]) => {
       const ib = new THREE.Mesh(new THREE.PlaneGeometry(iw, id), interMat);
-      ib.rotation.x = -Math.PI / 2; ib.position.set(ix, 0.018, iz); w.townGroup.add(ib);
+      ib.rotation.x = -Math.PI / 2; ib.position.set(ix, 0.084, iz); w.townGroup.add(ib);
     });
 
-    // Seamless Cobblestone Promenade Entry (trimmed z = -5.25..-0.2 so ZERO Z-fighting with cobbleApron!)
-    const plazaEntry = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.056, 5.05), new THREE.MeshLambertMaterial({ map: makeTileTex('#8c7b6b', '#6e5e4f', 6, 3) }));
-    plazaEntry.position.set(0, 0.028, -2.725); w.townGroup.add(plazaEntry);
+    // Seamless Cobblestone Promenade Entry (trimmed z = -5.4..-0.2, flush with mainRoad y = 0.08!)
+    const plazaEntry = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.084, 5.2), new THREE.MeshLambertMaterial({ map: makeTileTex('#8c7b6b', '#6e5e4f', 6, 3) }));
+    plazaEntry.position.set(0, 0.042, -2.8); w.townGroup.add(plazaEntry);
 
-    const crossSouth = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 72), vertRoadMat);
-    crossSouth.rotation.x = -Math.PI / 2; crossSouth.position.set(0, 0.015, 56); w.townGroup.add(crossSouth);
+    // Core Vertical Avenues split CLEANLY at Ilog Maligaya Bridge Abutments (ZERO asphalt under water, ZERO overlap with south extensions!)
+    const addVertRoadSeg = (ax, width, zStart, zEnd) => {
+      const len = zEnd - zStart;
+      if (len <= 0.4) return;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(width, len), makeVertSegMat(len));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(ax, 0.081, (zStart + zEnd) * 0.5);
+      w.townGroup.add(m);
+    };
+    const czCenter = getRiverCenterZ(0);
+    const hwCenter = getRiverHalfWidth(0);
+    addVertRoadSeg(0, 8.5, 25, czCenter - hwCenter - 1.15);
+    addVertRoadSeg(0, 8.5, czCenter + hwCenter + 1.15, 60);
 
-    // West & East Residential Avenues start cleanly at Main Blvd (z = -10..92, ZERO overlap under North houses!)
     [-92, 92].forEach(ax => {
-      const av = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 102), vertRoadMat);
-      av.rotation.x = -Math.PI / 2; av.position.set(ax, 0.014, 41); w.townGroup.add(av);
+      const czA = getRiverCenterZ(ax);
+      const hwA = getRiverHalfWidth(ax);
+      addVertRoadSeg(ax, 7.8, -10, czA - hwA - 1.15);
+      addVertRoadSeg(ax, 7.8, czA + hwA + 1.15, 60);
     });
 
-    // Typhoon Floodwater Plane
+    // Typhoon Floodwater Plane (sits cleanly above unified y=0.08 asphalt during typhoons!)
     w.floodWaterMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 120), new THREE.MeshPhongMaterial({ color: 0x1e3a5f, specular: 0x93c5fd, transparent: true, opacity: 0.24, shininess: 110, depthWrite: false }));
-    w.floodWaterMesh.rotation.x = -Math.PI / 2; w.floodWaterMesh.position.set(0, 0.028, 8); w.floodWaterMesh.visible = false; w.townGroup.add(w.floodWaterMesh);
+    w.floodWaterMesh.rotation.x = -Math.PI / 2; w.floodWaterMesh.position.set(0, 0.115, 8); w.floodWaterMesh.visible = false; w.townGroup.add(w.floodWaterMesh);
 
     // Plaza Maligaya Promenade
     const cobbleApron = new THREE.Mesh(new THREE.BoxGeometry(28.5, 0.06, 20.4), new THREE.MeshLambertMaterial({ map: makeTileTex('#8c7b6b', '#6e5e4f', 16, 12) }));
@@ -1976,13 +1998,13 @@ export function createWorld() {
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
     const treeShadowMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.22, depthWrite: false });
     const cocoMat = new THREE.MeshLambertMaterial({ color: 0x451a03 });
-    const studM = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+    const studM = new THREE.MeshBasicMaterial({ color: 0xfbbf24, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const bolMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
     const bolCap = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
     const mtMat = new THREE.MeshLambertMaterial({ color: 0x2d4a5c });
     const curbMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
     const grateMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const cwMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    const cwMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x495057 });
     const wireMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
     const xArmMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
@@ -2058,11 +2080,14 @@ export function createWorld() {
       .define('bin',           new THREE.BoxGeometry(0.45, 0.78, 0.45), whiteLam)
       .define('skyTower',      new THREE.BoxGeometry(1, 1, 1), skyTMat);
 
-    // Road Studs along Main Blvd, South Blvd & Deep South Blvd
-    for (let sx = -120; sx <= 120; sx += 12) {
-      staticBatch.add('roadStud', [sx, 0.025, -10]);
-      staticBatch.add('roadStud', [sx, 0.025, 25]);
-      staticBatch.add('roadStud', [sx, 0.025, 60]);
+    const roadIdx = getRoadSpatialIndex();
+
+    // Road Studs strictly inside Core Boulevards (y = 0.104 — skips intersections & never spills onto grass!)
+    for (let sx = -84; sx <= 84; sx += 12) {
+      if (Math.abs(sx) < 6) continue;
+      staticBatch.add('roadStud', [sx, 0.104, -10]);
+      staticBatch.add('roadStud', [sx, 0.104, 25]);
+      staticBatch.add('roadStud', [sx, 0.104, 60]);
     }
 
     // Plaza Stone Perimeter Bollards
@@ -2109,23 +2134,33 @@ export function createWorld() {
     ];
     mountainArc.forEach(m => staticBatch.add('mountain', [m.x, -2.5, m.z], null, [m.rx, m.ry, m.rz], m.col));
 
-    // Clean Core Sidewalk Curbs (strictly bounded to core town [-92..+92] — zero overhanging bars into Rotonda or West Paseo!)
-    staticBatch.add('curb', [0, 0.08, -14.8], null, [184, 1, 1]);
-    [-5.2, 20.7, 29.3, 55.9, 64.1].forEach(cz => {
+    // Clean Raised Core Sidewalk Curbs (y = 0.12 -> cleanly raised above y = 0.08 asphalt, strictly bounded to core blocks!)
+    staticBatch.add('curb', [0, 0.12, -14.75], null, [184, 1, 1]);
+    [-5.25, 20.6, 29.4, 55.85, 64.15].forEach(cz => {
       [[-46.3, 83.0], [46.3, 83.0]].forEach(([cx, cw]) => {
-        staticBatch.add('curb', [cx, 0.08, cz], null, [cw, 1, 1]);
+        staticBatch.add('curb', [cx, 0.12, cz], null, [cw, 1, 1]);
       });
     });
 
-    // Storm Grates & Zebra Crosswalks at ALL 9 Major Intersections!
+    // Storm Grates & Zebra Crosswalks at ALL 9 Core Intersections (ONLY painted on active outgoing road arms!)
     for (let gx = -84; gx <= 84; gx += 24) {
-      staticBatch.add('grate', [gx, 0.03, -14.3]);
-      staticBatch.add('grate', [gx, 0.03, 21.2]);
+      staticBatch.add('grate', [gx, 0.102, -14.2]);
+      staticBatch.add('grate', [gx, 0.102, 21.1]);
     }
-    [[-92, -10], [0, -10], [92, -10], [-92, 25], [0, 25], [92, 25], [-92, 60], [0, 60], [92, 60]].forEach(([ix, iz]) => {
-      for (let s = -3.0; s <= 3.0; s += 1.5) {
-        staticBatch.add('crosswalk', [ix - 5.4, 0.025, iz + s]);
-        staticBatch.add('crosswalk', [ix + 5.4, 0.025, iz + s]);
+    [
+      [-92, -10, true,  true],
+      [0,   -10, true,  true],
+      [92,  -10, true,  true],
+      [-92,  25, false, true],
+      [0,    25, true,  true],
+      [92,   25, true,  true],
+      [-92,  60, false, true],
+      [0,    60, true,  true],
+      [92,   60, true,  false]
+    ].forEach(([ix, iz, hasWest, hasEast]) => {
+      for (let s = -2.8; s <= 2.8; s += 1.4) {
+        if (hasWest) staticBatch.add('crosswalk', [ix - 5.6, 0.108, iz + s]);
+        if (hasEast) staticBatch.add('crosswalk', [ix + 5.6, 0.108, iz + s]);
       }
     });
 
@@ -2172,12 +2207,12 @@ export function createWorld() {
       cone.position.set(bx, 3.6, bz); cone.visible = false;
       w.townGroup.add(cone); w.lampCones.push(cone);
       const gPool = new THREE.Mesh(groundPoolGeo, groundPoolMat);
-      gPool.rotation.x = -Math.PI / 2; gPool.position.set(bx, 0.045, bz); gPool.visible = false;
+      gPool.rotation.x = -Math.PI / 2; gPool.position.set(bx, 0.108, bz); gPool.visible = false;
       w.townGroup.add(gPool); w.lampGroundPools.push(gPool);
     };
 
-    // 1. Main Blvd Meralco Line (ALL 14 streetlamps illuminate simultaneously across the entire boulevard!)
-    [-114, -96, -74, -56, -39, -23, -11, 12, 26, 41, 58, 75, 96, 114].forEach((x, idx, arr) => {
+    // 1. Main Blvd Meralco Line (strictly bounded to core boulevard [-86..+86], zero overlap into curved intersections!)
+    [-86, -72, -56, -39, -23, -11, 12, 26, 41, 58, 72, 86].forEach((x, idx, arr) => {
       staticBatch.add('meralcoPole', [x, 4.2, -14.8]);
       staticBatch.add('meralcoXArm', [x, 7.95, -14.8]);
       if (idx % 2 === 0) staticBatch.add('meralcoTrans', [x + 0.52, 6.2, -14.8]);
@@ -2185,14 +2220,14 @@ export function createWorld() {
       w.allLampPositions.push({ x, z: -13.8 });
       const lHalo = new THREE.Sprite(haloSpriteMat); lHalo.scale.set(3.4, 3.4, 1); lHalo.position.set(x, 8.0, -13.8); lHalo.visible = false; w.townGroup.add(lHalo); w.lampHalos.push(lHalo);
       const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 4.0, -13.8); cone.visible = false; w.townGroup.add(cone); w.lampCones.push(cone);
-      const gPool = new THREE.Mesh(groundPoolGeo, groundPoolMat); gPool.rotation.x = -Math.PI / 2; gPool.position.set(x, 0.045, -13.8); gPool.visible = false; w.townGroup.add(gPool); w.lampGroundPools.push(gPool);
-      if (idx >= 2 && idx <= 11) {
+      const gPool = new THREE.Mesh(groundPoolGeo, groundPoolMat); gPool.rotation.x = -Math.PI / 2; gPool.position.set(x, 0.108, -13.8); gPool.visible = false; w.townGroup.add(gPool); w.lampGroundPools.push(gPool);
+      if (idx >= 1 && idx <= 10) {
         for (let mi = 0; mi < 2; mi++) {
           const mt = new THREE.Mesh(mothGeo, mothMat); mt.visible = false; w.townGroup.add(mt);
           w.gamugamoMoths.push({ mesh: mt, cx: x, cz: -13.8, ang: Math.random() * 6, rad: 0.7 + Math.random() * 0.6 });
         }
       }
-      if (idx === 6 || idx === 7) { const cctv = new THREE.Mesh(cctvGeo, cctvMat); cctv.position.set(x, 6.8, -14.4); w.townGroup.add(cctv); }
+      if (idx === 5 || idx === 6) { const cctv = new THREE.Mesh(cctvGeo, cctvMat); cctv.position.set(x, 6.8, -14.4); w.townGroup.add(cctv); }
       if (idx < arr.length - 1) {
         const nx = arr[idx + 1], span = nx - x;
         [-0.45, 0, 0.45].forEach((oz, si) => {
@@ -2203,7 +2238,7 @@ export function createWorld() {
             staticBatch.add('meralcoWire', [x + tm * span, 7.92 - sag, -14.8 + oz], null, [span / segs + 0.06, 1, 1]);
           }
         });
-        if (idx >= 2 && idx <= 10) {
+        if (idx >= 1 && idx <= 9) {
           for (let f = 1; f < 6; f++) {
             const fl = new THREE.Mesh(flagGeo, flagMats[(f + idx) % 5]);
             fl.rotation.x = Math.PI;
@@ -2215,8 +2250,8 @@ export function createWorld() {
       }
     });
 
-    // 2. South Blvd Streetlamps (z = 20.4) with sagging power line!
-    const southLampXs = [-114, -84, -64, -44, -24, -10, 12, 26, 44, 64, 84, 114];
+    // 2. South Blvd Streetlamps (z = 20.4, bounded [-84..+84]) with sagging power line!
+    const southLampXs = [-84, -64, -44, -24, -10, 12, 26, 44, 64, 84];
     southLampXs.forEach((sx, si, arr) => {
       addStreetLamp(sx, 20.4, 0, 1, si % 2 === 0);
       if (si < arr.length - 1) {
@@ -2228,53 +2263,68 @@ export function createWorld() {
       }
     });
 
-    // 3. Deep South Blvd Streetlamps (z = 55.6 — lighting the Agri-Market, Nursery, Hardware, Kakanin & Museum!)
-    const deepLampXs = [-114, -84, -64, -44, -24, -10, 10, 26, 46, 66, 84, 114];
+    // 3. Deep South Blvd Streetlamps (z = 55.65 — cleanly on south sidewalk strip between river coping <=55.23 & road curb 55.85, skipping footbridges at +-46!)
+    const deepLampXs = [-84, -66, -54, -36, -22, -10, 10, 22, 36, 54, 66, 84];
     deepLampXs.forEach((dx, di, arr) => {
-      addStreetLamp(dx, 55.6, 0, 1, di % 2 === 0);
+      addStreetLamp(dx, 55.65, 0, 1, di % 2 === 0);
       if (di < arr.length - 1) {
         const span = arr[di + 1] - dx;
         for (let s = 0; s < 5; s++) {
           const tm = (s + 0.5) / 5;
-          staticBatch.add('meralcoWire', [dx + tm * span, 7.15 - Math.sin(tm * Math.PI) * 0.35, 55.6], null, [span / 5 + 0.05, 1, 1]);
+          staticBatch.add('meralcoWire', [dx + tm * span, 7.15 - Math.sin(tm * Math.PI) * 0.35, 55.65], null, [span / 5 + 0.05, 1, 1]);
         }
       }
     });
 
-    // 4. West Ave (-87.4), East Ave (+87.4) & Cross Ave (-4.8/+4.8) Streetlamps!
-    [2, 14, 36, 48, 72, 84].forEach((az, ai) => {
+    // 4. West Ave (-87.4), East Ave (+87.4) & Cross Ave (-4.8/+4.8) Streetlamps (clear of bridge abutments!)
+    [2, 14, 34, 42, 70, 84].forEach((az, ai) => {
       addStreetLamp(-87.4, az, -1, 0, ai % 2 === 0);
       addStreetLamp(87.4,  az,  1, 0, ai % 2 === 0);
     });
-    [34, 46, 68, 82].forEach((cz, ci) => {
+    [34, 42, 68, 82].forEach((cz, ci) => {
       addStreetLamp(ci % 2 === 0 ? -4.8 : 4.8, cz, ci % 2 === 0 ? 1 : -1, 0, true);
     });
 
-    // 5. Maligaya Creek Warm Stone Lantern Bollards & Reeds along BOTH banks!
-    for (let cx = -104; cx <= 104; cx += 16) {
-      if (Math.abs(cx) < 6 || Math.abs(Math.abs(cx) - 92) < 6) continue;
-      [48.5, 54.5].forEach((cz, ci) => {
-        staticBatch.add('creekLanPost', [cx, 0.68, cz]);
-        staticBatch.add('creekLanOrb',  [cx, 1.48, cz]);
-        if (ci === 0 && cx % 32 === 0) w.allLampPositions.push({ x: cx, z: cz });
+    // 5. Maligaya Creek Warm Stone Lantern Bollards & Reeds — DYNAMICALLY anchored ON the stone river coping (ZERO in water or bridges!)
+    for (let cx = -84; cx <= 84; cx += 12) {
+      const rcz = getRiverCenterZ(cx);
+      const rhw = getRiverHalfWidth(cx);
+      if (isNearAnyBridge(cx, rcz, 3.8, 4.2)) continue;
+      // Place lantern posts cleanly on top of the stone coping wall (y = 0.22)!
+      [rcz - (rhw + 0.42), rcz + (rhw + 0.42)].forEach((lz, li) => {
+        staticBatch.add('creekLanPost', [cx, 0.88, lz]);
+        staticBatch.add('creekLanOrb',  [cx, 1.66, lz]);
+        if (li === 0 && Math.abs(cx) % 24 === 0) w.allLampPositions.push({ x: cx, z: lz });
       });
-      // Creekside lush reeds/cattails & colorful wooden flower planters
-      for (let r = 0; r < 3; r++) {
-        staticBatch.add('creekReed', [cx + 4.5 + r * 0.45, 0.62, 48.7]);
-        staticBatch.add('creekReed', [cx - 4.5 - r * 0.45, 0.62, 54.3]);
+      // Creekside lush reeds along water margin (clear of bridges!)
+      const rx1 = cx + 4.2;
+      const rx2 = cx - 4.2;
+      if (!isNearAnyBridge(rx1, getRiverCenterZ(rx1), 2.8, 3.6)) {
+        const cz1 = getRiverCenterZ(rx1), hw1 = getRiverHalfWidth(rx1);
+        for (let r = 0; r < 3; r++) staticBatch.add('creekReed', [rx1 + r * 0.42, 0.62, cz1 - (hw1 - 0.16)]);
       }
-      const flC = [0xf43f5e, 0xfacc15, 0xec4899, 0x38bdf8][Math.abs(cx / 16) % 4];
-      staticBatch.add('yardPot',  [cx + 8, 0.19, 48.1]);
-      staticBatch.add('yardBush', [cx + 8, 0.60, 48.1], null, [0.85, 0.85, 0.85], flC);
+      if (!isNearAnyBridge(rx2, getRiverCenterZ(rx2), 2.8, 3.6)) {
+        const cz2 = getRiverCenterZ(rx2), hw2 = getRiverHalfWidth(rx2);
+        for (let r = 0; r < 3; r++) staticBatch.add('creekReed', [rx2 - r * 0.42, 0.62, cz2 + (hw2 - 0.16)]);
+      }
+      // Colorful flower planter strictly on open north bank promenade (clear of bleachers & bridges!)
+      const px = cx + 6;
+      const pcz = getRiverCenterZ(px), phw = getRiverHalfWidth(px);
+      const pz = pcz - (phw + 1.05);
+      if (!isNearAnyBridge(px, pcz, 3.2, 3.8) && (px < -67 || px > -49)) {
+        const flC = [0xf43f5e, 0xfacc15, 0xec4899, 0x38bdf8][Math.abs(Math.round(cx / 12)) % 4];
+        staticBatch.add('yardPot',  [px, 0.19, pz]);
+        staticBatch.add('yardBush', [px, 0.60, pz], null, [0.85, 0.85, 0.85], flC);
+      }
     }
 
-    // Scattered Wildflowers along grass edges & residential walkways
+    // Scattered Wildflowers along grass edges & residential walkways (STRICT clearance of all roads, bridges & river!)
     const wfCols = [0xfacc15, 0xf472b6, 0xfb7185, 0x38bdf8, 0xfef08a, 0xc084fc];
     for (let i = 0; i < 64; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const wx = side * (98 + (i % 7) * 4.5);
       const wz = -28 + (i % 16) * 7.4;
-      if (Math.abs(wz - 25) < 5 || Math.abs(wz - 60) < 5 || Math.abs(wz - 51.5) < 4) continue;
+      if (!roadIdx.isClearOfInfrastructure(wx, wz, 2.2, 2.4)) continue;
       staticBatch.add('wildflower', [wx, 0.18, wz], null, null, wfCols[i % wfCols.length]);
     }
 
@@ -2283,7 +2333,7 @@ export function createWorld() {
     const palmLeafMat = applyWindShader(new THREE.MeshLambertMaterial({ color: 0x2d6a4f }), 'palm');
     w.windShaderCount++;
     const addInstancedTree = (x, z, type = 'acacia', sway = true) => {
-      staticBatch.add('treeShadow', [x, 0.03, z], [-Math.PI / 2, 0, 0]);
+      staticBatch.add('treeShadow', [x, 0.032, z], [-Math.PI / 2, 0, 0]);
       if (type === 'palm') {
         staticBatch.add('palmTrunk1', [x, 1.7, z], [0, 0, 0.08]);
         staticBatch.add('palmTrunk2', [x - 0.24, 4.9, z], [0, 0, 0.04]);
@@ -2316,7 +2366,7 @@ export function createWorld() {
       }
     };
 
-    // Lush Tropical Saging (Banana Tree) Clusters with Dynamic GPU Wind-Swaying Leaf Shaders!
+    // Lush Tropical Saging (Banana Tree) Clusters with Dynamic GPU Wind-Swaying Leaf Shaders (STRICT road/river/bridge clearance!)
     const bananaStemGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.2, 6);
     const bananaStemMat = new THREE.MeshLambertMaterial({ color: 0x4d7c0f });
     const bananaLeafGeo = new THREE.PlaneGeometry(1.9, 0.72, 6, 2);
@@ -2324,10 +2374,11 @@ export function createWorld() {
     const bananaLeafMat = applyWindShader(new THREE.MeshLambertMaterial({ color: 0x22c55e, side: THREE.DoubleSide }), 'banana');
     w.windShaderCount++;
     [
-      [-76.2, -23.5], [-51.0, -23.8], [-38.5, 47.4], [-18.5, 47.4], [18.5, 47.4], [38.5, 47.4],
-      [-68.0, 47.5], [68.0, 47.5], [-96.5, -4.0], [-96.5, 22.0], [96.5, -4.0], [96.5, 22.0],
-      [-58.0, 82.0], [-14.0, 82.5], [14.0, 82.5], [58.0, 82.0]
+      [-76.2, -23.5], [-51.0, -23.8], [-37.0, 47.2], [-10.5, 47.2], [18.5, 47.2], [40.0, 47.2],
+      [68.0, 47.2], [-103.0, 14.0], [100.5, 14.0], [-72.0, 82.0],
+      [-58.0, 82.0], [-14.0, 82.5], [14.0, 82.5], [58.0, 82.0], [72.0, 82.0]
     ].forEach(([bx, bz], bi) => {
+      if (!roadIdx.isClearOfInfrastructure(bx, bz, 2.3, 1.8)) return;
       const bg = new THREE.Group();
       bg.position.set(bx, 0, bz);
       const st = new THREE.Mesh(bananaStemGeo, bananaStemMat);
@@ -2345,26 +2396,28 @@ export function createWorld() {
       w.townGroup.add(bg);
     });
 
-    // Lush Tree Canopy Across Every Street, Avenue, Creekbank & Looban!
+    // Lush Tree Canopy Across Every Street, Avenue, Creekbank & Looban (100% VERIFIED clear of roads, bridges & river!)
     [
       // North Blvd & Plaza
       [-79, -17, 'mango'], [-39, -17, 'acacia'], [11.8, -17, 'palm'], [76, -17, 'palm'],
       [-11, 4, 'acacia'], [11, 4, 'acacia'], [67, 32, 'palm'], [85, 32, 'mango'],
-      [-86, -17, 'acacia'], [-108, -17, 'palm'], [-124, -17, 'mango'], [86, -17, 'acacia'], [108, -17, 'palm'], [124, -17, 'mango'],
-      // West & East Avenues & Looban
-      [-86, 18, 'palm'], [-102, 18, 'mango'], [-122, 18, 'acacia'],
-      [86, 18, 'palm'], [102, 18, 'mango'], [112, 22, 'acacia'],
-      [-102, 34, 'acacia'], [-124, 46, 'palm'], [100, 34, 'acacia'], [122, 46, 'palm'],
+      [-85, -17, 'acacia'], [-108, -17, 'palm'], [-124, -17, 'mango'], [85, -17, 'acacia'], [108, -17, 'palm'], [124, -17, 'mango'],
+      // West & East Avenues & Looban (zero trees inside south_to_rotonda or west_paseo!)
+      [-85, 18, 'palm'], [-102, 18, 'mango'], [-122, 18, 'acacia'],
+      [85, 18, 'palm'], [102, 17, 'mango'],
+      [-102, 34, 'acacia'], [-124, 44, 'palm'], [100, 34, 'acacia'],
       [-102, 66, 'mango'], [100, 66, 'mango'],
-      // Maligaya Creek Lush Banks (clear of water, Perya & bridges!)
-      [-82, 55.4, 'acacia'], [-68, 55.4, 'mango'], [-48, 55.4, 'palm'], [-28, 55.4, 'acacia'],
-      [-16, 47.4, 'acacia'], [16, 47.4, 'mango'], [28, 55.4, 'acacia'], [48, 55.4, 'palm'],
-      [68, 55.4, 'mango'], [82, 47.4, 'acacia'],
+      // Maligaya Creek North Promenade & South Avenue Green Strip (ZERO trees in water, on bridges, or in Deep South Road!)
+      [-32, 46.8, 'acacia'], [22, 46.8, 'mango'], [62, 46.8, 'palm'], [82, 46.8, 'acacia'],
+      [-84, 67.2, 'acacia'], [-48, 67.2, 'palm'], [32, 67.2, 'mango'], [66, 67.2, 'palm'],
       // Deep South Agri-Market & South Looban Subdivision
       [-114, 68, 'palm'], [-85, 84, 'mango'], [-64, 84, 'acacia'], [-38, 84, 'palm'], [-12, 84, 'mango'],
       [12, 84, 'mango'], [38, 84, 'acacia'], [64, 84, 'palm'], [85, 84, 'mango'], [114, 68, 'acacia'],
       [-118, 86, 'acacia'], [118, 86, 'acacia']
-    ].forEach(([x, z, t]) => addInstancedTree(x, z, t, true));
+    ].forEach(([x, z, t]) => {
+      if (!roadIdx.isClearOfInfrastructure(x, z, 2.0, 2.2)) return;
+      addInstancedTree(x, z, t, true);
+    });
 
     // Helper: Queue Cozy Residential House WITH LUSH FILIPINO GARDEN, FENCED YARD, FLOWERS & TREES!
     const yardBloomCols = [0xe11d48, 0xec4899, 0xf97316, 0xfacc15, 0xa855f7];
@@ -2721,7 +2774,7 @@ export function createWorld() {
       const pd = new THREE.Mesh(pudGeo, w.wetPuddleMat);
       pd.rotation.x = -Math.PI / 2;
       pd.scale.set(rad * 2.4, rad * 1.9, 1);
-      pd.position.set(px, 0.048 + (pi % 3) * 0.002, pz);
+      pd.position.set(px, 0.095 + (pi % 3) * 0.002, pz);
       pd.visible = false;
       w.townGroup.add(pd);
       w.rainPuddles.push(pd);
@@ -2884,9 +2937,9 @@ export function createWorld() {
     const humpTex = makePixelTexture(64, 16, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#111827' : '#facc15'; g.fillRect(i * 8, 0, 8, 16); } });
     const humpMat = new THREE.MeshLambertMaterial({ map: humpTex });
     const humpGeo = new THREE.BoxGeometry(1.4, 0.16, 8.2);
-    [[42, 25], [-16, 25], [-38, -10]].forEach(([hx, hz]) => { const hm = new THREE.Mesh(humpGeo, humpMat); hm.position.set(hx, 0.08, hz); w.townGroup.add(hm); });
+    [[42, 25], [-16, 25], [-38, -10]].forEach(([hx, hz]) => { const hm = new THREE.Mesh(humpGeo, humpMat); hm.position.set(hx, 0.14, hz); w.townGroup.add(hm); });
     const szSign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.4), new THREE.MeshBasicMaterial({ map: makeSignTexture('SLOW · SCHOOL ZONE', '#334155', '#facc15', '#facc15') }));
-    szSign.rotation.x = -Math.PI / 2; szSign.position.set(48, 0.03, 25); w.townGroup.add(szSign);
+    szSign.rotation.x = -Math.PI / 2; szSign.position.set(48, 0.103, 25); w.townGroup.add(szSign);
 
     const mcWheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.16, 8).rotateX(Math.PI / 2);
     const mcTireMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
@@ -3020,7 +3073,7 @@ export function createWorld() {
     const tBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 18, 12, 1, true), tBeamMat);
     tBeam.position.y = 9.0;
     const tRing = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 20), new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
-    tRing.rotation.x = -Math.PI / 2; tRing.position.y = 0.08;
+    tRing.rotation.x = -Math.PI / 2; tRing.position.y = 0.115;
     tBeacGrp.add(tBeam, tRing);
     tBeacGrp.userData.beamMat = tBeamMat;
     tBeacGrp.visible = false;
@@ -3038,7 +3091,7 @@ export function createWorld() {
     for (let ei = 0; ei < 6; ei++) {
       const eg = new THREE.Group();
       const gem = new THREE.Mesh(ecoGeo, new THREE.MeshBasicMaterial({ color: 0x4ade80 })); gem.position.y = 1.25;
-      const er = new THREE.Mesh(ecoRingGeo, new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })); er.rotation.x = -Math.PI / 2; er.position.y = 0.08;
+      const er = new THREE.Mesh(ecoRingGeo, new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })); er.rotation.x = -Math.PI / 2; er.position.y = 0.115;
       eg.add(gem, er); eg.visible = false;
       w.townGroup.add(eg);
       w.ecoPatrolMeshes.push(eg);
@@ -3059,7 +3112,7 @@ export function createWorld() {
       crossGrp.add(cV, cH);
       crossGrp.position.y = 3.1;
       const mRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.65, 18), medRingMat);
-      mRing.rotation.x = -Math.PI / 2; mRing.position.y = 0.08;
+      mRing.rotation.x = -Math.PI / 2; mRing.position.y = 0.115;
       const mBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.0, 12, 10, 1, true), medBeamMat);
       mBeam.position.y = 6.0;
       mg.add(patNpc, crossGrp, mRing, mBeam);
@@ -3077,7 +3130,7 @@ export function createWorld() {
       g.moveTo(6, 34); g.lineTo(58, 34); g.moveTo(6, 62); g.lineTo(58, 62); g.stroke();
     });
     const patGrid = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.2), new THREE.MeshBasicMaterial({ map: patTex, transparent: true, opacity: 0.72, depthWrite: false }));
-    patGrid.rotation.x = -Math.PI / 2; patGrid.position.set(-68, 0.032, 67.2); w.townGroup.add(patGrid);
+    patGrid.rotation.x = -Math.PI / 2; patGrid.position.set(-68, 0.095, 67.2); w.townGroup.add(patGrid);
 
     // Living Neighborhood NPCs: Sweeping Walis Tingting Neighbor & Plant-Watering Tita!
     [
